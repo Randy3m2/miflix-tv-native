@@ -93,10 +93,85 @@ async function openExternalSource46(source,target,row,button,isCurrent){
  }catch(e){if(isCurrent())toast(e.message);}
  finally{button.disabled=false;}
 }
+// Keep source tickets in memory and resolve their URLs only when exporting.
+const vlcQueues46 = new Map();
+function vlcQueuePanel46(panel, target, isCurrent) {
+ const key = scope46() + ':' + target.cloudId;
+ if (!vlcQueues46.has(key)) vlcQueues46.set(key, new Map());
+ const queue = vlcQueues46.get(key);
+ const section = el('section',undefined,'season-downloads46');
+ panel.append(section);
+ let busy = false;
+ function render() {
+  section.replaceChildren(el('h3',words46('Cola de VLC','VLC queue') + ' (' + queue.size + ')'));
+  for (const [episodeKey, entry] of queue) {
+   const row = el('div',undefined,'source-row46');
+   const remove = el('button',words46('Quitar','Remove'),'quiet');
+   remove.type = 'button';
+   remove.disabled = busy;
+   remove.onclick = () => { queue.delete(episodeKey); render(); };
+   row.append(el('span',entry.label),remove);
+   section.append(row);
+  }
+  if (!queue.size) return;
+  const label = el('p',words46(
+   'En iPhone o iPad, guarda la lista en Archivos → En mi iPhone/iPad → VLC. Ábrela desde Listas de reproducción en VLC.',
+   'On iPhone or iPad, save the playlist in Files → On My iPhone/iPad → VLC. Open it from Playlists in VLC.'));
+  const prepare = el('button',words46('Preparar lista para VLC','Prepare VLC playlist'),'primary');
+  prepare.type = 'button';
+  prepare.disabled = busy;
+  prepare.onclick = async () => {
+   busy = true;
+   render();
+   try {
+    const lines = ['#EXTM3U'];
+    for (const entry of queue.values()) {
+     let result;
+     try { result = await resolve46(entry.source); }
+     catch { throw Error(words46('Vuelve a elegir la fuente para ','Choose the source again for ') + entry.label); }
+     if (!isCurrent()) return;
+     vlcStreamLink(result.url);
+     lines.push('#EXTINF:-1,' + entry.label.replace(/[\r\n]/g,' '), new URL(result.url).href);
+    }
+    const file = new File([lines.join('\n') + '\n'],'BruniO-episodios.m3u',{type:'audio/x-mpegurl'});
+    busy = false;
+    render();
+    const url = URL.createObjectURL(file);
+    const download = el('a',words46('Descargar lista .m3u','Download .m3u playlist'),'quiet');
+    download.href = url;
+    download.download = file.name;
+    section.append(download);
+    setTimeout(() => URL.revokeObjectURL(url),300000);
+    if (navigator.canShare?.({files:[file]})) {
+     const share = el('button',words46('Compartir lista','Share playlist'),'quiet');
+     share.type = 'button';
+     share.onclick = () => navigator.share({files:[file]}).catch(error => {
+      if (error.name !== 'AbortError') toast(words46('Usa Descargar lista.','Use Download playlist.'));
+     });
+     section.append(share);
+    }
+   } catch (error) {
+    if (isCurrent()) toast(error.message);
+   } finally {
+    if (busy) { busy = false; if (isCurrent()) render(); }
+   }
+  };
+  section.append(label,prepare);
+ }
+ render();
+ return source => {
+  if (busy || !isCurrent()) return;
+  const label = target.title + ' · T' + target.season + ' E' + target.episode;
+  queue.set(target.season + ':' + target.episode,{label,source});
+  render();
+  toast(words46('Episodio en la cola de VLC','Episode added to the VLC queue'));
+ };
+}
 async function manualSources46(item){++sourceRun46;if(activeWebPlayer)activeWebPlayer.auto46=null;const run=sourceRun46,scope=scope46(),target=target46(item);let panel=$('downloadPanel');panel?.remove();panel=el('section',undefined,'download-panel source-panel46');panel.id='downloadPanel';const heading=el('div',undefined,'sources-heading46'),status=el('p',t('Cargando…'),'source-note46');heading.append(el('h3',words46('Elige un enlace','Choose a source')));panel.append(heading,status);$('detailBody').append(panel);
  const options=el('div',undefined,'source-options46');const cap=el('input');cap.type='number';cap.required=true;cap.min='0';cap.max='1000';cap.step='any';cap.value=downloadMaxGb;const label=el('label',words46('Límite por archivo (GB)','File size limit (GB)'));label.append(cap);const apply=el('button',words46('Aplicar','Apply'),'quiet');apply.onclick=()=>{if(!cap.reportValidity())return;downloadMaxGb=Number(cap.value);try{localStorage.setItem('brunio-download-max-gb',String(downloadMaxGb));}catch{}manualSources46(item);};options.append(label,apply,el('small',words46('0 = sin límite. Se permiten enlaces sin tamaño informado.','0 = unlimited. Sources without a reported size are allowed.')));panel.append(options);
  if(item.type==='series'){const season=el('button',words46('↓ Descargar temporada','↓ Download season'),'quiet');season.onclick=()=>seasonDownloads46(target,panel,season);heading.append(season);}
  const valid=()=>run===sourceRun46&&scope===scope46()&&$('detail').open&&currentDetail?.cloudId===item.cloudId;
+ const enqueue = item.type==='series' ? vlcQueuePanel46(panel,target,valid) : null;
  try{const sources=await sources46(target);if(!valid())return;status.textContent=sources.length?words46('Elige una fuente para reproducir en BruniO, abrir en otra app o descargar.','Choose a source to play in BruniO, open in another app, or download.'):words46('No hay enlaces disponibles.','No sources available.');for(const source of sources){const row=el('article',undefined,'source-row46'),meta=el('div');const languageBadge=sourceLanguageBadge46(source);
  const headline=el('strong',source.provider||source.name);
  if(languageBadge){
@@ -109,6 +184,12 @@ async function manualSources46(item){++sourceRun46;if(activeWebPlayer)activeWebP
  external.type='button';
  external.onclick=()=>openExternalSource46(source,target,row,external,valid);
  actions.append(external);
+ if(enqueue) {
+  const add = el('button',words46('+ Cola VLC','+ VLC queue'),'quiet');
+  add.type = 'button';
+  add.onclick = () => enqueue(source);
+  actions.append(add);
+ }
  row.append(meta,actions);panel.append(row);}panel.scrollIntoView({behavior:'smooth',block:'start'});}
  catch(e){if(valid())status.textContent=e.message;}}
 async function seasonDownloads46(target,panel,button){const scope=scope46(),run=sourceRun46,valid=()=>scope===scope46()&&run===sourceRun46&&panel.isConnected&&$('detail').open;button.disabled=true;const list=el('div',undefined,'season-downloads46');panel.append(list);try{let episodes=[];for(let page=1;page<=40;page++){const result=await catalog({action:'episodes',cloud:target.cloudId,season:target.season,page});if(!valid())return;episodes.push(...(result.episodes||[]).filter(e=>e.date&&e.date<=todayLocal()));if(!result.hasMore)break;}for(const episode of episodes){if(!valid())return;const number=Number(episode.episode),row=el('div',undefined,'source-row46');row.append(el('span','E'+number+' · '+(episode.name||episode.title||'')));const state=el('span',t('Cargando…'));row.append(state);list.append(row);try{const next={...target,episode:number},sources=await sources46(next);if(!sources.length)throw Error(words46('Sin enlace','No source'));const data=await resolve46(sources[0]);if(!valid())return;state.replaceWith(downloadLink46(data.url,data.filename));showAppleDownloadHelp46(row);}catch(e){if(valid())state.textContent=e.message;}}}catch(e){if(valid())toast(e.message);}finally{button.disabled=false;}}

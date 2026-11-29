@@ -18,22 +18,27 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import androidx.tv.material3.Text
 import com.miflix.native2.data.LidomRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 
 /** RP200: native LIDOM Multiview tile; no embedded YouTube iframe. */
 @OptIn(UnstableApi::class)
 @Composable
-internal fun LidomSplitYoutubeTileRP9(req:PlayerRequest,audible:Boolean,pool:MultiPlayerPool,modifier:Modifier,click:()->Unit) {
+internal fun LidomSplitYoutubeTileRP9(req:PlayerRequest,audible:Boolean,hd:Boolean,order:Int,pool:MultiPlayerPool,modifier:Modifier,click:()->Unit) {
     val context=LocalContext.current
     val video=LidomRepository.youtubeId(req.stream.url)
     var focused by remember(req.playbackId) {mutableStateOf(false)}
     var message by remember(req.playbackId) {mutableStateOf("")}
     var ready by remember(req.playbackId) {mutableStateOf(false)}
-    val player=remember(req.playbackId) {ExoPlayer.Builder(context.applicationContext).build()}
+    val player = remember(req.playbackId) {
+        val app = context.applicationContext
+        ExoPlayer.Builder(app, DefaultRenderersFactory(app).setEnableDecoderFallback(true)).build()
+    }
     val lifecycle=context.playbackActivity()?.lifecycle
     val running=lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED)!=false
     val readyState by rememberUpdatedState(ready)
@@ -43,21 +48,38 @@ internal fun LidomSplitYoutubeTileRP9(req:PlayerRequest,audible:Boolean,pool:Mul
     }
     LaunchedEffect(video) {
         if(video==null) {message=tr("Enlace de YouTube inválido","Invalid YouTube URL");return@LaunchedEffect}
-        message="";ready=false
-        try {
-            repeat(3) { attempt ->
-                if(attempt>0) message=tr("Reconectando el directo…","Reconnecting live stream…")
-                val source=NativeTrailerResolverRP200.get(video,live=true)
-                if(source==null) {message=tr("No se pudo resolver el directo","Live stream unavailable");return@LaunchedEffect}
-                player.setNativeYoutubeSource(source)
-                ready=true
-                message=""
-                awaitYoutubeLiveStall(player)
-                player.stop()
+        delay(250L + order * 300L)
+        repeat(4) { attempt ->
+            if (attempt > 0) {
+                message = tr("Reconectando el directo…", "Reconnecting live stream…")
+                delay(1_000L * attempt + order * 300L)
             }
-            message=tr("No se pudo recuperar el directo","Could not recover live stream")
-        } catch(e:CancellationException) {throw e}
-          catch(_:Exception) {message=tr("No se pudo reproducir el directo","Could not play live stream")}
+            try {
+                val source = NativeTrailerResolverRP200.get(video, live=true) ?: return@repeat
+                player.setNativeYoutubeSource(source)
+                ready = true
+                message = ""
+                awaitYoutubeLiveStall(player, stallMs=20_000L)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                message = tr("Reconectando el directo…", "Reconnecting live stream…")
+            } finally {
+                if (pool.owns(req.playbackId, player)) {
+                    ready = false
+                    player.playWhenReady = false
+                    player.stop()
+                }
+            }
+        }
+        message = tr("No se pudo recuperar el directo", "Could not recover live stream")
+    }
+    LaunchedEffect(player, hd) {
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setMaxVideoSize(if (hd) 1280 else 960, if (hd) 720 else 540)
+            .setMaxVideoBitrate(if (hd) 3_000_000 else 1_500_000)
+            .setMaxVideoFrameRate(30)
+            .build()
     }
     LaunchedEffect(audible,running,ready) {
         pool.setAudible(req.playbackId,player,audible)

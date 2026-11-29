@@ -359,7 +359,7 @@ private fun MultiViewSourceDialog(state: AppState,req: PlayerRequest,choose: (co
 @Composable
 internal fun MultiViewTile(req: PlayerRequest, audible: Boolean, hd: Boolean, pool: MultiPlayerPool, modifier: Modifier, order: Int, statsFooterRP130:Boolean=false, click: () -> Unit) {
     if(req.liveType=="youtube") {
-        LidomSplitYoutubeTileRP9(req,audible,pool,modifier,click)
+        LidomSplitYoutubeTileRP9(req,audible,hd,order,pool,modifier,click)
         return
     }
     val context=LocalContext.current

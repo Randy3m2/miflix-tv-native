@@ -69,9 +69,8 @@ internal fun ExoPlayer.setNativeYoutubeSource(source:TrailerPlaybackSource) {
     prepare()
 }
 
-internal suspend fun awaitYoutubeLiveStall(player:Player) {
+internal suspend fun awaitYoutubeLiveStall(player:Player, stallMs:Long = 8_000L) {
     val pollMs=500L
-    val stallMs=8_000L
     var position=player.currentPosition
     var stalledSince=android.os.SystemClock.elapsedRealtime()
     while(true) {

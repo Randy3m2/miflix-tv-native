@@ -1911,12 +1911,13 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             if(entry.season>0) state.tmdb.episodeInfo(nextItem,entry.season,entry.episode)?.overview.orEmpty() else nextItem.overview
         }.getOrDefault("") }
     }
-    LaunchedEffect(ended,upcoming,queueNext?.id,cancelAutoplay,state.autoplayNext,rateAtEnd,randomMode,state.localExtras.sleepStopped,state.localExtras.stillPrompt) {
-        if(!state.localExtras.sleepStopped && !state.localExtras.stillPrompt && request.momentEndMs<=0 && ended && !rateAtEnd && !cancelAutoplay && state.partyRole!=PartyRole.GUEST && (queueNext!=null || (randomMode || upcoming!=null) && state.autoplayNext)) {
+    var skippingCredits by remember(request.playbackId) { mutableStateOf(false) }
+    LaunchedEffect(skippingCredits,ended,upcoming,queueNext?.id,cancelAutoplay,state.autoplayNext,rateAtEnd,randomMode,state.localExtras.sleepStopped,state.localExtras.stillPrompt) {
+        if(!skippingCredits && !state.localExtras.sleepStopped && !state.localExtras.stillPrompt && request.momentEndMs<=0 && ended && !rateAtEnd && !cancelAutoplay && state.partyRole!=PartyRole.GUEST && (queueNext!=null || (randomMode || upcoming!=null) && state.autoplayNext)) {
             countdown=10
             while(countdown>0) { delay(1000);countdown-- }
             cancelAutoplay=true
-            state.launch { runCatching { if(queueNext!=null) state.playQueued(request,queueNext) else if(randomMode) state.playRandomEpisode(request.item) else upcoming?.let { state.playNext(request,it) } }.onFailure { state.error=it.message } }
+            state.launch { if(queueNext!=null) state.playQueued(request,queueNext) else if(randomMode) state.playRandomEpisode(request.item) else upcoming?.let { state.playNext(request,it) } }
         }
     }
     LaunchedEffect(state.playbackLoading,player) {
@@ -2697,8 +2698,34 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             if(intro != null || credits != null) Box(Modifier.align(Alignment.BottomEnd).padding(end=30.dp,bottom=100.dp)) {
                 if(intro != null && !introDismissed) SkipIntroDialog(com.miflix.native2.data.SkipFillPolicyRP191.fraction(positionMs,intro.startMs,intro.endMs),{ introDismissed=true;player.seekTo(intro.endMs) }) { introDismissed=true }
                 else if(credits != null) SegmentSkipButtonRP191(if(postSceneRP151!=null && positionMs<postSceneRP151.startMs) tr("Ir a escena poscréditos","Go to post-credits scene") else tr("Saltar créditos","Skip Credits"),com.miflix.native2.data.SkipFillPolicyRP191.fraction(positionMs,credits.startMs,credits.endMs.coerceAtMost(durationMs))) {
-                    val post = segments.postCredits?.startMs?.takeIf { it > positionMs && it < durationMs }
-                    player.seekTo(post ?: credits.endMs.coerceAtMost(durationMs))
+                    val skipTo = credits.endMs.coerceAtMost(durationMs)
+                    val post = postSceneRP151?.startMs?.takeIf { it > positionMs }
+                    if (post != null) {
+                        player.seekTo(post)
+                    } else if (!request.live && request.item.type == "series" && state.playerRequest?.playbackId == request.playbackId) {
+                        if (!skippingCredits) {
+                            skippingCredits = true
+                            state.launch {
+                                try {
+                                    val queued = queueNext
+                                    val next = if (queued == null && !randomMode) upcoming ?: state.nextEpisode(request) else null
+                                    if (state.playerRequest?.playbackId != request.playbackId) return@launch
+                                    if (queued != null || randomMode || next != null) {
+                                        val wasCanceled = cancelAutoplay
+                                        cancelAutoplay = true
+                                        try {
+                                            if (queued != null) state.playQueued(request, queued)
+                                            else if (randomMode) state.playRandomEpisode(request.item)
+                                            else if (next != null) state.playNext(request, next)
+                                        } finally {
+                                            if (state.playerRequest?.playbackId == request.playbackId && state.playbackLoading == null)
+                                                cancelAutoplay = wasCanceled
+                                        }
+                                    } else player.seekTo(skipTo)
+                                } finally { skippingCredits = false }
+                            }
+                        }
+                    } else player.seekTo(skipTo)
                 }
             }
         }

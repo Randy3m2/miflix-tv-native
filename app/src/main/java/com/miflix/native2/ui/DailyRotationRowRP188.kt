@@ -19,6 +19,7 @@ import com.miflix.native2.data.TirsoScheduleItemRP174
 import com.miflix.native2.model.MediaSummary
 import com.miflix.native2.model.PartyRole
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Calendar
 
 @Composable
@@ -59,7 +60,9 @@ private fun DailyRotationContent(state:AppState) {
         if(!state.appForeground) return@LaunchedEffect
         loading=true
         try {
-            val candidates=DailyRotationPolicyRP188.unseenCandidates(year,day,seenPrior,filter).take(36)
+            val candidates=DailyRotationPolicyRP188.unseenCandidates(year,day,seenPrior,filter)
+                .ifEmpty { DailyRotationPolicyRP188.unseenCandidates(year,day,emptySet(),filter) }
+            withTimeoutOrNull(20_000L) {
             state.dailyRotationRP188.load(key,candidates,{state.verifyTirsoItemRP180(it)}) {entry->
                 val target=state.tirsoTargetRP181(entry)
                 if(target!=null && rows.none {DailyRotationPolicyRP188.identity(it.first)==DailyRotationPolicyRP188.identity(entry)}) {
@@ -72,19 +75,29 @@ private fun DailyRotationContent(state:AppState) {
                         .apply()
                 }
             }
+            }
         } finally {loading=false}
     }
+    val fallback = if (!loading && rows.isEmpty()) {
+        val catalog = state.localRecommendations(state.trending + state.movies + state.series).distinctBy { it.cloudId }
+        val random = kotlin.random.Random(year * 367 + day)
+        catalog.filter { it.type == "movie" }.shuffled(random).take(4) +
+            catalog.filter { it.type == "series" }.shuffled(random).take(4)
+    } else emptyList()
     val title=tr("Rotación diaria","Daily rotation")
     val play:(MediaSummary)->Unit={item->
         val entry=rows.firstOrNull {it.second.cloudId==item.cloudId}?.first
-        if(entry!=null && !opening) {opening=true;state.launch {
+        if(entry==null && fallback.any { it.cloudId == item.cloudId }) {
+            state.launch { state.open(item) }
+        } else if(entry!=null && !opening) {opening=true;state.launch {
             try {state.socialAction {state.playTirsoScheduleItemRP177(entry,Screen.DAILY_ROTATION)}} finally {opening=false}
         }}
     }
     val entryFocus=remember(key) {FocusRequester()}
     var placeholderFocused by remember(key) {mutableStateOf(false)}
-    LaunchedEffect(rows.isNotEmpty()) {
-        if(rows.isNotEmpty() && placeholderFocused) {
+    val hasCards = rows.isNotEmpty() || fallback.isNotEmpty()
+    LaunchedEffect(hasCards) {
+        if(hasCards && placeholderFocused) {
             withFrameNanos { };runCatching {entryFocus.requestFocus()}
         }
     }
@@ -99,7 +112,8 @@ private fun DailyRotationContent(state:AppState) {
                     if(loading) FocusButton(tr("Comprobando enlaces…","Checking sources…"),
                         modifier=Modifier.onFocusChanged {if(it.isFocused || rows.isEmpty()) placeholderFocused=it.isFocused}) {}
                     else {
-                        Text(tr("No encontramos enlaces para la selección de hoy.","No sources were found for today's selection."),color=Muted,fontSize=14.sp)
+                        Text(if(fallback.isEmpty()) tr("No encontramos enlaces para la selección de hoy.","No sources were found for today's selection.")
+                            else tr("Abre un título para buscar sus fuentes.","Open a title to find its sources."),color=Muted,fontSize=14.sp)
                         FocusButton(tr("Reintentar","Retry"),modifier=Modifier.onFocusChanged {if(it.isFocused || rows.isEmpty()) placeholderFocused=it.isFocused}) {
                             state.dailyRotationRP188.invalidate(key);retry++
                         }
@@ -107,8 +121,9 @@ private fun DailyRotationContent(state:AppState) {
                 }
             }
         }
-        val films=rows.map {it.second}.filter {it.type=="movie"}.distinctBy {it.cloudId}
-        val series=rows.map {it.second}.filter {it.type=="series"}.distinctBy {it.cloudId}
+        val display = rows.map { it.second }.ifEmpty { fallback }
+        val films=display.filter {it.type=="movie"}.distinctBy {it.cloudId}
+        val series=display.filter {it.type=="series"}.distinctBy {it.cloudId}
         if(films.isNotEmpty()) item(key="films") {
             Box(Modifier.focusRequester(entryFocus)) {
                 SpotlightRail(tr("Películas","Movies"),films,showTitle=true,onClick=play)

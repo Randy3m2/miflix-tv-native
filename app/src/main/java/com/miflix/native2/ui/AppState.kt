@@ -2298,7 +2298,13 @@ class AppState(context: Context) {
     }
     fun finishPlaybackLoading(id: String) {if(playbackLoading?.playbackId==id) playbackLoading=null}
     var busyMessage by mutableStateOf<String?>(null)
-    var error by mutableStateOf<String?>(null)
+    private var operationError by mutableStateOf<String?>(null)
+    var error: String?
+        get() = operationError
+        set(value) {
+            // Some legacy runCatching callbacks forward cancellation messages to the UI.
+            if (value != "The coroutine scope left the composition") operationError = value
+        }
 
     var updateInfo by mutableStateOf<UpdateInfo?>(null)
     var updateDownloading by mutableStateOf(false)

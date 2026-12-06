@@ -33,16 +33,19 @@ jobs:
         shell: pwsh
         run: python -m pip install --disable-pip-version-check Pillow==11.3.0
 
-      # Reuse ONLY the Windows libmpv DLL from our previously successful
-      # BruniO 2.0.2 MSI; the preparation script verifies its SHA-256 against
-      # the original pinned Nuvio Git LFS object before loading it.
-      - name: Retrieve pinned Windows runtime from verified BruniO 2.0.2 MSI
-        uses: actions/download-artifact@v4
-        with:
-          name: BruniO-Desktop2-v2.0.2-Home-Playback-Hotfix
-          run-id: 43226541574
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: _brunio_runtime_seed
+      # The pinned runtime is verified again against the upstream LFS object
+      # by prepare_nuvio.py before it is used in a build.
+      - name: Download verified Windows runtime seed MSI
+        shell: pwsh
+        run: |
+          $destination = "_brunio_runtime_seed"
+          New-Item -ItemType Directory -Force -Path $destination | Out-Null
+          $msi = Join-Path $destination "BruniO-Windows-x64-2.2.8.msi"
+          Invoke-WebRequest -Uri "https://github.com/Randy3m2/miflix-tv-native/releases/download/desktop-v2.2.8/BruniO-Windows-x64-2.2.8.msi" -OutFile $msi
+          $expected = "95f1eb13d693c9e3ab93dc64f0679030e5dd7348527dea55cca62cf016cb0b1c"
+          if ((Get-FileHash -Algorithm SHA256 -Path $msi).Hash -ne $expected) {
+            throw "Windows runtime seed MSI SHA-256 mismatch"
+          }
 
       - name: Extract native Windows runtime from verified MSI
         shell: pwsh

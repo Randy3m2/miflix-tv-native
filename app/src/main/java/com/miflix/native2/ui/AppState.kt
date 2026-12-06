@@ -2923,8 +2923,11 @@ class AppState(context: Context) {
         screen = Screen.COLLECTION_DETAIL
     }
 
+    private var platformRequest = 0
+
     suspend fun openPlatform(id: String, title: String) = supervisorScope {
         val providerIds = providers[id] ?: return@supervisorScope
+        val request = ++platformRequest
         val origin=screen.takeUnless {it==Screen.PLATFORM_DETAIL} ?: platformReturnScreen
         busyMessage = "${tr("Cargando","Loading")} $title…"
         platformId = id
@@ -2932,32 +2935,45 @@ class AppState(context: Context) {
         platformSections.clear()
         error = null
         try {
-            val top = async { tmdb.providerTop10(providerIds) }
-            val moviesJob = async { tmdb.discoverProviderType(providerIds, "movie", pages = 2, limit = 40) }
-            val seriesJob = async { tmdb.discoverProviderType(providerIds, "series", pages = 2, limit = 40) }
-            platformSections += CatalogSection("top10", "Top 10 ${tr("en","on")} $title", top.await(), landscape = true)
-            platformSections += CatalogSection("movies", tr("Películas","Movies"), moviesJob.await())
-            platformSections += CatalogSection("series", tr("Series","Series"), seriesJob.await())
+            val region = java.util.Locale.getDefault().country.takeIf { it in setOf("US", "DO", "ES", "MX") } ?: "US"
+            val accessToken = session?.accessToken
+            val moviesJob = async { tmdb.discoverProviderType(providerIds, "movie", region = region, pages = 2, limit = 40) }
+            val seriesJob = async { tmdb.discoverProviderType(providerIds, "series", region = region, pages = 2, limit = 40) }
+            val movies = moviesJob.await()
+            val series = seriesJob.await()
+            if (request != platformRequest) return@supervisorScope
+            platformSections += CatalogSection("movies", tr("Películas","Movies"), movies)
+            platformSections += CatalogSection("series", tr("Series","Series"), series)
             platformReturnScreen=origin
             screen = Screen.PLATFORM_DETAIL
             busyMessage = null
+
+            if (!accessToken.isNullOrBlank()) appScope.launch {
+                try {
+                    val weekly = weeklyPlatformCatalog(id, region, tmdb.language, accessToken)
+                    if (request == platformRequest && screen == Screen.PLATFORM_DETAIL) {
+                        platformSections.addAll(0, weekly.map { CatalogSection(it.id, it.title, it.items, landscape = true) })
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // The provider catalog stays usable while the weekly feed is unavailable.
+                }
+            }
 
             val focusGenres = genres.filter { it.id in setOf("action", "comedy", "horror", "drama", "scifi", "thriller", "animation", "romance") }
             focusGenres.forEach { g ->
                 appScope.launch {
                     runCatching {
                         coroutineScope {
-                            val latestMovies = async { tmdb.discoverProviderType(providerIds, "movie", sortBy = "primary_release_date.desc", genreId = g.movieGenreId, limit = 20) }
-                            val latestTv = async { tmdb.discoverProviderType(providerIds, "series", sortBy = "first_air_date.desc", genreId = g.tvGenreId, limit = 20) }
-                            val bestMovies = async { tmdb.discoverProviderType(providerIds, "movie", sortBy = "vote_average.desc", genreId = g.movieGenreId, limit = 20) }
-                            val bestTv = async { tmdb.discoverProviderType(providerIds, "series", sortBy = "vote_average.desc", genreId = g.tvGenreId, limit = 20) }
+                            val latestMovies = async { tmdb.discoverProviderType(providerIds, "movie", region = region, sortBy = "primary_release_date.desc", genreId = g.movieGenreId, limit = 20) }
+                            val latestTv = async { tmdb.discoverProviderType(providerIds, "series", region = region, sortBy = "first_air_date.desc", genreId = g.tvGenreId, limit = 20) }
                             listOf(
-                                CatalogSection("${g.id}-latest", "${g.title} · ${tr("Estrenos","Latest")}", (latestMovies.await() + latestTv.await()).distinctBy { it.cloudId }.sortedByDescending { it.year }.take(20)),
-                                CatalogSection("${g.id}-rated", "${g.title} · ${tr("Mejor valorados","Best Rated")}", (bestMovies.await() + bestTv.await()).distinctBy { it.cloudId }.sortedByDescending { it.rating }.take(20))
+                                CatalogSection("${g.id}-latest", "${g.title} · ${tr("Estrenos","Latest")}", (latestMovies.await() + latestTv.await()).distinctBy { it.cloudId }.sortedByDescending { it.releaseDate }.take(20))
                             )
                         }
                     }.onSuccess { sections ->
-                        platformSections.addAll(sections.filter { it.items.isNotEmpty() })
+                        if (request == platformRequest && screen == Screen.PLATFORM_DETAIL) platformSections.addAll(sections.filter { it.items.isNotEmpty() })
                     }
                 }
             }

@@ -4,6 +4,10 @@ import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.network.SupabaseProvider
 import com.nuvio.app.features.home.HomeCatalogSection
+import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.tmdb.TmdbSettingsRepository
+import io.github.jan.supabase.functions.functions
+import io.ktor.client.statement.bodyAsText
 import com.nuvio.app.features.profiles.ProfileRepository
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.coroutines.CancellationException
@@ -20,6 +24,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 internal data class BrunioHomeRow(
     val id: String,
@@ -81,24 +87,74 @@ internal expect fun brunioStreamingLogoUri(id: String): String?
 internal expect fun brunioDefaultSportsManifest(): String
 
 internal object BrunioHomeExtras {
+    private val json = Json { ignoreUnknownKeys = true }
+
     suspend fun load(): List<HomeCatalogSection> = coroutineScope {
         val permits = Semaphore(3)
-        BrunioOptionalHomeRows.filter { it.id in BrunioHomePreferences.selected.value }
+        val daily = async { fetchShelves() }
+        val optional = BrunioOptionalHomeRows.filter { it.id in BrunioHomePreferences.selected.value }
             .map { item ->
                 async {
                     permits.withPermit {
-                        try {
-                            val movies = BrunioTmdb.catalog(item.endpoint, item.kind,
+                        val rows = try {
+                            val titles = BrunioTmdb.catalog(item.endpoint, item.kind,
                                 item.query + mapOf("sort_by" to "popularity.desc"))
-                            if (movies.isEmpty()) null
-                            else BrunioTmdb.section(item.id, item.label, item.kind, movies)
+                            if (titles.isEmpty()) emptyList()
+                            else listOf(BrunioTmdb.section(item.id, item.label, item.kind, titles))
                         } catch (cancel: CancellationException) {
                             throw cancel
-                        } catch (_: Exception) { null }
+                        } catch (_: Exception) { emptyList() }
+                        if ("with_watch_providers" in item.query) rows + fetchShelves(item) else rows
                     }
                 }
-            }.awaitAll().filterNotNull()
+            }.awaitAll().flatten()
+        daily.await() + optional
     }
+
+    private suspend fun fetchShelves(provider: BrunioHomeRow? = null): List<HomeCatalogSection> {
+        val auth = AuthRepository.state.value as? AuthState.Authenticated ?: return emptyList()
+        if (auth.isAnonymous) return emptyList()
+        try {
+            val locale = TmdbSettingsRepository.snapshot().language
+            val region = locale.substringAfter('-', "").uppercase().takeIf { it in setOf("US", "DO", "ES", "MX") } ?: "US"
+            val payload = buildJsonObject {
+                put("action", if (provider == null) "daily-suggestions" else "weekly-platform")
+                put("language", locale.substringBefore('-'))
+                put("region", region)
+                if (provider != null) {
+                    put("provider", if (provider.id == "hbo") "max" else provider.id)
+                    put("includeGenres", true)
+                }
+            }
+            val response = SupabaseProvider.client.functions.invoke("brunio-catalog", payload)
+            val result = json.parseToJsonElement(response.bodyAsText()) as? JsonObject ?: return emptyList()
+            val shelves = result["shelves"] as? JsonArray ?: return emptyList()
+            return shelves.mapNotNull { value ->
+                val shelf = value as? JsonObject ?: return@mapNotNull null
+                val id = shelf.text("id") ?: return@mapNotNull null
+                val heading = shelf.text("title") ?: return@mapNotNull null
+                val entries = (shelf["items"] as? JsonArray).orEmpty().mapNotNull catalogItem@{ value ->
+                    val row = value as? JsonObject ?: return@catalogItem null
+                    MetaPreview(
+                        id = row.text("cloudId") ?: return@catalogItem null,
+                        type = row.text("type") ?: return@catalogItem null,
+                        name = row.text("title") ?: return@catalogItem null,
+                        poster = row.text("poster"), banner = row.text("backdrop"),
+                        description = row.text("overview"), releaseInfo = row.text("year"),
+                    )
+                }
+                val kind = entries.firstOrNull()?.type ?: return@mapNotNull null
+                val title = if (provider == null || shelf.text("source") == "netflix") heading else "${provider.label} · $heading"
+                BrunioTmdb.section("${provider?.id.orEmpty()}-$id", title, kind, entries)
+            }
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            return emptyList()
+        }
+    }
+
+    private fun JsonObject.text(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull
 }
 
 /** Reads only the authenticated profile's TV rating scores from miflix_ratings. */

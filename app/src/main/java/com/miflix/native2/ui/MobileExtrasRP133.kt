@@ -69,10 +69,23 @@ internal fun MobilePlayerEnvironmentRP133(enabled:Boolean) {
 
 @Composable
 internal fun MobileTitleActionsRP133(state:AppState,item:MediaSummary,continuing:Boolean,close:()->Unit) {
+    var chooseEpisode by remember(item.cloudId) { mutableStateOf(false) }
+    if (chooseEpisode) {
+        QueueAddDialog(state, item, close)
+        return
+    }
     MobileSheetRP133(item.title,close) {
         MobileButtonRP133(tr("Ver detalles","View details"),"more",Modifier.fillMaxWidth()) {close();state.launch {state.open(item)}}
         MobileButtonRP133(tr("Reproducir manualmente","Play manually"),"link",Modifier.fillMaxWidth()) {close();state.launch {state.open(item);if(!state.selectedUpcoming) state.chooseCurrentSources()}}
         MobileButtonRP133(tr("Desde el principio","Start from beginning"),"play",Modifier.fillMaxWidth()) {close();state.launch {state.open(item);if(!state.selectedUpcoming) {if(item.type=="movie") state.playMovie(true) else state.playSeriesFromStart()}}}
+        MobileButtonRP133(tr("Añadir a cola","Add to queue"),"queue",Modifier.fillMaxWidth()) {
+            if (item.type == "series") {
+                chooseEpisode = true
+            } else {
+                close()
+                state.launch { state.socialAction { state.enqueue(item) } }
+            }
+        }
         MobileButtonRP133(if(item.cloudId in state.favorites) tr("Quitar de mi lista","Remove from My list") else tr("Mi lista","My list"),"list",Modifier.fillMaxWidth()) {state.toggleFavorite(item);close()}
         MobileButtonRP133(if(continuing) tr("Quitar de Seguir viendo","Remove from Continue Watching") else tr("Marcar como visto","Mark watched"),"check",Modifier.fillMaxWidth()) {if(continuing) state.removeContinue(item) else state.markWatched(item);close()}
     }

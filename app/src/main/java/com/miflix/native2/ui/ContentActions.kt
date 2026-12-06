@@ -22,6 +22,11 @@ internal val LocalTitleActions=staticCompositionLocalOf<((MediaSummary)->Unit)?>
 
 @Composable
 internal fun TitleActionsDialog(state: AppState,item: MediaSummary,continuing: Boolean,close: ()->Unit) {
+    var chooseEpisode by remember(item.cloudId) { mutableStateOf(false) }
+    if (chooseEpisode) {
+        QueueAddDialog(state, item, close)
+        return
+    }
     suspend fun prepare() {
         state.open(item)
         check(state.selected?.cloudId==item.cloudId && state.details?.summary?.cloudId==item.cloudId) {tr("Título no disponible","Title unavailable")}
@@ -32,7 +37,11 @@ internal fun TitleActionsDialog(state: AppState,item: MediaSummary,continuing: B
         DetailOptionRP68(tr("Elegir enlace","Play manually"),"link") {action {prepare();if(!state.selectedUpcoming) state.chooseCurrentSources()}},
         DetailOptionRP68(tr("Desde el principio","Start from beginning"),"play") {action {prepare();if(!state.selectedUpcoming) {if(item.type=="movie") state.playMovie(true) else state.playSeriesFromStart()}}}
     )
-    val collection=listOf(DetailOptionRP68(if(continuing) tr("Quitar de Seguir viendo","Remove from Continue Watching") else tr("Marcar como visto","Mark as watched"),if(continuing) "remove" else "check") {
+    val collection=listOf(
+        DetailOptionRP68(tr("Añadir a cola","Add to queue"),"queue") {
+            if (item.type == "series") chooseEpisode = true else action { state.enqueue(item) }
+        },
+        DetailOptionRP68(if(continuing) tr("Quitar de Seguir viendo","Remove from Continue Watching") else tr("Marcar como visto","Mark as watched"),if(continuing) "remove" else "check") {
         if(continuing) state.removeContinue(item) else state.markWatched(item);close()
     })
     DetailOptionsPanelRP68(item.title,item.backdrop ?: item.poster,playback,collection,close)

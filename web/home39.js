@@ -45,11 +45,11 @@ render=function(){
  cinemaRailCleanup.forEach(dispose=>dispose());cinemaRailCleanup=[];cinemaRails.replaceChildren();renderContinue44();cinemaRails.hidden=false;$('grid').hidden=true;cinemaHero.hidden=!items.length;
  for(const shelf of home39.shelves){
   const section=el('section',undefined,'cinema-shelf'+(shelf.ranked?' home-top10':'')),heading=el('div',undefined,'cinema-shelf-heading'),rail=el('div',undefined,'cinema-rail'),wrap=el('div',undefined,'cinema-rail-wrap');
-  heading.append(el('h2',shelf.title));if(shelf.ranked){const note=el('small',cinemaWords('Popularidad de TMDB','TMDB popularity'),'home-ranking-note');heading.append(note);}
+  heading.append(el('h2',shelf.title));if(shelf.ranked&&shelf.source!=='netflix'){const note=el('small',cinemaWords('Tendencias de TMDB','TMDB trends'),'home-ranking-note');heading.append(note);}
   shelf.items.forEach((item,index)=>{const node=card(item);if(shelf.ranked){node.classList.add('home-ranked-card');
     const artwork=node.querySelector('.poster img'),portrait=safeImage(item.poster);
     if(artwork&&portrait){artwork.src=portrait;artwork.onerror=()=>{artwork.onerror=null;const fallback=safeImage(item.backdrop);if(fallback)artwork.src=fallback;};}
-const number=el('span',String(index+1),'home-rank');number.setAttribute('aria-hidden','true');node.prepend(number);node.setAttribute('aria-label',String(index+1)+'. '+item.title);}
+const number=el('span',String(item.weeklyRank||index+1),'home-rank');number.setAttribute('aria-hidden','true');node.prepend(number);node.setAttribute('aria-label',String(item.weeklyRank||index+1)+'. '+item.title);}
    let badge=item.freshness==='recent-release'?cinemaWords('Recién estrenada','Recently released'):item.freshness==='new-season'?cinemaWords('Nueva temporada','New season'):item.freshness==='new-episode'?cinemaWords('Nuevo episodio','New episode'):home39.seen.has(item.cloudId)?cinemaWords('Recién añadido','Recently added'):'';
    if(badge){const tag=el('span',badge,'home-freshness');if(!item.freshness)tag.title=cinemaWords('Nuevo en tus recomendaciones de BruniO','New in your BruniO recommendations');node.querySelector('.poster')?.append(tag);}rail.append(node);});
   wrap.append(rail);section.append(heading,wrap);cinemaRails.append(section);cinemaRailCleanup.push(cinemaInlineNavigation(rail,wrap));

@@ -4,8 +4,8 @@
 async function legacyHomeShelves41(input){
  const words=(es,en)=>language==='en'?en:es,type=input.type||'all',defs=[],year=String(new Date().getFullYear());
  const add=(id,es,en,kind,params={},extra={})=>{if(type==='all'||type===kind)defs.push({id,title:words(es,en),kind,params,...extra});};
- add('top-movies','Top 10 de películas','Top 10 movies','movie',{}, {ranked:true});
- add('top-series','Top 10 de series','Top 10 series','series',{}, {ranked:true});
+ add('top-movies','Películas populares','Popular movies','movie');
+ add('top-series','Series populares','Popular series','series');
  add('recent-movies','Películas de este año','Movies of this year','movie',{year});
  add('recent-series','Series de este año','Series of this year','series',{year});
  add('acclaimed-movies','Películas mejor valoradas','Acclaimed movies','movie',{sort:'vote_average.desc'});
@@ -17,8 +17,8 @@ async function legacyHomeShelves41(input){
  if(input.seed&&/^tmdb:(movie|series):[1-9][0-9]*$/.test(input.seed)&&(type==='all'||input.seed.split(':')[1]===type))defs.push({id:'because',seed:input.seed,kind:input.seed.split(':')[1]});
  else add('for-you','Para tu próxima noche de cine','Your next movie night',type==='series'?'series':'movie',{sort:'vote_average.desc',page:2});
  const genres=[['action','Acción sin pausa','Nonstop action','movie',28],['comedy','Comedias para maratonear','Comfort comedies','series',35],['thriller','Suspenso que atrapa','Gripping thrillers','movie',53],['animation','Mundos animados','Animated worlds','movie',16],['documentary','Historias reales','True stories','series',99],['romance','Una dosis de romance','A little romance','movie',10749],['horror','No apagues la luz','Keep the lights on','movie',27],['scifi','Más allá de este mundo','Beyond this world','movie',878],['family','Para toda la familia','For the whole family','movie',10751],['crime','Crimen e investigación','Crime & investigation','series',80],['mystery','Misterios por resolver','Unsolved mysteries','series',9648],['fantasy','Fantasía y ciencia ficción','Sci-fi & fantasy','series',10765],['adventure','La aventura te espera','Adventure awaits','movie',12],['history','Viajes al pasado','Journeys into history','movie',36],['war','Historias de guerra','War stories','movie',10752],['western','El lejano oeste','The wild west','movie',37],['music','Que suene la música','Turn up the music','movie',10402],['reality','Un episodio más','Just one more episode','series',10764],['animated-series','Series animadas','Animated series','series',16],['drama','Grandes dramas','Great dramas','series',18]];
- for(const [id,es,en,kind,genre]of genres)add(id,es,en,kind,{genre});
- for(const [id,es,en,kind,genre]of genres)add('rated-'+id,es+' · mejor valoradas',en+' · top rated',kind,{genre,sort:'vote_average.desc'});
+ for(const [id,es,en,kind,genre]of genres)add(id,es,en,kind,input.provider?{genre,sort:'date.desc'}:{genre});
+ if(!input.provider)for(const [id,es,en,kind,genre]of genres)add('rated-'+id,es+' · mejor valoradas',en+' · top rated',kind,{genre,sort:'vote_average.desc'});
  for(let ago=1;ago<=10;ago++){const y=String(Number(year)-ago);add('year-movie-'+y,'Películas · '+y,'Movies · '+y,'movie',{year:y});add('year-series-'+y,'Series · '+y,'Series · '+y,'series',{year:y});}
  const offset=Number(input.offset||0),limit=offset===0?15:6,today=new Date().toISOString().slice(0,10);let cursor=offset,partial=false;
  async function shelf(def){try{

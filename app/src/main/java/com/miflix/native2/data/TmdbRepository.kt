@@ -639,15 +639,16 @@ class TmdbRepository internal constructor(var token:String,private val fetchRP14
             "watch_region" to region,
             "sort_by" to sortBy
         )
-        genreId?.let { params["with_genres"] = it.toString() }
+        params["with_watch_monetization_types"] = "flatrate"
+        val date = if (kind == "tv") "first_air_date" else "primary_release_date"
+        val today = java.time.LocalDate.now()
+        params["$date.lte"] = today.toString()
+        genreId?.let {
+            params["with_genres"] = it.toString()
+            if (sortBy == "$date.desc") params["$date.gte"] = today.minusYears(1).toString()
+        }
         if (sortBy.startsWith("vote_average")) params["vote_count.gte"] = if (kind == "movie") "100" else "75"
         return discoverPaged("/discover/$kind", if (kind == "tv") "series" else "movie", params, pages, limit)
-    }
-
-    suspend fun providerTop10(providerIds: List<Int>, region: String = "US"): List<MediaSummary> = coroutineScope {
-        val m = async { discoverProviderType(providerIds, "movie", region, "popularity.desc", limit = 12) }
-        val t = async { discoverProviderType(providerIds, "series", region, "popularity.desc", limit = 12) }
-        (m.await() + t.await()).distinctBy { it.cloudId }.sortedByDescending { it.popularity }.take(10)
     }
 
     suspend fun moviesByYear(year: Int, limit: Int = 50): List<MediaSummary> = discoverPaged(

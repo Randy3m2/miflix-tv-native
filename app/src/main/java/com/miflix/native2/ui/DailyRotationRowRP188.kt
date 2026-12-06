@@ -79,10 +79,13 @@ private fun DailyRotationContent(state:AppState) {
         } finally {loading=false}
     }
     val fallback = if (!loading && rows.isEmpty()) {
-        val catalog = state.localRecommendations(state.trending + state.movies + state.series).distinctBy { it.cloudId }
+        val weekly = state.localRecommendations(state.trending).distinctBy { it.cloudId }
+        val other = state.localRecommendations(state.movies + state.series).distinctBy { it.cloudId }
         val random = kotlin.random.Random(year * 367 + day)
-        catalog.filter { it.type == "movie" }.shuffled(random).take(4) +
-            catalog.filter { it.type == "series" }.shuffled(random).take(4)
+        listOf("movie", "series").flatMap { type ->
+            (weekly.filter { it.type == type }.shuffled(random) +
+                other.filter { it.type == type }.shuffled(random)).distinctBy { it.cloudId }.take(4)
+        }
     } else emptyList()
     val title=tr("Rotación diaria","Daily rotation")
     val play:(MediaSummary)->Unit={item->

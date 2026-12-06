@@ -91,11 +91,8 @@ def apply(root: Path) -> None:
             ProfileSettingsSync.startObserving()
         }''')
 
-    # Do not show Nuvio's updater, donations, or custom server controls
-    # inside a BruniO-branded Windows client.
+    # The updater is limited to BruniO Windows MSI releases by patch_upstream.
     policy = root / "composeApp/src/desktopMain/kotlin/com/nuvio/app/core/build/AppFeaturePolicy.desktop.kt"
-    once(policy, "    actual val inAppUpdaterEnabled: Boolean = true",
-         "    actual val inAppUpdaterEnabled: Boolean = false")
     once(policy, "    actual val customServerConnectionsEnabled: Boolean = true",
          "    actual val customServerConnectionsEnabled: Boolean = false")
     once(policy, "    actual val supportersContributorsPageEnabled: Boolean = true",

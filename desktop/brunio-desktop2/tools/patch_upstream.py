@@ -76,7 +76,57 @@ def apply(destination: Path) -> None:
     updater = root / "desktopMain/kotlin/com/nuvio/app/features/updater/AppUpdaterPlatform.desktop.kt"
     once(updater,
         'get() = currentOs != DesktopUpdaterOs.UNKNOWN && linuxInstallMethod != LinuxInstallMethod.FLATPAK',
-        'get() = false // No cross-product Nuvio updates until signed BruniO desktop releases exist')
+        'get() = currentOs == DesktopUpdaterOs.WINDOWS && System.getProperty("os.arch").lowercase() in setOf("amd64", "x86_64")')
     once(updater, 'owner = "NuvioMedia",', 'owner = "Randy3m2",')
     once(updater, 'repo = "NuvioDesktop",', 'repo = "miflix-tv-native",')
     once(updater, 'userAgent = "NuvioDesktop",', 'userAgent = "BruniO-Desktop2",')
+
+    once(updater, 'includePrereleases = true,', 'includePrereleases = false,')
+    once(updater, 'userAgent = "BruniO-Desktop2",', 'userAgent = "BruniO-Desktop2",\n        windowsMsiChannel = true,')
+    common = root / "commonMain/kotlin/com/nuvio/app/features/updater"
+    once(common / "AppUpdaterPlatform.kt", "    val userAgent: String,",
+         "    val userAgent: String,\n    val windowsMsiChannel: Boolean = false,")
+    repository = common / "AppUpdaterRepository.kt"
+    once(repository, '        val response = httpRequestRaw(',
+         '        if (source.windowsMsiChannel) return@runCatching getBrunioWindowsUpdate(source)\n'
+         '        val response = httpRequestRaw(')
+    once(repository, '    internal fun releasePath(channel: UpdateChannel): String = when (channel) {',
+         r'''    private suspend fun getBrunioWindowsUpdate(source: AppUpdateReleaseSource): AppUpdate {
+        val root = "https://api.github.com/repos/${source.owner}/${source.repo}/releases"
+        val response = httpRequestRaw(
+            method = "GET",
+            url = "$root?per_page=100",
+            headers = mapOf("Accept" to "application/vnd.github+json", "User-Agent" to source.userAgent),
+            body = "",
+        )
+        currentCoroutineContext().ensureActive()
+        if (response.status !in 200..299) error(getString(Res.string.updates_github_api_error, response.status))
+        return selectBrunioWindowsUpdate(response.body) ?: throw NoChannelReleaseException()
+    }
+
+    internal fun selectBrunioWindowsUpdate(body: String): AppUpdate? {
+        val tagPattern = Regex("""desktop-v(\d+\.\d+\.\d+)""")
+        return json.decodeFromString<List<GitHubReleaseDto>>(body).asSequence()
+            .filterNot { it.draft || it.prerelease }
+            .mapNotNull { release ->
+                val tag = release.tagName ?: return@mapNotNull null
+                val version = tagPattern.matchEntire(tag)?.groupValues?.get(1) ?: return@mapNotNull null
+                val parsed = VersionUtils.parse(version) ?: return@mapNotNull null
+                val name = "BruniO-Windows-x64-$version.msi"
+                val url = "https://github.com/Randy3m2/miflix-tv-native/releases/download/$tag/$name"
+                val asset = release.assets.firstOrNull {
+                    it.name == name && it.browserDownloadUrl == url && (it.size ?: 0) > 0
+                } ?: return@mapNotNull null
+                parsed to AppUpdate(
+                    tag = "v$version",
+                    title = release.name?.takeIf(String::isNotBlank) ?: "BruniO Desktop $version",
+                    notes = release.body.orEmpty(),
+                    releaseUrl = "https://github.com/Randy3m2/miflix-tv-native/releases/tag/$tag",
+                    assetName = asset.name,
+                    assetUrl = asset.browserDownloadUrl,
+                    assetSizeBytes = asset.size,
+                )
+            }.maxByOrNull { it.first }?.second
+    }
+
+    internal fun releasePath(channel: UpdateChannel): String = when (channel) {''')

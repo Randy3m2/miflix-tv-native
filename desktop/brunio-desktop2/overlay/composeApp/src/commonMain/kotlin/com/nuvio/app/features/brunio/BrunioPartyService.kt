@@ -3,6 +3,9 @@ package com.nuvio.app.features.brunio
 import com.nuvio.app.features.party.PartyMedia
 import com.nuvio.app.features.party.PartyPlayback
 import com.nuvio.app.features.profiles.ProfileRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,12 +20,17 @@ import kotlin.time.Clock
 
 internal data class BrunioPartyRequest(val roomCode: String, val userId: String, val nickname: String)
 internal data class BrunioPartyMessage(val id: Long, val sender: String, val kind: String, val body: String)
+internal data class BrunioPartyPerson(val nickname: String, val avatar: String)
+
 internal data class BrunioPartyView(
     val roomCode: String = "",
     val pendingCode: String = "",
     val host: Boolean = false,
     val busy: Boolean = false,
     val members: List<String> = emptyList(),
+    val people: Map<String, BrunioPartyPerson> = emptyMap(),
+    val hostActor: String = "",
+    val ownActor: String = "",
     val requests: List<BrunioPartyRequest> = emptyList(),
     val messages: List<BrunioPartyMessage> = emptyList(),
     val media: PartyMedia? = null,
@@ -91,16 +99,19 @@ internal object BrunioPartyService {
         return decision
     }
 
-    suspend fun refresh() {
+    private val refreshLock = Mutex()
+
+    suspend fun refresh() = refreshLock.withLock {
         val current = _state.value
         val code = current.roomCode
-        if (code.isEmpty()) return
+        if (code.isEmpty()) return@withLock
         val client = service()
         val rooms = client.readRoom(code) as? JsonArray ?: JsonArray(emptyList())
         val room = rooms.firstOrNull() as? JsonObject ?: run {
-            reset()
-            return
+            if (gateway === client && _state.value.roomCode == code) reset()
+            return@withLock
         }
+        if (gateway !== client || _state.value.roomCode != code) return@withLock
         val host = field(room, "host_user_id")
         roomHostId = host
         val members = (client.members(code) as? JsonArray).orEmpty()
@@ -120,14 +131,26 @@ internal object BrunioPartyService {
                 val id = (row["id"] as? JsonPrimitive)?.longOrNull ?: return@mapNotNull null
                 BrunioPartyMessage(id, field(row, "user_id"), field(row, "kind"), field(row, "body"))
             }
+        val messages = (current.messages + updates).distinctBy { it.id }.sortedBy { it.id }.takeLast(100)
+        val ids = (members + messages.map { it.sender } + host).filter { it.isNotBlank() }.toSet()
+        val people = try {
+            (client.people(ids) as? JsonArray).orEmpty()
+                .mapNotNull { it as? JsonObject }
+                .associate { field(it, "user_id") to BrunioPartyPerson(field(it, "nickname"), field(it, "avatar_value")) }
+        } catch (e: CancellationException) { throw e }
+        catch (_: Exception) { current.people.filterKeys { it in ids } }
+        if (gateway !== client || _state.value.roomCode != code) return@withLock
         val mediaState = room["state"] as? JsonObject
         roomSnapshot = mediaState ?: JsonObject(emptyMap())
         val roomPlayback = mediaState?.let { BrunioPartyWire.readBrunioState(it) }
         _state.value = current.copy(
             host = selfActor != null && host == selfActor,
             members = members,
+            people = people,
+            hostActor = host,
+            ownActor = selfActor.orEmpty(),
             requests = requests,
-            messages = (current.messages + updates).distinctBy { it.id }.takeLast(100),
+            messages = messages,
             media = roomPlayback?.media,
             playback = roomPlayback?.playback,
             error = null,
@@ -183,7 +206,8 @@ internal object BrunioPartyService {
         val code = state.value.roomCode
         check(code.isNotEmpty())
         service().sendEvent(code, kind, body)
-        refresh()
+        // The message is committed. A refresh failure must not invite a duplicate send.
+        try { refresh() } catch (e: CancellationException) { throw e } catch (_: Exception) { }
     }
 
     suspend fun leave() {

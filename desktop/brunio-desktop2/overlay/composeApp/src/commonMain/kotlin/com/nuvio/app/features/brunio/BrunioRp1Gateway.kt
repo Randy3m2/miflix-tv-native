@@ -1,5 +1,6 @@
 package com.nuvio.app.features.brunio
 
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -133,6 +134,12 @@ internal class BrunioRp1Gateway(
         return send("GET", "rp1_miflix_party_members?room_code=eq.$roomCode&select=user_id")
     }
 
+    suspend fun people(ids: Collection<String>): JsonElement {
+        val actors = ids.filter { it.matches(Regex("[A-Za-z0-9_-]{1,100}")) }.distinct()
+        if (actors.isEmpty()) return JsonArray(emptyList())
+        return send("GET", "rp1_miflix_social_profiles?user_id=in.(${actors.joinToString(",")})&select=user_id,nickname,avatar_value")
+    }
+
     suspend fun hostUpdate(roomCode: String, state: JsonObject, nowIso: String, expiresAt: String): JsonElement {
         requireValidCode(roomCode)
         actor()
@@ -185,8 +192,9 @@ internal class BrunioRp1Gateway(
     suspend fun events(roomCode: String, afterEventId: Long? = null): JsonElement {
         requireValidCode(roomCode)
         actor()
+        val order = if (afterEventId == null) "desc" else "asc"
         val extra = if (afterEventId != null) "&id=gt.${afterEventId.coerceAtLeast(0)}" else ""
-        return send("GET", "rp1_miflix_party_events?room_code=eq.$roomCode&select=id,user_id,kind,body&order=id.asc&limit=60$extra")
+        return send("GET", "rp1_miflix_party_events?room_code=eq.$roomCode&select=id,user_id,kind,body&order=id.$order&limit=60$extra")
     }
 
     suspend fun leave(roomCode: String, asHost: Boolean): JsonElement {

@@ -71,6 +71,9 @@ def apply(root):
     }
 }
 """
+    marker = source.find("\n@Composable\nprivate fun BrunioPlayerPartyChat")
+    suffix = source[marker:] if marker >= 0 else ""
+    source = source[:marker] if marker >= 0 else source
     if not source.endswith(tail):
         raise RuntimeError("RP1 player panel closing braces moved upstream")
     panel.write_text(source[:-len(tail)] + """            }
@@ -78,4 +81,4 @@ def apply(root):
         }
     }
 }
-""", encoding="utf-8")
+""" + suffix, encoding="utf-8")

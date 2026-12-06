@@ -1,6 +1,22 @@
 package com.nuvio.app.features.brunio
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
+import kotlinx.coroutines.CancellationException
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -56,7 +72,8 @@ internal fun BrunioPlayerPartyPanel(
     val party by BrunioPartyService.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var code by remember { mutableStateOf("") }
-    var message by remember { mutableStateOf("") }
+    var message by remember(party.roomCode) { mutableStateOf("") }
+    var showChat by remember(party.roomCode) { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
 
@@ -67,6 +84,8 @@ internal fun BrunioPlayerPartyPanel(
             error = ""
             try {
                 block()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 error = "No se pudo completar la operación de Party. Revisa tu conexión."
             } finally {
@@ -79,10 +98,10 @@ internal fun BrunioPlayerPartyPanel(
         if (!visible) return@LaunchedEffect
         while (isActive && (party.roomCode.isNotEmpty() || party.pendingCode.isNotEmpty())) {
             delay(3500)
-            runCatching {
+            try {
                 if (party.roomCode.isNotEmpty()) BrunioPartyService.refresh()
                 else BrunioPartyService.joinRoom(party.pendingCode)
-            }
+            } catch (e: CancellationException) { throw e } catch (_: Exception) { }
         }
     }
 
@@ -96,7 +115,22 @@ internal fun BrunioPlayerPartyPanel(
             PlayerPanelHeader(title = "Watch Party · BruniO") {
                 PlayerDialogButton(label = "Close", onClick = onDismiss)
             }
-            Column(
+            if (party.roomCode.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = showChat, onClick = { showChat = true }, label = { Text("Chat") })
+                    FilterChip(selected = !showChat, onClick = { showChat = false }, label = { Text("Controles") })
+                }
+            }
+            if (party.roomCode.isNotEmpty() && showChat) {
+                BrunioPlayerPartyChat(
+                    party, message, { message = it.take(400) }, busy, error,
+                    modifier = Modifier.weight(1f),
+                    send = { action {
+                        BrunioPartyService.message("chat", message)
+                        message = ""
+                    } },
+                )
+            } else Column(
                 modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())
                     .padding(top = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -197,24 +231,6 @@ internal fun BrunioPlayerPartyPanel(
                                 }
                             }
                         }
-                        Text("Chat", style = MaterialTheme.typography.titleMedium)
-                        party.messages.takeLast(35).forEach { event ->
-                            Text(event.sender.take(8) + ": " + event.body)
-                        }
-                        OutlinedTextField(
-                            value = message,
-                            onValueChange = { message = it.take(400) },
-                            label = { Text("Mensaje") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                        )
-                        Button(
-                            onClick = { action {
-                                BrunioPartyService.message("chat", message)
-                                message = ""
-                            } },
-                            enabled = !busy && message.isNotBlank(),
-                        ) { Text("Enviar") }
                         OutlinedButton(
                             onClick = { action { BrunioPartyService.leave() } },
                             enabled = !busy,
@@ -223,5 +239,79 @@ internal fun BrunioPlayerPartyPanel(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun BrunioPlayerPartyChat(
+    party: BrunioPartyView,
+    draft: String,
+    onDraft: (String) -> Unit,
+    busy: Boolean,
+    error: String,
+    modifier: Modifier = Modifier,
+    send: () -> Unit,
+) {
+    val events = party.messages
+    val listState = rememberLazyListState()
+    LaunchedEffect(events.lastOrNull()?.id) {
+        if (events.isNotEmpty()) listState.scrollToItem(events.lastIndex)
+    }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items((listOf(party.hostActor) + party.members).filter(String::isNotBlank).distinct(), key = { it }) { id ->
+                val name = party.people[id]?.nickname?.takeIf(String::isNotBlank) ?: "Invitado"
+                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
+                    Row(Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        PartyAvatar(party.people[id], name)
+                        Text(if (id == party.hostActor) "$name · Host" else name,
+                            style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+        }
+        if (events.isEmpty()) Text("Aún no hay mensajes.", style = MaterialTheme.typography.bodyMedium)
+        LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(events, key = { it.id }) { event ->
+                val own = event.sender == party.ownActor
+                val name = if (own) "Tú" else party.people[event.sender]?.nickname?.takeIf(String::isNotBlank) ?: "Invitado"
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    PartyAvatar(party.people[event.sender], name)
+                    Surface(shape = RoundedCornerShape(14.dp),
+                        color = if (own) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant) {
+                        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                            Text(name, style = MaterialTheme.typography.labelMedium)
+                            Text(event.body, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            }
+        }
+        if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(draft, onDraft, label = { Text("Mensaje") }, singleLine = true,
+                modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp), enabled = !busy)
+            Button(onClick = send, enabled = !busy && draft.isNotBlank()) { Text("Enviar") }
+        }
+    }
+}
+
+@Composable
+private fun PartyAvatar(person: BrunioPartyPerson?, name: String) {
+    val avatar = person?.avatar.orEmpty()
+    val image = remember(avatar) {
+        when {
+            avatar.startsWith("https://") -> avatar
+            avatar.startsWith("ai:") -> brunioAvatarLocalUrl(avatar)
+            else -> null
+        }
+    }
+    Box(Modifier.size(32.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+        contentAlignment = Alignment.Center) {
+        Text(name.take(1).uppercase(), color = MaterialTheme.colorScheme.onPrimaryContainer)
+        if (image != null) AsyncImage(image, null, Modifier.size(32.dp), contentScale = ContentScale.Crop)
     }
 }

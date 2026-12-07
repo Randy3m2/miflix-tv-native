@@ -219,7 +219,11 @@ private fun MiFlixNativeAppImplRP150(initialPartyCode: String? = null,initialCon
         if(showAssistantRP150 && state.screen!=Screen.PLAYER && !guestRP150 && !mobileRP133 && !state.kidsMode) CinematicSearchScreen(state,{showAssistantRP150=false},initialAi=true)
         else if(mobileRP133) MobileAppRP133(state,destination)
         else if(state.easyModeRP79 && destination!=Screen.PLAYER) EasyScreenRP79(state,destination)
-        else when (destination) {
+        else CompositionLocalProvider(LocalContentCarouselState provides state.takeIf {
+            destination in setOf(Screen.HOME,Screen.SEARCH,Screen.MOVIES,Screen.SERIES,Screen.FRANCHISE,
+                Screen.CUSTOM_FILTER,Screen.COLLECTIONS,Screen.COLLECTION_DETAIL,Screen.PLATFORM_DETAIL,
+                Screen.OSCARS,Screen.DAILY_ROTATION,Screen.GENRES,Screen.GENRE_DETAIL,Screen.DIRECTOR_DETAIL,Screen.YEAR_DETAIL,Screen.MY_LIST)
+        }) { when (destination) {
             Screen.CALENDAR -> FriendsScreen(state)
             Screen.SPLASH -> BruniOSplashScreen()
             Screen.HOME -> if(state.kidsMode) KidsHomeScreen(state) else HomeScreen(state) { state.screen = it }
@@ -259,7 +263,7 @@ private fun MiFlixNativeAppImplRP150(initialPartyCode: String? = null,initialCon
             Screen.MULTIVIEW -> MultiViewScreen(state)
             Screen.PLAYER -> if(state.playerRequest==null) state.screen=Screen.HOME
 
-        }
+        } }
 
         }
         }

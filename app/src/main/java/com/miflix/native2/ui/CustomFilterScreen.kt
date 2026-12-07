@@ -51,7 +51,9 @@ fun CustomFilterScreen(state: AppState) {
             if(state.customFilterError.isNotBlank()) Text(state.customFilterError,color=Color.White,maxLines=3)
             LazyVerticalGrid(columns=GridCells.Adaptive(150.dp),state=grid,modifier=Modifier.weight(1f).fillMaxWidth(),
                 horizontalArrangement=Arrangement.spacedBy(18.dp),verticalArrangement=Arrangement.spacedBy(18.dp),contentPadding=PaddingValues(top=8.dp,bottom=40.dp)) {
-                gridItems(state.customFilterResults,key={ it.cloudId }) { item -> MediaCard(item,modifier=Modifier.fillMaxWidth(),compact=true) { state.launch { state.open(item) } } }
+                gridItems(state.customFilterResults.chunked(25),key={it.first().cloudId},span={GridItemSpan(maxLineSpan)}) { batch ->
+                    ContentCarouselRow(state,"custom:${batch.first().cloudId}","",batch) { item -> state.launch { state.open(item) } }
+                }
                 if(!state.customFilterLoading && state.customFilterResults.isEmpty()) item(span={ GridItemSpan(maxLineSpan) }) {
                     Text(if(applied==null) tr("Elige filtros para descubrir contenido.","Choose filters to discover titles.") else tr("No hay coincidencias. Prueba quitando algún filtro.","No matches. Try removing a filter."),color=Muted)
                 }
@@ -216,7 +218,9 @@ fun FranchiseScreen(state: AppState) {
             if(state.franchiseError.isNotBlank()) Text(state.franchiseError,color=Color.White,maxLines=3)
             LazyVerticalGrid(columns=GridCells.Adaptive(150.dp),state=grid,modifier=Modifier.weight(1f).fillMaxWidth(),
                 horizontalArrangement=Arrangement.spacedBy(18.dp),verticalArrangement=Arrangement.spacedBy(18.dp),contentPadding=PaddingValues(top=8.dp,bottom=40.dp)) {
-                gridItems(state.franchiseItems,key={it.cloudId}) { item -> MediaCard(item,modifier=Modifier.fillMaxWidth(),compact=true) { state.launch { state.open(item) } } }
+                gridItems(state.franchiseItems.chunked(25),key={it.first().cloudId},span={GridItemSpan(maxLineSpan)}) { batch ->
+                    ContentCarouselRow(state,"franchise:${batch.first().cloudId}","",batch) { item -> state.launch { state.open(item) } }
+                }
                 if(!state.franchiseLoading && state.franchiseItems.isEmpty()) item(span={ GridItemSpan(maxLineSpan) }) { Text(tr("No hay resultados disponibles. Pulsa Películas o Series para reintentar.","No results available. Select Movies or Series to retry."),color=Muted) }
                 if(state.franchiseMore && !state.franchiseLoading) item(span={ GridItemSpan(maxLineSpan) }) {
                     FocusButton(tr("Cargar más","Load more")) { state.launch { state.loadFranchise(state.franchiseType,true) } }

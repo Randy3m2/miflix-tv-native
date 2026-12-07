@@ -33,7 +33,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
-import com.miflix.native2.model.CatalogSection
+import com.miflix.native2.model.MediaSummary
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -94,7 +94,12 @@ internal fun NatGeoCarouselScreen(state: AppState,onBack: () -> Unit) {
                             }
                         }
                         items(sections,key={it.id},contentType={"natgeo-shelf"}) { section ->
-                            NatGeoCarouselRow(state,section,isFirst=options.size<=1 && section.id==sections.first().id,artHeight=artHeight)
+                            ContentCarouselRow(state,section.id,section.title,section.items,artHeight=artHeight,
+                                rankFor={ section.ranks[it.cloudId] },
+                                requestInitialFocus=options.size<=1 && section.id==sections.first().id && state.platformEntryFocusPending,
+                                onFocused={ state.platformEntryFocusPending=false },
+                                onLongClick={ state.titleActions(it) },
+                                onClick={ item -> state.launch { state.open(item) } })
                         }
                     }
                 }
@@ -125,16 +130,30 @@ private fun NatGeoGenreTile(label: String,selected: Boolean,modifier: Modifier=M
     }
 }
 
+internal val LocalContentCarouselState=staticCompositionLocalOf<AppState?> { null }
+internal val LocalContentTrailerAllowed=staticCompositionLocalOf { true }
+
 @Composable
-private fun NatGeoCarouselRow(state: AppState,section: CatalogSection,isFirst: Boolean,artHeight: Dp) {
-    val titles = section.items
-    val entry = state.platformEntry
-    var index by rememberSaveable(entry) { mutableIntStateOf(0) }
-    var focused by remember(entry) { mutableStateOf(false) }
-    var preview by remember(entry) { mutableStateOf<Pair<String,String>?>(null) }
-    val selected = titles.getOrNull(index)
-    val canPreview = focused && state.appForeground && !state.miniPlayer && state.contextTitle == null && !state.kidsMode
-    val tileFocus = remember(entry) { FocusRequester() }
+internal fun ContentCarouselRow(
+    state: AppState, shelfId: String, title: String, titles: List<MediaSummary>,
+    artHeight: Dp = Dp.Unspecified, modifier: Modifier = Modifier,
+    progressFor: (MediaSummary) -> Double? = { null },
+    rankFor: (MediaSummary) -> Int? = { null },
+    awardFor: (MediaSummary) -> String? = { null }, eyebrow: String? = null,
+    entryFocus: FocusRequester? = null, requestInitialFocus: Boolean = false,
+    onFocused: () -> Unit = {}, onMore: (() -> Unit)? = null,
+    onLongClick: ((MediaSummary) -> Unit)? = null,
+    onClick: (MediaSummary) -> Unit
+) {
+    if(titles.isEmpty()) return
+    var savedIndex by rememberSaveable(shelfId) { mutableIntStateOf(0) }
+    val index=savedIndex.coerceIn(titles.indices)
+    var focused by remember(shelfId) { mutableStateOf(false) }
+    var preview by remember(shelfId) { mutableStateOf<Pair<String,String>?>(null) }
+    val selected = titles[index]
+    val canPreview = LocalContentTrailerAllowed.current && focused && state.appForeground && !state.miniPlayer && state.contextTitle == null && !state.kidsMode
+    val localFocus = remember(shelfId) { FocusRequester() }
+    val tileFocus = entryFocus ?: localFocus
     val posterScroll = rememberLazyListState(initialFirstVisibleItemIndex=(index+1).coerceAtMost(titles.size))
 
     LaunchedEffect(index) {
@@ -144,7 +163,7 @@ private fun NatGeoCarouselRow(state: AppState,section: CatalogSection,isFirst: B
     }
     LaunchedEffect(selected?.cloudId,canPreview) {
         preview = null
-        val title = selected ?: return@LaunchedEffect
+        val title = selected
         if(!canPreview) return@LaunchedEffect
         coroutineScope {
             val trailer = async {
@@ -162,22 +181,28 @@ private fun NatGeoCarouselRow(state: AppState,section: CatalogSection,isFirst: B
         }
     }
 
-    if(selected == null) return
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val cardHeight = artHeight
+    val defaultHold = onLongClick ?: LocalTitleActions.current
+    val publishFocus = LocalPosterFocusRP200.current
+    val currentTitle by rememberUpdatedState(selected)
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val cardHeight = if(artHeight != Dp.Unspecified) artHeight else (maxWidth * .28125f).coerceAtMost(260.dp)
         val cardWidth = minOf(maxWidth * .50f, cardHeight / .5625f)
         val shape = RoundedCornerShape(15.dp)
-        var lastMove by remember(entry) { mutableLongStateOf(0) }
-        val open = { state.launch { state.open(selected) }; Unit }
+        var lastMove by remember(shelfId) { mutableLongStateOf(0) }
+        val open = { onClick(selected) }
         Column(Modifier.fillMaxWidth().align(Alignment.CenterStart),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            Text(section.title,color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold)
+            if(eyebrow!=null) Text(eyebrow,color=Accent,fontSize=11.sp,fontWeight=FontWeight.Bold)
+            if(title.isNotBlank()) Text(title,color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
             Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                 // This is the only focus target in the carousel. Its content changes in place.
                 Box(Modifier.width(cardWidth).height(cardHeight)
-                    .focusRequester(tileFocus).then(homeReturnFocus("natgeo-featured:${section.id}"))
+                    .focusRequester(tileFocus).then(homeReturnFocus("content-featured:$shelfId"))
                     .onFocusChanged {
-                        focused = it.isFocused
-                        if(focused) state.platformEntryFocusPending = false
+                        if(focused!=it.isFocused) {
+                            focused=it.isFocused
+                            publishFocus?.invoke(currentTitle,focused)
+                            if(focused) onFocused()
+                        }
                     }
                     .onPreviewKeyEvent { event ->
                         val direction = when(event.key) {
@@ -188,13 +213,13 @@ private fun NatGeoCarouselRow(state: AppState,section: CatalogSection,isFirst: B
                         if(event.type == KeyEventType.KeyDown) {
                             val time = event.nativeKeyEvent.eventTime
                             if(event.nativeKeyEvent.repeatCount == 0 || time-lastMove >= 115L) {
-                                index = (index+direction).coerceIn(titles.indices)
+                                savedIndex = (index+direction).coerceIn(titles.indices)
                                 lastMove = time
                             }
                         }
                         true
                     }
-                    .tvPlaybackClick(open,{ state.titleActions(selected) }).clickable(onClick=open)
+                    .then(if(defaultHold==null) Modifier.tvClick(open) else Modifier.tvPlaybackClick(open,{defaultHold(selected)})).clickable(onClick=open)
                     .semantics { contentDescription=selected.title }
                     .clip(shape).background(Panel)
                     .border(2.dp,if(focused) Color.White else Color(0x55FFFFFF),shape)) {
@@ -202,6 +227,14 @@ private fun NatGeoCarouselRow(state: AppState,section: CatalogSection,isFirst: B
                     val video = preview?.takeIf { canPreview && it.first == selected.cloudId }?.second
                     if(video!=null) HomeHeroTrailer(video,Modifier.fillMaxSize()) { preview=null }
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color(0x6A090A12)))))
+                    rankFor(selected)?.let { rank ->
+                        Text(rank.toString(),color=Color.White,fontSize=30.sp,fontWeight=FontWeight.Black,
+                            modifier=Modifier.align(Alignment.TopStart).padding(10.dp))
+                    }
+                    progressFor(selected)?.takeIf { it>0.0 && it<100.0 }?.let { progress ->
+                        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth((progress/100).toFloat().coerceIn(0f,1f))
+                            .height(3.dp).background(Accent))
+                    }
                     Text(selected.title,color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold,
                         maxLines=2,overflow=TextOverflow.Ellipsis,
                         modifier=Modifier.align(Alignment.BottomStart).padding(14.dp))
@@ -215,24 +248,32 @@ private fun NatGeoCarouselRow(state: AppState,section: CatalogSection,isFirst: B
                         items(titles,key={it.cloudId},contentType={"documentary-poster"}) { item ->
                             Box(Modifier.width(posterWidth).height(cardHeight).clip(shape).background(Panel)) {
                                 LoadingArtworkRP58(item.poster ?: item.backdrop,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+                                rankFor(item)?.let {rank ->
+                                    Text(rank.toString(),color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Black,
+                                        modifier=Modifier.align(Alignment.TopStart).padding(6.dp)
+                                            .background(Color(0xA3090812),RoundedCornerShape(7.dp)).padding(horizontal=7.dp))
+                                }
                             }
                         }
                         item(key="end-of-natgeo") { Spacer(Modifier.width(trailingSpace)) }
                     }
                 }
             }
-            Column(Modifier.width(cardWidth).heightIn(min=76.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+            Row(horizontalArrangement=Arrangement.spacedBy(16.dp),verticalAlignment=Alignment.Top) {
+            Column(Modifier.width(cardWidth).height(78.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                 val kind = if(selected.type=="series") tr("Serie","Series") else tr("Película","Movie")
-                Text(listOf(selected.year,kind).filter { it.isNotBlank() }.joinToString(" · "),color=Muted,fontSize=13.sp)
+                Text(listOfNotNull(selected.year,kind,awardFor(selected)).filter { it.isNotBlank() }.joinToString(" · "),color=Muted,fontSize=13.sp)
                 if(selected.overview.isNotBlank()) Text(selected.overview,color=Color(0xFFE5E3EB),
                     fontSize=14.sp,lineHeight=18.sp,maxLines=3,overflow=TextOverflow.Ellipsis)
             }
+            if(onMore!=null) FocusButton(tr("Ver más","View more"),onClick=onMore)
+            }
         }
-        LaunchedEffect(entry,isFirst) {
-            if(!isFirst || !state.platformEntryFocusPending) return@LaunchedEffect
+        LaunchedEffect(shelfId,requestInitialFocus) {
+            if(!requestInitialFocus) return@LaunchedEffect
             repeat(6) {
                 withFrameNanos { }
-                if(!state.platformEntryFocusPending || runCatching { tileFocus.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+                if(runCatching { tileFocus.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
             }
         }
     }

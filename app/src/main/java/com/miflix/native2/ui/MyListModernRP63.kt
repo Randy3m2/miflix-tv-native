@@ -71,9 +71,16 @@ internal fun ModernMyListScreenRP63(state:AppState,onBack:()->Unit) {
                         val initialLoading=state.myListLoading || (ids.isNotEmpty() && titles.isEmpty() && state.myListMessage.isBlank())
                         LazyVerticalGrid(GridCells.Fixed(7),state=grid,modifier=Modifier.fillMaxSize().smoothVerticalDpad {!grid.isScrollInProgress},
                             horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(start=4.dp,end=4.dp,top=6.dp,bottom=14.dp)) {
+                            if(!state.kidsMode && !state.easyModeRP79) {
+                                items(visible.chunked(25),key={it.first().cloudId},span={GridItemSpan(maxLineSpan)}) { batch ->
+                                    ContentCarouselRow(state,"mylist:$owner:${batch.first().cloudId}","",batch,
+                                        progressFor={state.progress[it.cloudId]?.percent}) {item -> state.launch {state.open(item)}}
+                                }
+                            } else {
                             items(visible,key={it.cloudId}) {item ->
                                 MyListCardRP65(item,posterHeight,Modifier.fillMaxWidth().then(homeReturnFocus("mylist:$owner:${item.cloudId}")),
                                     state.progress[item.cloudId]?.percent,onLongClick={state.titleActions(item)}) {state.launch {state.open(item)}}
+                            }
                             }
                             if(titles.isEmpty() && initialLoading) items(minOf(30,ids.size),key={"loading:$it"}) {
                                 Box(Modifier.fillMaxWidth().height(posterHeight).clip(RoundedCornerShape(18.dp)).background(Color(0xFF202127)))

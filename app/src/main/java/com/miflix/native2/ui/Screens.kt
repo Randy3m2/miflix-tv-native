@@ -181,35 +181,9 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
         discoveryLoading=true;discoveryError=false
         try {val contextual=state.discoveryRun(effectiveMood);discoveryRows=state.freshDiscoveryRows("mood:$effectiveMood",(if(discoveryMood.isEmpty()) state.forYou+contextual else contextual).distinctBy {it.cloudId})} catch(e:kotlinx.coroutines.CancellationException) {throw e} catch(_:Exception) {discoveryError=true} finally {positionRP165.discoveryRows=discoveryRows;positionRP165.discoveryMood=discoveryMood;discoveryLoading=false}
     }
-    // RP201: centralized Home focus dwell. Resolve metadata while counting down,
-    // so 7 seconds means 7 seconds of actual D-pad focus, not 7 + network latency.
-    // A new focus (even on the same title in a different rail) restarts the timer;
-    // leaving a poster cancels both countdown and metadata request.
-    var heroTrailer by remember(discoveryOwner) {mutableStateOf<Pair<String,String>?>(null)}
-    var focusedPosterRP201 by remember(discoveryOwner) {mutableStateOf<MediaSummary?>(null)}
-    var focusEpochRP201 by remember(discoveryOwner) {mutableIntStateOf(0)}
-    val previewAllowed=state.appForeground && !state.kidsMode && !state.miniPlayer &&
+    var homeShelfFocused by remember { mutableStateOf(false) }
+    val homePreviewAllowed=state.appForeground && !state.miniPlayer &&
         !state.discoveryPreviewActive && !showTrailers && !showAmbientRP199 && !showCinemaHub
-    LaunchedEffect(discoveryOwner,focusEpochRP201,focusedPosterRP201?.cloudId,previewAllowed) {
-        heroTrailer=null
-        val title=focusedPosterRP201 ?: return@LaunchedEffect
-        if(!previewAllowed) return@LaunchedEffect
-        kotlinx.coroutines.coroutineScope {
-            val trailer=async {
-                try {
-                    state.tmdb.previewTrailers(title).firstOrNull {
-                        it.site.equals("YouTube",ignoreCase=true) && it.key.isNotBlank()
-                    }
-                } catch(e:kotlinx.coroutines.CancellationException) {throw e}
-                  catch(_:Exception) {null}
-            }
-            delay(7000L)
-            val video=trailer.await()
-            if(video!=null && focusedPosterRP201?.cloudId==title.cloudId && state.screen==Screen.HOME) {
-                heroTrailer=title.cloudId to video.key
-            }
-        }
-    }
     if(showTrailers) DiscoveryTrailers(state,(state.forYou+state.trending+state.movies+state.series).distinctBy {it.cloudId},mood=discoveryMood) {showTrailers=false}
     if(showAmbientRP199) AmbientCinemaRP199(
         titles=(state.forYou+state.trending+state.movies+state.series),
@@ -258,16 +232,8 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
     val openItem: (MediaSummary) -> Unit={ item -> state.launch { state.open(item) } }
     val openCollection: (CollectionTile) -> Unit={ tile -> state.launch { state.openCollection(tile.id,tile.title) } }
     CompositionLocalProvider(
-        LocalPosterFocusRP200 provides {item:MediaSummary,focused:Boolean ->
-            if(focused) {
-                focusedPosterRP201=item
-                focusEpochRP201++
-            } else if(focusedPosterRP201?.cloudId==item.cloudId) {
-                focusedPosterRP201=null
-            }
-        },
-        // Dwell is centrally scheduled above. Avoid a second timer per card.
-        LocalPosterDwellTrailerRP200 provides null,
+        LocalPosterFocusRP200 provides { _: MediaSummary, focused: Boolean -> homeShelfFocused=focused },
+        LocalContentTrailerAllowed provides homePreviewAllowed,
         LocalHomePositionRP165 provides positionRP165,LocalSimpleHome provides simple,LocalHomeReturnFocus provides homeReturn,LocalHomeShelfMotion provides shelfMotion,
         LocalHomeShelfMore provides {key,title,rows ->
             when(key) {
@@ -279,12 +245,17 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
             Unit
         }) {
     BoxWithConstraints(Modifier.fillMaxSize().themePageRP186().onPreviewKeyEvent {if(it.type==KeyEventType.KeyDown) {startupInteractedRP129=true;homeReturn.pending=null};false}) {
-        val homeHeroHeight=(maxHeight*.5f).coerceIn(228.dp,284.dp)
-        BrowsingViewport(state,(state.localRecommendations(state.trending)+state.localRecommendations(state.movies)).firstOrNull {it.type=="movie"},heroHeight=homeHeroHeight,headerInset=84.dp,ranked=(state.localRecommendations(state.trending)+state.localRecommendations(state.movies)).filter {it.type=="movie"}.distinctBy {it.cloudId}.take(10),
-            trailer=heroTrailer.takeIf {previewAllowed && it?.first==focusedPosterRP201?.cloudId},
-            onTrailerFinished={heroTrailer=null}) {
+        val featuredHeight=(maxHeight * .65f).coerceIn(238.dp,450.dp)
+        val rankedHome=(state.localRecommendations(state.trending)+state.localRecommendations(state.movies))
+            .distinctBy { it.cloudId }.take(10)
+        val heroVisible by remember(scroll) { derivedStateOf { scroll.firstVisibleItemIndex==0 } }
         CompositionLocalProvider(LocalBringIntoViewSpec provides homeVerticalFocusSpec()) {
-            LazyColumn(Modifier.fillMaxSize().smoothVerticalDpad { !scroll.isScrollInProgress }.focusRequester(contentFocus).focusGroup(),state=scroll,contentPadding=PaddingValues(0.dp)) {
+            LazyColumn(Modifier.fillMaxSize().smoothVerticalDpad { !scroll.isScrollInProgress }
+                .focusRequester(contentFocus).focusGroup(),state=scroll,
+                contentPadding=PaddingValues(top=72.dp,bottom=42.dp)) {
+                item(key="brunio-featured") {
+                    BruniOFeaturedHero(state,rankedHome,featuredHeight,heroVisible && homePreviewAllowed && !homeShelfFocused)
+                }
                 var shelfIndex=0
                 val homeSections=mutableListOf<HomeSection>()
                 fun shelf(key:String,content:@Composable ()->Unit) {homeSections.add(HomeSection(key,content))}
@@ -454,7 +425,7 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                     item(key=section.key) {
                         CompositionLocalProvider(LocalHomeShelfKey provides section.key) {
                             HomeShelfFrame(index,scroll,
-                                Modifier.fillParentMaxHeight().fillMaxWidth()
+                                Modifier.fillMaxWidth()
                                     .focusRequester(focusTargetRP198)
                                     .onPreviewKeyEvent {event ->
                                         if(section.key!="streaming" || event.type!=KeyEventType.KeyDown ||
@@ -466,7 +437,7 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                                             val previousFocus=previousKey?.let {rowFocusRP198[it]}
                                             if(previousIndex>=0 && previousFocus!=null) {
                                                 scope.launch {
-                                                    scroll.scrollToItem(previousIndex)
+                                                    scroll.scrollToItem(previousIndex+1)
                                                     // The previous lazy shelf can take multiple frames to attach.
                                                     repeat(6) {
                                                         withFrameNanos { }
@@ -483,7 +454,6 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                 }
             }
         }
-        } // fixed browse viewport
         Sidebar(Screen.HOME,state.activeProfile.name,onNavigate,state.unreadNoticeCount,state.activeProfile,
             backgroundAlpha=headerShade,onHeaderFocused=null,onEditPicture={ state.profilePhotoEditor=state.activeProfile },kids=state.kidsMode,
             onPassport={state.openPairing(passport=true)},
@@ -628,30 +598,33 @@ fun CatalogScreen(state: AppState, title: String, catalog: List<MediaSummary>, o
         previousCount=catalog.size
         if(state.screen==Screen.GENRE_DETAIL && before>0 && catalog.size>before && visibleCatalog.size==catalog.size) {
             newBatchStart=before
-            catalogScroll.scrollToItem(before)
+            catalogScroll.scrollToItem(before/25)
             withFrameNanos { }
             runCatching {newBatchFocus.requestFocus()}
         }
     }
     BrowseReturnScope("catalog:$title") {
     AppShell(state, state.screen, { state.screen = it }) {
-        BrowsingViewport(state,visibleCatalog.firstOrNull(),heroHeight=152.dp) {
-        Column(Modifier.fillMaxSize().padding(start = 34.dp, top = 8.dp, end = 34.dp)) {
+        Column(Modifier.fillMaxSize().padding(start=34.dp,top=8.dp,end=34.dp)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                 Text(title,color=Color.White,fontSize=24.sp,lineHeight=29.sp,fontWeight=FontWeight.Black,modifier=Modifier.weight(1f))
                 Text("${visibleCatalog.size}/${catalog.size} "+tr("cargados","loaded"),color=Muted,fontSize=12.sp)
                 if(state.localExtras.enabled("filters")) FocusButton(tr("Filtros locales","Local filters")) {showLocalFilters=true}
             }
             header?.invoke()
-            Spacer(Modifier.height(8.dp))
-            LazyVerticalGrid(columns=GridCells.Adaptive(220.dp),state=catalogScroll,modifier=Modifier.weight(1f).fillMaxWidth().smoothVerticalDpad(),
-                horizontalArrangement=Arrangement.spacedBy(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(bottom=48.dp,top=8.dp)) {
-                gridItems(visibleCatalog,key={it.cloudId}) { item -> MediaCard(item,landscape=true,compact=true,modifier=Modifier.fillMaxWidth().then(homeReturnFocus("catalog:$title:${item.cloudId}"))
-                    .then(if(item.cloudId==catalog.getOrNull(newBatchStart)?.cloudId) Modifier.focusRequester(newBatchFocus) else Modifier),progressPercent=state.progress[item.cloudId]?.percent,onLongClick={state.titleActions(item)}) { state.launch { state.open(item,upcoming=state.screen==Screen.GENRE_DETAIL && state.genreUpcoming) } } }
-                if(footer!=null) item(span={ androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { footer() }
+            CompositionLocalProvider(LocalBringIntoViewSpec provides homeVerticalFocusSpec()) {
+                LazyVerticalGrid(columns=GridCells.Fixed(1),state=catalogScroll,modifier=Modifier.weight(1f).fillMaxWidth(),
+                    verticalArrangement=Arrangement.spacedBy(16.dp),contentPadding=PaddingValues(top=8.dp,bottom=42.dp)) {
+                    gridItems(visibleCatalog.chunked(25),key={it.first().cloudId}) { items ->
+                        val newBatch=items.any { it.cloudId==catalog.getOrNull(newBatchStart)?.cloudId }
+                        ContentCarouselRow(state,"catalog:$title:${items.first().cloudId}","",items,
+                            progressFor={state.progress[it.cloudId]?.percent},entryFocus=newBatchFocus.takeIf {newBatch},
+                            onClick={ item -> state.launch {state.open(item,upcoming=state.screen==Screen.GENRE_DETAIL && state.genreUpcoming)} })
+                    }
+                    if(footer!=null) item { footer() }
+                }
             }
         }
-        } // fixed browse viewport
     }
     }
 }

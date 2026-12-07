@@ -412,9 +412,11 @@ fun CollectionCard(
                         modifier=Modifier.fillMaxSize().padding(if(tile.id.endsWith("marvel")) 24.dp else 10.dp),contentScale=ContentScale.Fit)
                 } else if(tile.id=="amcplus") Box(Modifier.fillMaxSize().background(Color(0xFF081716)),contentAlignment=Alignment.Center) {
                     Image(painterResource(R.drawable.streaming_amcplus_rp48),tile.title,Modifier.fillMaxSize().padding(32.dp),contentScale=ContentScale.Fit)
-                } else if(tile.id=="natgeo") Row(Modifier.fillMaxSize().padding(28.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
-                    Box(Modifier.width(44.dp).height(66.dp).border(5.dp,Color(0xFFFFCC00)))
-                    Text("NATIONAL\nGEOGRAPHIC",color=Color.White,fontSize=19.sp,lineHeight=23.sp,fontWeight=FontWeight.Bold)
+                } else if(tile.id=="natgeo") Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) {
+                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
+                        Box(Modifier.width(44.dp).height(66.dp).border(5.dp,Color(0xFFFFCC00)))
+                        Text("NATIONAL\nGEOGRAPHIC",color=Color.White,fontSize=19.sp,lineHeight=23.sp,fontWeight=FontWeight.Bold)
+                    }
                 } else {
                 if(coverFailed) Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) {
                     Text(tile.title,color=Color.White,fontSize=25.sp,fontWeight=FontWeight.Bold)

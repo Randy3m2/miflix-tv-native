@@ -2088,8 +2088,6 @@ class AppState(context: Context) {
     var platformId by mutableStateOf("")
     var platformTitle by mutableStateOf("")
     private val platformSections = mutableStateListOf<CatalogSection>()
-    var natGeoTitles by mutableStateOf<List<MediaSummary>>(emptyList())
-        private set
     val visiblePlatformSections: List<CatalogSection> by derivedStateOf {
         val shown = mutableSetOf<String>()
         platformSections.mapNotNull { section ->
@@ -2972,7 +2970,6 @@ class AppState(context: Context) {
 
     suspend fun openPlatform(id: String, title: String) = supervisorScope {
         val documentaries = id == "natgeo"
-        val natGeoCarousel = documentaries && !BuildConfig.APPLICATION_ID.startsWith("com.brunio.mobile")
         val providerIds = if (documentaries) emptyList() else providers[id] ?: return@supervisorScope
         val request = ++platformRequest
         val origin = screen.takeUnless { it == Screen.PLATFORM_DETAIL } ?: platformReturnScreen
@@ -2985,7 +2982,6 @@ class AppState(context: Context) {
         platformId = id
         platformTitle = title
         platformSections.clear()
-        natGeoTitles = emptyList()
         error = null
 
         suspend fun catalog(
@@ -3020,16 +3016,6 @@ class AppState(context: Context) {
             }
             val moviesJob = async { catalog("movie", pages=5, limit=100) }
             val seriesJob = async { catalog("series", pages=5, limit=100) }
-            if(natGeoCarousel) {
-                val titles = (moviesJob.await() + seriesJob.await()).distinctBy { it.cloudId }
-                    .sortedByDescending { it.popularity }
-                if(request != platformRequest || profile != ratingsKey()) return@supervisorScope
-                natGeoTitles = titles
-                platformReturnScreen = origin
-                platformEntryFocusPending = true
-                screen = Screen.PLATFORM_DETAIL
-                return@supervisorScope
-            }
             val weekly = weeklyJob.await()
             val types = listOf("movie" to "top-movies", "series" to "top-series")
             val charts = types.map { (type, key) ->

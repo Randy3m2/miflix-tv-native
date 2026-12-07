@@ -3,6 +3,7 @@ package com.miflix.native2.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -60,64 +61,72 @@ internal fun ModernMyListScreenRP63(state:AppState,onBack:()->Unit) {
     LaunchedEffect(owner,order) {grid.scrollToItem(0)}
     BrowseReturnScope("mylist:$owner:$order") {
         AppShell(state,Screen.MY_LIST,{state.screen=it}) {
-            BrowsingViewport(state,visible.firstOrNull(),heroHeight=80.dp) {
-                Column(Modifier.fillMaxSize().padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
-                        Column(Modifier.weight(1f)) {
-                            Text(tr("Mi lista","My List"),color=Color.White,fontSize=29.sp,fontWeight=FontWeight.Bold)
-                            Text(state.activeProfile.name+" · ${visible.size} / ${ids.size} "+tr("títulos","titles"),color=Muted,fontSize=12.sp)
-                        }
-                        ModernButtonRP63("Trakt",action={state.launch {state.traktImport();state.refreshFavoritesRP164()}})
-                        if(state.localExtras.enabled("filters")) ModernButtonRP63(tr("Filtros","Filters"),action={filters=true})
+            Column(Modifier.fillMaxSize().padding(top=6.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal=34.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text(tr("Mi lista","My List"),color=Color.White,fontSize=29.sp,fontWeight=FontWeight.Bold)
+                        Text(state.activeProfile.name+" · ${visible.size} / ${ids.size} "+tr("títulos","titles"),color=Muted,fontSize=12.sp)
                     }
-                    FlowRow(horizontalArrangement=Arrangement.spacedBy(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                        listOf(
-                            "last_added" to tr("Últimos añadidos","Newest added"),
-                            "oldest" to tr("Más antiguos","Oldest added"),
-                            "alphabetical" to tr("Alfabético · A–Z","Alphabetical · A–Z")
-                        ).forEach { (id,label) ->
-                            BruniOCategoryTile(label,order==id) {
-                                if(order!=id) {state.myListLimit=30;order=id}
-                            }
+                    MyListAction("Trakt",onClick={state.launch {state.traktImport();state.refreshFavoritesRP164()}})
+                    if(state.localExtras.enabled("filters")) MyListAction(tr("Filtros","Filters"),onClick={filters=true})
+                }
+                Row(Modifier.fillMaxWidth().padding(horizontal=34.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        "last_added" to tr("Recientes","Newest added"),
+                        "oldest" to tr("Más antiguos","Oldest added"),
+                        "alphabetical" to "A–Z"
+                    ).forEach { (id,label) ->
+                        MyListAction(label,order==id) {
+                            if(order!=id) {state.myListLimit=30;order=id}
                         }
                     }
-                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.TopCenter) {
-                        val cellWidth=((maxWidth-80.dp)/7).coerceAtLeast(1.dp)
-                        val posterHeight=cellWidth*1.5f
-                        val initialLoading=state.myListLoading || (ids.isNotEmpty() && titles.isEmpty() && state.myListMessage.isBlank())
-                        LazyVerticalGrid(GridCells.Fixed(7),state=grid,modifier=Modifier.fillMaxSize().smoothVerticalDpad {!grid.isScrollInProgress},
-                            horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(start=4.dp,end=4.dp,top=6.dp,bottom=14.dp)) {
-                            if(!state.kidsMode && !state.easyModeRP79) {
-                                if(rows.first.isNotEmpty()) item(key="mylist-series",span={GridItemSpan(maxLineSpan)}) {
-                                    ContentCarouselRow(state,"mylist:$owner:$order:series",tr("Series","Series"),rows.first,
-                                        progressFor={state.progress[it.cloudId]?.percent}) {item -> state.launch {state.open(item)}}
+                }
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.TopCenter) {
+                    val cellWidth=((maxWidth-80.dp)/7).coerceAtLeast(1.dp)
+                    val carouselHeight=minOf((maxWidth-68.dp)*.28125f,(maxHeight-136.dp).coerceAtLeast(96.dp))
+                    val posterHeight=cellWidth*1.5f
+                    val initialLoading=state.myListLoading || (ids.isNotEmpty() && titles.isEmpty() && state.myListMessage.isBlank())
+                    LazyVerticalGrid(GridCells.Fixed(7),state=grid,modifier=Modifier.fillMaxSize().smoothVerticalDpad {!grid.isScrollInProgress},
+                        horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(start=4.dp,end=4.dp,top=6.dp,bottom=22.dp)) {
+                        if(!state.kidsMode && !state.easyModeRP79) {
+                            if(rows.first.isNotEmpty()) item(key="mylist-series",span={GridItemSpan(maxLineSpan)}) {
+                                ContentCarouselRow(state,"mylist:$owner:$order:series",tr("Series","Series"),rows.first,
+                                    artHeight=carouselHeight,progressFor={state.progress[it.cloudId]?.percent},onLongClick={state.titleActions(it)}) {item -> state.launch {state.open(item)}}
+                            }
+                            if(rows.second.isNotEmpty()) item(key="mylist-movies",span={GridItemSpan(maxLineSpan)}) {
+                                ContentCarouselRow(state,"mylist:$owner:$order:movies",tr("Películas","Movies"),rows.second,
+                                    artHeight=carouselHeight,progressFor={state.progress[it.cloudId]?.percent},onLongClick={state.titleActions(it)}) {item -> state.launch {state.open(item)}}
+                            }
+                        } else {
+                        items(visible,key={it.cloudId}) {item ->
+                            MyListCardRP65(item,posterHeight,Modifier.fillMaxWidth().then(homeReturnFocus("mylist:$owner:${item.cloudId}")),
+                                state.progress[item.cloudId]?.percent,onLongClick={state.titleActions(item)}) {state.launch {state.open(item)}}
+                        }
+                        }
+                        if(titles.isEmpty() && initialLoading) items(minOf(30,ids.size),key={"loading:$it"}) {
+                            Box(Modifier.fillMaxWidth().height(posterHeight).clip(RoundedCornerShape(18.dp)).background(Color(0xFF202127)))
+                        }
+                        item(span={GridItemSpan(maxLineSpan)}) {
+                            Column(Modifier.fillMaxWidth().padding(horizontal=30.dp,vertical=6.dp),
+                                verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                                when {
+                                    state.myListLoading -> Text(tr("Cargando tu lista…","Loading your list…"),color=Muted,fontSize=13.sp)
+                                    state.myListMessage.isNotBlank() -> Text(state.myListMessage,color=Muted,fontSize=13.sp)
+                                    visible.isEmpty() -> Text(if(ids.isEmpty()) tr("Guarda tus próximos favoritos aquí.","Save your next favorites here.") else tr("No hay títulos con estos filtros.","No titles match these filters."),color=Muted,fontSize=13.sp)
                                 }
-                                if(rows.second.isNotEmpty()) item(key="mylist-movies",span={GridItemSpan(maxLineSpan)}) {
-                                    ContentCarouselRow(state,"mylist:$owner:$order:movies",tr("Películas","Movies"),rows.second,
-                                        progressFor={state.progress[it.cloudId]?.percent}) {item -> state.launch {state.open(item)}}
-                                }
-                            } else {
-                            items(visible,key={it.cloudId}) {item ->
-                                MyListCardRP65(item,posterHeight,Modifier.fillMaxWidth().then(homeReturnFocus("mylist:$owner:${item.cloudId}")),
-                                    state.progress[item.cloudId]?.percent,onLongClick={state.titleActions(item)}) {state.launch {state.open(item)}}
-                            }
-                            }
-                            if(titles.isEmpty() && initialLoading) items(minOf(30,ids.size),key={"loading:$it"}) {
-                                Box(Modifier.fillMaxWidth().height(posterHeight).clip(RoundedCornerShape(18.dp)).background(Color(0xFF202127)))
-                            }
-                            item(span={GridItemSpan(maxLineSpan)}) {
-                                Column(Modifier.fillMaxWidth().padding(vertical=12.dp),verticalArrangement=Arrangement.spacedBy(12.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-                                    if(state.myListLoading) Text(tr("Cargando tu lista…","Loading your list…"),color=Muted)
-                                    else {
-                                        if(visible.isEmpty()) Text(if(ids.isEmpty()) tr("Guarda tus próximos favoritos aquí.","Save your next favorites here.") else tr("No hay títulos con estos filtros.","No titles match these filters."),color=Muted)
-                                        if(!alphabetical && ids.size>state.myListLimit) ModernButtonRP63(tr("Cargar 30 más","Load 30 more"),Modifier.widthIn(max=340.dp).fillMaxWidth(),primary=true,action={state.myListLimit+=30})
-                                        if(state.favoritesSyncMessageRP164.isNotBlank()) Text(state.favoritesSyncMessageRP164,color=Muted,fontSize=12.sp)
-                                        if(state.myListMessage.isNotBlank()) {
-                                            Text(state.myListMessage,color=Muted,fontSize=12.sp)
-                                            ModernButtonRP63(tr("Reintentar","Retry"),action={state.launch {state.loadMyListPage(owner,ids,allTitles=alphabetical)}})
+                                if(state.favoritesSyncMessageRP164.isNotBlank()) Text(state.favoritesSyncMessageRP164,color=Muted,fontSize=12.sp)
+                                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                    if(!state.myListLoading && !alphabetical && ids.size>state.myListLimit) {
+                                        MyListAction(tr("Cargar 30 más","Load 30 more")) {state.myListLimit+=30}
+                                    }
+                                    if(!state.myListLoading && state.myListMessage.isNotBlank()) {
+                                        MyListAction(tr("Reintentar","Retry")) {
+                                            state.launch {state.loadMyListPage(owner,ids,allTitles=alphabetical)}
                                         }
                                     }
-                                    ModernButtonRP63(tr("Actualizar lista","Refresh list"),action={state.launch {runCatching {state.refreshFavoritesRP164()}.onFailure {state.myListMessage=it.message.orEmpty()}}})
+                                    MyListAction(tr("Actualizar lista","Refresh list")) {
+                                        state.launch {runCatching {state.refreshFavoritesRP164()}.onFailure {state.myListMessage=it.message.orEmpty()}}
+                                    }
                                 }
                             }
                         }
@@ -125,6 +134,24 @@ internal fun ModernMyListScreenRP63(state:AppState,onBack:()->Unit) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun MyListAction(label: String, selected: Boolean=false, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val shape=RoundedCornerShape(9.dp)
+    val fill=when {
+        focused -> Color(0xFFF5F5F5)
+        selected -> Color(0xFF353535)
+        else -> Color(0xFF202020)
+    }
+    Box(Modifier.height(34.dp).widthIn(min=54.dp)
+        .onFocusChanged { focused=it.isFocused }.tvClick(onClick).clickable(onClick=onClick)
+        .clip(shape).background(fill)
+        .border(1.dp,Color.White.copy(alpha=if(selected || focused) .55f else .16f),shape)
+        .padding(horizontal=12.dp),contentAlignment=Alignment.Center) {
+        Text(label,color=if(focused) Color(0xFF141414) else Color.White,fontSize=13.sp,fontWeight=FontWeight.SemiBold)
     }
 }
 

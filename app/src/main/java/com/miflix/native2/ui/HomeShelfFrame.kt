@@ -26,12 +26,17 @@ internal fun homePosterSlotWidth()=if(LocalSimpleHome.current) 172.dp else 130.d
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-internal fun homeVerticalFocusSpec():BringIntoViewSpec {
+internal fun homeVerticalFocusSpec(keepVisible: Boolean = false):BringIntoViewSpec {
     val anchorPx=with(androidx.compose.ui.platform.LocalDensity.current) {48.dp.toPx()}
-    return remember(anchorPx) {
+    return remember(anchorPx,keepVisible) {
         object:BringIntoViewSpec {
             override fun calculateScrollDistance(offset:Float,size:Float,containerSize:Float):Float {
                 if(size<=0f || containerSize<=0f) return 0f
+                if(keepVisible) return when {
+                    offset<0f -> offset
+                    offset+size>containerSize -> offset+size-containerSize
+                    else -> 0f
+                }
                 val anchor=minOf(anchorPx,(containerSize-size).coerceAtLeast(0f))
                 val distance=offset-anchor
                 return if(kotlin.math.abs(distance)<1f) 0f else distance*.72f

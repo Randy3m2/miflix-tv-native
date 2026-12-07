@@ -92,7 +92,6 @@ internal fun SpotlightRail(
             progressFor=progressFor,rankFor={item -> rankFor?.invoke(item) ?: if(ranked) rows.indexOf(item)+1 else null},
             awardFor={item -> if(awardLabels) com.miflix.native2.data.AwardSelections.label(item.id,item.type,tr("es","en")=="es",awardYear) else null},
             eyebrow=eyebrow,entryFocus=entryFocus,requestInitialFocus=resetEntryFocus,onFocused=onEntryFocused,
-            onMore=more?.let { callback -> {callback(key,title,rows)} },
             onLongClick=onLongClick,onClick=onClick)
         return
     }

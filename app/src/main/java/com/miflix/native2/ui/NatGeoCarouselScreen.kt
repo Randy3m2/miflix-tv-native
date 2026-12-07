@@ -141,7 +141,7 @@ internal fun ContentCarouselRow(
     rankFor: (MediaSummary) -> Int? = { null },
     awardFor: (MediaSummary) -> String? = { null }, eyebrow: String? = null,
     entryFocus: FocusRequester? = null, requestInitialFocus: Boolean = false, allowTrailer: Boolean = true,
-    onFocused: () -> Unit = {}, onMore: (() -> Unit)? = null,
+    onFocused: () -> Unit = {},
     onLongClick: ((MediaSummary) -> Unit)? = null,
     onClick: (MediaSummary) -> Unit
 ) {
@@ -259,14 +259,11 @@ internal fun ContentCarouselRow(
                     }
                 }
             }
-            Row(horizontalArrangement=Arrangement.spacedBy(16.dp),verticalAlignment=Alignment.Top) {
             Column(Modifier.width(cardWidth).height(78.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                 val kind = if(selected.type=="series") tr("Serie","Series") else tr("Película","Movie")
                 Text(listOfNotNull(selected.year,kind,awardFor(selected)).filter { it.isNotBlank() }.joinToString(" · "),color=Muted,fontSize=13.sp)
                 if(selected.overview.isNotBlank()) Text(selected.overview,color=Color(0xFFE5E3EB),
                     fontSize=14.sp,lineHeight=18.sp,maxLines=3,overflow=TextOverflow.Ellipsis)
-            }
-            if(onMore!=null) FocusButton(tr("Ver más","View more"),onClick=onMore)
             }
         }
         LaunchedEffect(shelfId,requestInitialFocus) {

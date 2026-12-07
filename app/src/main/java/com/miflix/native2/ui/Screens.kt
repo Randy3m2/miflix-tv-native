@@ -181,7 +181,8 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
         discoveryLoading=true;discoveryError=false
         try {val contextual=state.discoveryRun(effectiveMood);discoveryRows=state.freshDiscoveryRows("mood:$effectiveMood",(if(discoveryMood.isEmpty()) state.forYou+contextual else contextual).distinctBy {it.cloudId})} catch(e:kotlinx.coroutines.CancellationException) {throw e} catch(_:Exception) {discoveryError=true} finally {positionRP165.discoveryRows=discoveryRows;positionRP165.discoveryMood=discoveryMood;discoveryLoading=false}
     }
-    var homeShelfFocused by remember { mutableStateOf(false) }
+    val featuredFocus=remember { FocusRequester() }
+    var featuredFocused by remember { mutableStateOf(false) }
     val homePreviewAllowed=state.appForeground && !state.miniPlayer &&
         !state.discoveryPreviewActive && !showTrailers && !showAmbientRP199 && !showCinemaHub
     if(showTrailers) DiscoveryTrailers(state,(state.forYou+state.trending+state.movies+state.series).distinctBy {it.cloudId},mood=discoveryMood) {showTrailers=false}
@@ -232,7 +233,6 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
     val openItem: (MediaSummary) -> Unit={ item -> state.launch { state.open(item) } }
     val openCollection: (CollectionTile) -> Unit={ tile -> state.launch { state.openCollection(tile.id,tile.title) } }
     CompositionLocalProvider(
-        LocalPosterFocusRP200 provides { _: MediaSummary, focused: Boolean -> homeShelfFocused=focused },
         LocalContentTrailerAllowed provides homePreviewAllowed,
         LocalHomePositionRP165 provides positionRP165,LocalSimpleHome provides simple,LocalHomeReturnFocus provides homeReturn,LocalHomeShelfMotion provides shelfMotion,
         LocalHomeShelfMore provides {key,title,rows ->
@@ -245,16 +245,42 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
             Unit
         }) {
     BoxWithConstraints(Modifier.fillMaxSize().themePageRP186().onPreviewKeyEvent {if(it.type==KeyEventType.KeyDown) {startupInteractedRP129=true;homeReturn.pending=null};false}) {
-        val featuredHeight=(maxHeight * .65f).coerceIn(238.dp,450.dp)
+        val featuredHeight=(maxHeight * .61f).coerceIn(198.dp,420.dp)
         val rankedHome=(state.localRecommendations(state.trending)+state.localRecommendations(state.movies))
             .distinctBy { it.cloudId }.take(10)
         val heroVisible by remember(scroll) { derivedStateOf { scroll.firstVisibleItemIndex==0 } }
-        CompositionLocalProvider(LocalBringIntoViewSpec provides homeVerticalFocusSpec()) {
+        Column(Modifier.fillMaxSize()) {
+        Sidebar(Screen.HOME,state.activeProfile.name,onNavigate,state.unreadNoticeCount,state.activeProfile,
+            backgroundAlpha=headerShade,onHeaderFocused=null,onEditPicture={ state.profilePhotoEditor=state.activeProfile },kids=state.kidsMode,
+            onPassport={state.openPairing(passport=true)},
+            onMoveDown=({
+                // RP198: exit header toward the visible shelf; preserve scroll and row memory.
+                cancelHeaderWork()
+                headerWork.add(scope.launch {
+                    withFrameNanos { }
+                    val selectedRow=positionRP165.rowKey
+                    val visible=scroll.layoutInfo.visibleItemsInfo.any {it.key==selectedRow}
+                    val target=when {
+                        visible && selectedRow=="brunio-featured" -> featuredFocus
+                        visible -> rowFocusRP198[selectedRow]
+                        heroVisible && rankedHome.isNotEmpty() -> featuredFocus
+                        else -> null
+                    }
+                    val resolved=target?.let {runCatching {it.requestFocus()}.getOrDefault(false)} ?: false
+                    if(!resolved) runCatching {contentFocus.requestFocus()}
+                })
+                Unit
+            }))
+        Box(Modifier.weight(1f)) {
+        CompositionLocalProvider(LocalBringIntoViewSpec provides homeVerticalFocusSpec(keepVisible=featuredFocused)) {
             LazyColumn(Modifier.fillMaxSize().smoothVerticalDpad { !scroll.isScrollInProgress }
                 .focusRequester(contentFocus).focusGroup(),state=scroll,
-                contentPadding=PaddingValues(top=72.dp,bottom=42.dp)) {
+                contentPadding=PaddingValues(top=8.dp,bottom=42.dp)) {
                 item(key="brunio-featured") {
-                    BruniOFeaturedHero(state,rankedHome,featuredHeight,heroVisible && homePreviewAllowed && !homeShelfFocused)
+                    BruniOFeaturedHero(state,rankedHome,featuredHeight,heroVisible && homePreviewAllowed,featuredFocus) { focused ->
+                        featuredFocused=focused
+                        if(focused) positionRP165.rowKey="brunio-featured"
+                    }
                 }
                 var shelfIndex=0
                 val homeSections=mutableListOf<HomeSection>()
@@ -310,12 +336,12 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                 shelf(key="live_favorites") {LiveFavoritesHomeRP205(state)}
                 shelf(key="streaming") { CollectionRail(tr("Plataformas","Streaming"),StreamingTiles,openCollection) }
                 shelf(key="genres_home") { Column {
-                    Row(Modifier.fillMaxWidth().padding(start=40.dp,end=40.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(start=34.dp,end=34.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                         Text(tr("Explora por género","Browse by genre"),color=Color.White,fontSize=22.sp,lineHeight=27.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
                     }
                     HomeHorizontalRail {
-                    LazyRow(modifier=Modifier.fillMaxWidth().padding(horizontal=32.dp).clipToBounds().smoothHorizontalDpad().firstCardOnDown(genreScroll,firstGenre),state=genreScroll,contentPadding=PaddingValues(horizontal=8.dp,vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(18.dp)) {
-                        items(state.genres,key={it.id}) { genre -> GenreCard(genre.copy(coverUrl=state.genreCovers[genre.id] ?: genre.coverUrl),modifier=(if(genre.id==state.genres.firstOrNull()?.id) Modifier.focusRequester(firstGenre) else Modifier).then(homeReturnFocus("genre:${genre.id}"))) { state.launch { state.openGenre(genre) } } }
+                    LazyRow(modifier=Modifier.fillMaxWidth().smoothHorizontalDpad().firstCardOnDown(genreScroll,firstGenre),state=genreScroll,contentPadding=PaddingValues(horizontal=34.dp,vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(18.dp)) {
+                        items(state.genres,key={it.id}) { genre -> GenreCard(genre.copy(coverUrl=state.genreCovers[genre.id] ?: genre.coverUrl),fixedBounds=true,modifier=(if(genre.id==state.genres.firstOrNull()?.id) Modifier.focusRequester(firstGenre) else Modifier).then(homeReturnFocus("genre:${genre.id}"))) { state.launch { state.openGenre(genre) } } }
                         item(key="genres_more") {FocusButton(tr("Ver todos","View all"),modifier=Modifier.width(180.dp).height(136.dp).then(homeReturnFocus("genres:more"))) {onNavigate(Screen.COLLECTIONS)}}
                     }
                     }
@@ -418,7 +444,7 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                 val order = priority + com.miflix.native2.data.DailyRotationPolicyRP188.homeOrder(homeOrderRP194).filterNot { it in priority }
                 val orderedSectionsRP165=homeSections.filter {it.key !in state.hiddenHomeRows &&
                     (it.key!="discovery-retry" || "discovery-picks" !in state.hiddenHomeRows)}.sortedWith(compareBy<HomeSection> {order.indexOf(it.key).let {i ->if(i<0) Int.MAX_VALUE else i}})
-                positionRP165.sectionKeys=orderedSectionsRP165.map {it.key}
+                positionRP165.sectionKeys=listOf("brunio-featured")+orderedSectionsRP165.map {it.key}
                 orderedSectionsRP165.forEach {section ->
                     val index=shelfIndex++
                     val focusTargetRP198=rowFocusRP198.getOrPut(section.key) {FocusRequester()}
@@ -434,10 +460,10 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                                         else {
                                             val previousIndex=positionRP165.sectionKeys.indexOf(section.key)-1
                                             val previousKey=positionRP165.sectionKeys.getOrNull(previousIndex)
-                                            val previousFocus=previousKey?.let {rowFocusRP198[it]}
+                                            val previousFocus=if(previousKey=="brunio-featured") featuredFocus else previousKey?.let {rowFocusRP198[it]}
                                             if(previousIndex>=0 && previousFocus!=null) {
                                                 scope.launch {
-                                                    scroll.scrollToItem(previousIndex+1)
+                                                    scroll.scrollToItem(previousIndex)
                                                     // The previous lazy shelf can take multiple frames to attach.
                                                     repeat(6) {
                                                         withFrameNanos { }
@@ -454,22 +480,9 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                 }
             }
         }
-        Sidebar(Screen.HOME,state.activeProfile.name,onNavigate,state.unreadNoticeCount,state.activeProfile,
-            backgroundAlpha=headerShade,onHeaderFocused=null,onEditPicture={ state.profilePhotoEditor=state.activeProfile },kids=state.kidsMode,
-            onPassport={state.openPairing(passport=true)},
-            onMoveDown=({
-                // RP198: exit header toward the visible shelf; preserve scroll and row memory.
-                cancelHeaderWork()
-                headerWork.add(scope.launch {
-                    withFrameNanos { }
-                    val selectedRow=positionRP165.rowKey
-                    val visible=scroll.layoutInfo.visibleItemsInfo.any {it.key==selectedRow}
-                    val target=if(visible) rowFocusRP198[selectedRow] else null
-                    val resolved=target?.let {runCatching {it.requestFocus()}.getOrDefault(false)} ?: false
-                    if(!resolved) runCatching {contentFocus.requestFocus()}
-                })
-                Unit
-            }))
+
+        }
+        }
     }
     }
 }
@@ -740,12 +753,12 @@ fun GenresScreen(state: AppState, onBack: () -> Unit) {
 }
 
 @Composable
-private fun GenreCard(g: GenreDefinition,modifier: Modifier=Modifier,onClick: () -> Unit) {
+private fun GenreCard(g: GenreDefinition,modifier: Modifier=Modifier,fixedBounds: Boolean=false,onClick: () -> Unit) {
     var focused by remember(g.id) { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (focused) 1.012f else 1f, tween(80), label = "genreScale")
-    Column(modifier.width(BrowseTileSlotWidth)) {
-        Box(Modifier.width(BrowseTileSlotWidth).height(BrowseTileSlotHeight),contentAlignment=Alignment.Center) {
-            Box(Modifier.width(BrowseTileWidth).height(BrowseTileHeight).graphicsLayer { scaleX=scale;scaleY=scale }
+    val scale by animateFloatAsState(if (focused && !fixedBounds) 1.012f else 1f, tween(80), label = "genreScale")
+    Column(Modifier.width(if(fixedBounds) BrowseTileWidth else BrowseTileSlotWidth)) {
+        Box(Modifier.width(if(fixedBounds) BrowseTileWidth else BrowseTileSlotWidth).height(if(fixedBounds) BrowseTileHeight else BrowseTileSlotHeight),contentAlignment=Alignment.Center) {
+            Box(modifier.width(BrowseTileWidth).height(BrowseTileHeight).graphicsLayer { scaleX=scale;scaleY=scale }
                 .onFocusChanged { focused=it.isFocused }.tvClick(onClick).clickable(onClick=onClick)
                 .clip(RoundedCornerShape(14.dp)).background(Panel)
                 .border(if(focused) 2.dp else 1.dp,if(focused) Accent else PanelBorder,RoundedCornerShape(14.dp))) {

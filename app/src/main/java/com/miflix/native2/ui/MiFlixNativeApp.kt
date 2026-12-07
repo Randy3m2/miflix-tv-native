@@ -253,7 +253,7 @@ private fun MiFlixNativeAppImplRP150(initialPartyCode: String? = null,initialCon
             Screen.SETTINGS -> SettingsScreen(state) { state.screen = Screen.HOME }
             Screen.PROFILES -> ProfilesScreen(state) { state.screen = Screen.HOME }
             Screen.WATCH_PARTY -> WatchPartyScreen(state) { state.screen = Screen.FRIENDS }
-            Screen.PAIR_DEVICE -> PairDeviceScreen(state) { state.screen = Screen.SETTINGS }
+            Screen.PAIR_DEVICE -> PairDeviceScreen(state,state::closePairing)
             Screen.DETAILS -> DetailsScreen(state) { state.screen = state.detailsReturnScreen }
             Screen.DOWNLOADS -> Unit
             Screen.MULTIVIEW -> MultiViewScreen(state)

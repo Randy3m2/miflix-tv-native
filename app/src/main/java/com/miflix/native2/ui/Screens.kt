@@ -131,7 +131,7 @@ internal fun AppShell(state: AppState, screen: Screen, onNavigate: (Screen) -> U
     Column(Modifier.fillMaxSize().themePageRP186()) {
         if(state.easyModeRP79) EasyNavigationRP79(state,onMoveDown={contentFocus.requestFocus()})
         else Sidebar(screen, state.activeProfile.name, onNavigate, state.unreadNoticeCount, state.activeProfile,
-            onMoveDown={ contentFocus.requestFocus(); Unit },onEditPicture={ state.profilePhotoEditor=state.activeProfile },kids=state.kidsMode)
+            onMoveDown={ contentFocus.requestFocus(); Unit },onEditPicture={ state.profilePhotoEditor=state.activeProfile },kids=state.kidsMode,onPassport={state.openPairing(passport=true)})
         Box(Modifier.weight(1f).fillMaxWidth().padding(bottom=24.dp).focusRequester(contentFocus).focusGroup(), content = content)
     }
 }
@@ -486,6 +486,7 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
         } // fixed browse viewport
         Sidebar(Screen.HOME,state.activeProfile.name,onNavigate,state.unreadNoticeCount,state.activeProfile,
             backgroundAlpha=headerShade,onHeaderFocused=null,onEditPicture={ state.profilePhotoEditor=state.activeProfile },kids=state.kidsMode,
+            onPassport={state.openPairing(passport=true)},
             onMoveDown=({
                 // RP198: exit header toward the visible shelf; preserve scroll and row memory.
                 cancelHeaderWork()
@@ -1199,7 +1200,7 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
 
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
                         FocusButton(tr("Iniciar sesión","Sign In"), primary = true) { state.launch { state.login(email.trim(), password) } }
-                        FocusButton(tr("Acceder con QR","QR Sign-in")) { state.screen = Screen.PAIR_DEVICE }
+                        FocusButton(tr("Pasaporte BruniO · QR","BruniO Passport · QR")) { state.openPairing(passport=true) }
                     }
                 } else {
                     Text(tr("Cuenta y sincronización","Account & Sync"), color = Color.White, fontSize = 22.sp, lineHeight=26.sp, fontWeight = FontWeight.Bold)
@@ -1208,7 +1209,8 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
 
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
                         FocusButton(tr("Sincronizar","Sync Now"), primary = true) { state.launch { state.syncFromCloud(); state.pushCloud(); if (state.tmdb.token.isNotBlank()) state.loadHome() } }
-                        FocusButton(tr("Vincular / Complementos","Pair / Add Add-on")) { state.screen = Screen.PAIR_DEVICE }
+                        FocusButton(tr("Pasaporte BruniO · QR","BruniO Passport · QR")) { state.openPairing(passport=true) }
+                        FocusButton(tr("Vincular / Complementos","Pair / Add Add-on")) { state.openPairing(passport=false) }
                         FocusButton(tr("Cerrar sesión","Sign Out")) { state.signOut() }
                     }
                 }
@@ -1472,9 +1474,10 @@ fun PairDeviceScreen(state: AppState, onBack: () -> Unit) {
     }
     Box(Modifier.fillMaxSize().background(Bg), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.widthIn(max = 900.dp)) {
-            Text(tr("Vincular BruniO","Pair MiFlix"), color = Color.White, fontSize = 36.sp, lineHeight=43.sp, fontWeight = FontWeight.Black)
+            Text(if(state.pairingPassport) tr("Pasaporte BruniO","BruniO Passport") else tr("Vincular BruniO","Pair BruniO"), color = Color.White, fontSize = 36.sp, lineHeight=43.sp, fontWeight = FontWeight.Black)
             Spacer(Modifier.height(10.dp))
-            Text(tr("Escanea el QR con tu celular para iniciar sesión o enviar un manifiesto de Torrentio o Comet.","Scan this QR on your phone to sign in and/or send a Torrentio or Comet manifest without typing it on the TV."), color = Muted, fontSize = 15.sp, lineHeight=18.sp)
+            Text(if(state.pairingPassport) tr("Escanea el QR e inicia sesión en tu celular para recuperar tu perfil, tus add-ons guardados y Seguir viendo. En una TV prestada, cierra sesión antes de irte.","Scan the QR and sign in on your phone to restore your profile, saved add-ons and Continue Watching. Sign out before leaving a borrowed TV.")
+                else tr("Escanea el QR con tu celular para iniciar sesión o enviar un manifiesto de Torrentio o Comet.","Scan this QR on your phone to sign in and/or send a Torrentio or Comet manifest without typing it on the TV."), color = Muted, fontSize = 15.sp, lineHeight=18.sp)
             Spacer(Modifier.height(24.dp))
             state.pairingRequest?.let { req ->
                 QrCode(req.url, 260.dp)
@@ -1485,7 +1488,8 @@ fun PairDeviceScreen(state: AppState, onBack: () -> Unit) {
             Spacer(Modifier.height(24.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 FocusButton(tr("Volver","Back"), primary = true) { onBack() }
-                FocusButton(tr("Nuevo QR","New QR")) { state.pairingRequest = null; state.launch { state.startPairing() } }
+                if(state.passportNeedsSync) FocusButton(tr("Reintentar sincronización","Retry sync")) { state.launch { state.restorePassport() } }
+                else FocusButton(tr("Nuevo QR","New QR")) { state.launch { state.startPairing() } }
             }
         }
     }

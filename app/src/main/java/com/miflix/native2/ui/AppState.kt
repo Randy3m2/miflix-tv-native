@@ -2334,6 +2334,27 @@ class AppState(context: Context) {
     var updateChecking by mutableStateOf(false)
 
     var pairingRequest by mutableStateOf<PairingRequest?>(null)
+    var pairingPassport by mutableStateOf(false)
+        private set
+    var passportNeedsSync by mutableStateOf(false)
+        private set
+    private var pairingGeneration = 0
+
+    fun openPairing(passport: Boolean) {
+        pairingGeneration++
+        pairingRequest = null
+        pairingStatus = ""
+        pairingPassport = passport
+        passportNeedsSync = false
+        screen = Screen.PAIR_DEVICE
+    }
+
+    fun closePairing() {
+        pairingGeneration++
+        pairingRequest = null
+        passportNeedsSync = false
+        screen = Screen.SETTINGS
+    }
     var pairingStatus by mutableStateOf("")
 
     var partyFollowHost by mutableStateOf(true)
@@ -4495,33 +4516,86 @@ class AppState(context: Context) {
     }
 
     suspend fun startPairing() {
+        val generation = ++pairingGeneration
+        pairingRequest = null
+        passportNeedsSync = false
         pairingStatus = tr("Creando el QR seguro…","Creating secure pairing QR…")
-        runCatching { pairingRepo.create() }
-            .onSuccess { pairingRequest = it; pairingStatus = tr("Escanea con tu celular","Scan with your phone") }
-            .onFailure { error = it.message; pairingStatus = "" }
+        try {
+            val request = pairingRepo.create()
+            if (generation != pairingGeneration) return
+            pairingRequest = request
+            pairingStatus = tr("Escanea con tu celular","Scan with your phone")
+        } catch(e: CancellationException) {
+            throw e
+        } catch(_: Exception) {
+            if (generation == pairingGeneration) {
+                pairingStatus = tr("No se pudo crear el QR. Intenta con Nuevo QR.","Could not create the QR. Try New QR.")
+            }
+        }
+    }
+
+    suspend fun restorePassport() {
+        val account = session ?: return
+        val generation = pairingGeneration
+        pairingStatus = tr("Recuperando tu perfil…","Restoring your profile…")
+        try {
+            syncFromCloud()
+            if (generation != pairingGeneration || session?.userId != account.userId) return
+            passportNeedsSync = false
+            screen = Screen.HOME
+            if (tmdb.token.isNotBlank()) appScope.launch { loadHome() }
+        } catch(e: CancellationException) {
+            throw e
+        } catch(_: Exception) {
+            if (generation == pairingGeneration) {
+                passportNeedsSync = true
+                pairingStatus = tr("No se pudo recuperar el perfil. Reintenta la sincronización.","Could not restore your profile. Retry syncing.")
+            }
+        }
     }
 
     suspend fun pollPairing(): Boolean {
         val req = pairingRequest ?: return false
-        val payload = runCatching { pairingRepo.poll(req) }.getOrNull() ?: return false
-        if (payload.accessToken.isNotBlank() && payload.userId.isNotBlank()) {
+        val payload = try { pairingRepo.poll(req) } catch(e: CancellationException) {
+            throw e
+        } catch(_: Exception) {
+            return false
+        } ?: return false
+        if (pairingRequest?.code != req.code) return false
+        val passport = pairingPassport
+        val hasAccount = payload.accessToken.isNotBlank() && payload.userId.isNotBlank()
+        if (passport && !hasAccount) {
+            pairingStatus = tr("Para usar el Pasaporte, inicia sesión en el celular y genera otro QR.","To use Passport, sign in on your phone and generate a new QR.")
+            pairingRepo.finish(req)
+            if (pairingRequest?.code == req.code) pairingRequest = null
+            return true
+        }
+        if (hasAccount) {
             val cloudSession = CloudSession(payload.accessToken, payload.refreshToken, payload.userId, payload.email)
             clearAccountManifests(); sourceSelection=null; playerRequest=null
             detachParty()
             session = cloudSession
             local.saveSession(cloudSession)
-            runCatching { syncFromCloud() }
         }
-        if (payload.addonManifest.isNotBlank()) runCatching { addAddonManifest(payload.addonManifest) }
+        if (passport) {
+            // The polling effect owns this request until the account is restored or needs a retry.
+            pairingRepo.finish(req)
+            restorePassport()
+            if (pairingRequest?.code == req.code) pairingRequest = null
+            return true
+        }
+
+        val synced = hasAccount && runCatching { syncFromCloud() }.isSuccess
+        val added = payload.addonManifest.isNotBlank() && runCatching { addAddonManifest(payload.addonManifest) }.isSuccess
         pairingStatus = buildString {
-            if (payload.accessToken.isNotBlank()) append(tr("Cuenta conectada","Account connected"))
-            if (payload.addonManifest.isNotBlank()) {
+            if (hasAccount) append(if(synced) tr("Cuenta conectada","Account connected") else tr("Sesión iniciada. Sincroniza desde Cuenta.","Signed in. Sync from Account."))
+            if (added) {
                 if (isNotBlank()) append(" · ")
                 append(tr("Complemento añadido","Add-on added"))
             }
-        }.ifBlank { tr("Vinculación recibida","Pairing received") }
+        }.ifBlank { tr("No se pudo añadir el complemento","Could not add the add-on") }
         pairingRepo.finish(req)
-        pairingRequest = null
+        if (pairingRequest?.code == req.code) pairingRequest = null
         return true
     }
 

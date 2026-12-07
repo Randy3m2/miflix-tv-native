@@ -480,7 +480,7 @@ fun Sidebar(screen: Screen, profileName: String, onNavigate: (Screen) -> Unit) {
 
 @Composable
 fun Sidebar(screen: Screen,profileName: String,onNavigate: (Screen) -> Unit,notificationCount: Int,
-            profile: com.miflix.native2.model.Profile? = null, backgroundAlpha: Float = 0f, onHeaderFocused: (() -> Unit)? = null, onMoveDown: (() -> Unit)? = null,onEditPicture: (() -> Unit)? = null,kids: Boolean=false) {
+            profile: com.miflix.native2.model.Profile? = null, backgroundAlpha: Float = 0f, onHeaderFocused: (() -> Unit)? = null, onMoveDown: (() -> Unit)? = null,onEditPicture: (() -> Unit)? = null,kids: Boolean=false,onPassport: (() -> Unit)?=null) {
     val assistantOpenRP150=LocalAssistantOpenRP150.current
     val dismissAssistantRP160=LocalAssistantDismissNavigationRP160.current
     val guestExitRP150=LocalGuestExitRP150.current
@@ -567,6 +567,7 @@ fun Sidebar(screen: Screen,profileName: String,onNavigate: (Screen) -> Unit,noti
             val menuFocus=remember { FocusRequester() }
             val firstProfileAction=when {
                 !kids && manageProfile!=null -> "manage"
+                !kids && guestExitRP150==null && onPassport!=null -> "passport"
                 !kids && pairTv!=null -> "pair"
                 onEditPicture!=null -> "picture"
                 else -> "switch"
@@ -577,6 +578,9 @@ fun Sidebar(screen: Screen,profileName: String,onNavigate: (Screen) -> Unit,noti
                 .border(1.dp,PanelBorder,RoundedCornerShape(14.dp)).padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text(profileName,color=Muted,fontSize=13.sp,modifier=Modifier.padding(8.dp))
                 if(!kids) manageProfile?.let {manage -> FocusButton(tr("Administrar perfil","Manage profile"),modifier=profileActionModifier("manage")) {profileMenu=false;manage()} }
+                if(!kids && guestExitRP150==null) onPassport?.let { passport ->
+                    FocusButton(tr("Pasaporte BruniO","BruniO Passport"),modifier=profileActionModifier("passport")) {profileMenu=false;passport()}
+                }
                 if(!kids) pairTv?.let {pair -> FocusButton(tr("Conectar teléfono / PC","Connect phone / PC"),modifier=profileActionModifier("pair")) {profileMenu=false;pair()} }
                 onEditPicture?.let { edit -> FocusButton(tr("Editar foto","Edit picture"),modifier=profileActionModifier("picture")) { profileMenu=false;edit() } }
                 FocusButton(tr("Cambiar perfil","Switch profile"),modifier=profileActionModifier("switch")) { profileMenu=false;navigateHeader(Screen.PROFILES) }

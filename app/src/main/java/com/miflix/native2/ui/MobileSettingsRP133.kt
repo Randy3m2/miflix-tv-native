@@ -76,11 +76,9 @@ internal fun MobileSettingsRP133(state:AppState) {
             };sheet=null
         }}}
     }
-    if(sheet=="passport") MobileSheetRP133(tr("BruniO Passport","BruniO Passport"),{sheet=null}) {
-        Text(tr("Lleva temporalmente tu perfil a otra BruniO TV con un código seguro.","Temporarily bring your profile to another BruniO TV with a secure code."),color=Muted,fontSize=13.sp)
-        val passportCode=remember { "BRUNIO-PASSPORT-"+java.util.UUID.randomUUID().toString().take(8).uppercase() }
-        Text(passportCode,color=MobileTintRP133,fontSize=22.sp,fontWeight=FontWeight.Bold)
-        Text(tr("La sesión expira en 2 horas y no deja tus datos en la TV.","The session expires in 2 hours and leaves no data on the TV."),color=Muted,fontSize=12.sp)
+    if(sheet=="passport") MobileSheetRP133(tr("Pasaporte BruniO","BruniO Passport"),{sheet=null}) {
+        Text(tr("En la TV abre Ajustes → Cuenta → Pasaporte BruniO. Escanea el QR con la cámara de tu celular e inicia sesión con esta misma cuenta.","On the TV, open Settings → Account → BruniO Passport. Scan the QR with your phone camera and sign in with this same account."),color=Muted,fontSize=14.sp)
+        Text(tr("La TV recupera tus add-ons guardados y tu progreso. Cierra sesión cuando termines en una TV prestada.","The TV restores your saved add-ons and progress. Sign out when you finish using a borrowed TV."),color=Muted,fontSize=13.sp)
         MobileButtonRP133(tr("Cerrar","Close"),"close",Modifier.fillMaxWidth()) {sheet=null}
     }
     if(sheet=="themes") MobileSheetRP133(tr("Theme Studio","Theme Studio"),{sheet=null}) {
@@ -120,6 +118,7 @@ internal fun MobileSettingsRP133(state:AppState) {
             Text(tr("Al abrir BruniO, entra directamente al último perfil que usaste.","Open BruniO directly in the last profile you used."),color=Muted,fontSize=12.sp)
         }}
         item {MobileSettingsCardRP133(tr("Cuenta","Account")) {
+            MobileSettingRowRP133(tr("Pasaporte BruniO","BruniO Passport"),tr("Acceso a otra TV por QR","Access another TV by QR")) {sheet="passport"}
             if(state.session==null || state.sessionNeedsSignIn) {
                 MobileFieldRP133(email,{email=it},tr("Correo electrónico","Email"),keyboard=androidx.compose.ui.text.input.KeyboardType.Email)
                 Spacer(Modifier.height(8.dp));MobileFieldRP133(password,{password=it},tr("Contraseña","Password"),password=true)
@@ -153,7 +152,6 @@ internal fun MobileSettingsRP133(state:AppState) {
             MobileSettingRowRP133(tr("Idioma de interfaz","Interface language"),AppLanguagesRP148.label(state.interfaceLanguage)) {sheet="interface"}
             MobileSettingRowRP133(tr("Tamaño del texto","Text size"),if(MobileUiPrefsRP133.scale>1f) tr("Grande","Large") else tr("Normal","Normal")) {sheet="text"}
             MobileSettingRowRP133(tr("Modo fácil","Easy mode"),if(state.easyModeRP79) "ON" else "OFF") {state.launch {state.setEasyModeRP79(!state.easyModeRP79)}}
-            MobileSettingRowRP133(tr("BruniO Passport","BruniO Passport"),tr("Perfil temporal","Temporary profile")) {sheet="passport"}
             MobileSettingRowRP133(tr("Limpiar caché de imágenes","Clear artwork cache"),"") {state.launch {state.clearCache()}}
             MobileSettingRowRP133(tr("Actualizar canales","Refresh channels"),"") {state.launch {withContext(Dispatchers.IO) {FinalCatalogRP97.refresh()}}}
         }}

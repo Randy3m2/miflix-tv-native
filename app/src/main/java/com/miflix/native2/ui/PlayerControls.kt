@@ -85,6 +85,14 @@ internal fun CompactPlayerControls(
     }
     val seekFocus=remember { FocusRequester() }
     var focusedLabel by remember { mutableStateOf("") }
+    var moreExpanded by remember(request.playbackId) { mutableStateOf(false) }
+    val moreFocus = remember { FocusRequester() }
+    androidx.activity.compose.BackHandler(enabled=moreExpanded) {
+        onInteraction()
+        moreFocus.requestFocus()
+        moreExpanded = false
+        focusedLabel = tr("Más","More")
+    }
     Box(Modifier.fillMaxSize()) {
         Row(Modifier.align(Alignment.TopEnd).padding(top=20.dp,end=24.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
             PlayerIconButton("score",tr("PIN Live score","PIN Live score"),modifier=if(request.live && !request.sportsRecordingRP72) Modifier.focusRequester(playFocus) else Modifier,onInteraction=onInteraction,onClick=onScores,onLabel={focusedLabel=it})
@@ -130,10 +138,22 @@ internal fun CompactPlayerControls(
                 if(!request.live || request.sportsRecordingRP72) PlayerIconButton("audio",tr("Pista de audio","Audio track"),onInteraction=onInteraction,onClick={onMenu("audio")},onLabel={ focusedLabel=it })
                 if(!request.live || (request.liveProvider=="sports" || request.liveProvider==com.miflix.native2.data.NuvioTestConfigRP49.PROVIDER)) PlayerIconButton("links",if(request.liveProvider=="sports") tr("Cambiar fuente","Change source") else tr("Enlaces de reproducción","Playback links"),onInteraction=onInteraction,onClick=onLinks,onLabel={ focusedLabel=it })
                 if(request.live && !request.sportsRecordingRP72) PlayerIconButton("queue",tr("Juegos · Todos los deportes","Games · All sports"),onInteraction=onInteraction,onClick={onMenu("games")},onLabel={focusedLabel=it})
-                PlayerIconButton("party","Friends & Party",onInteraction=onInteraction,onClick=onParty,onLabel={ focusedLabel=it })
-                PlayerIconButton("chat",tr("Chat del Party","Party chat"),onInteraction=onInteraction,onClick=onChat,onLabel={ focusedLabel=it })
-                PlayerIconButton("reactions",tr("Emojis · Mantén pulsado para frases","Emojis · Hold for phrases"),onInteraction=onInteraction,onClick=onQuickReactions,onLongClick=onReactions,onLabel={ focusedLabel=it })
-                if(!request.live) PlayerIconButton("queue",tr("Cola","Queue"),onInteraction=onInteraction,onClick=onQueue,onLabel={ focusedLabel=it })
+                PlayerIconButton(
+                    "more", if(moreExpanded) tr("Menos","Less") else tr("Más","More"),
+                    modifier=Modifier.focusRequester(moreFocus),
+                    onInteraction=onInteraction,
+                    onClick={
+                        moreExpanded = !moreExpanded
+                        focusedLabel = if(moreExpanded) tr("Menos","Less") else tr("Más","More")
+                    },
+                    onLabel={focusedLabel=it}
+                )
+                if(moreExpanded) {
+                    PlayerIconButton("party","Watch Party",onInteraction=onInteraction,onClick=onParty,onLabel={focusedLabel=it})
+                    PlayerIconButton("chat",tr("Chat del Party","Party chat"),onInteraction=onInteraction,onClick=onChat,onLabel={focusedLabel=it})
+                    PlayerIconButton("reactions",tr("Emojis · Mantén pulsado para frases","Emojis · Hold for phrases"),onInteraction=onInteraction,onClick=onQuickReactions,onLongClick=onReactions,onLabel={focusedLabel=it})
+                    if(!request.live) PlayerIconButton("queue",tr("Cola","Queue"),onInteraction=onInteraction,onClick=onQueue,onLabel={focusedLabel=it})
+                }
                 Spacer(Modifier.weight(1f))
                 Text(if(duration>0) "${tr("Finaliza","Ends")} " + com.miflix.native2.player.PlaybackClockRP63.format(System.currentTimeMillis()+((duration-position).coerceAtLeast(0)/speed.coerceAtLeast(0.1f)).toLong()) else if(request.liveProvider=="lidom") tr("TRANSMISIÓN","STREAM") else if(request.sportsRecordingRP72) tr("GRABACIÓN","RECORDING") else if(request.live) tr("EN VIVO","LIVE") else playbackTime(position),
                     color=Color.White,fontSize=14.sp,lineHeight=18.sp)
@@ -163,6 +183,9 @@ private fun PlayerGlyph(icon: String, color: Color, modifier: Modifier) {
         fun line(x1:Float,y1:Float,x2:Float,y2:Float)=drawLine(color,Offset(w*x1,h*y1),Offset(w*x2,h*y2),2.dp.toPx())
         fun rectangle(x:Float,y:Float,a:Float,b:Float)=drawRect(color,Offset(w*x,h*y),Size(w*a,h*b),style=stroke)
         when(icon) {
+            "more" -> {
+                for (x in listOf(.22f,.5f,.78f)) drawCircle(color,w*.08f,Offset(w*x,h*.5f))
+            }
             "stats" -> {rectangle(.14f,.55f,.16f,.30f);rectangle(.42f,.33f,.16f,.52f);rectangle(.70f,.12f,.16f,.73f)}
             "play" -> drawPath(Path().apply { moveTo(w*.28f,h*.15f); lineTo(w*.85f,h*.5f); lineTo(w*.28f,h*.85f); close() },color)
             "pause" -> { drawRect(color,Offset(w*.22f,h*.17f),Size(w*.18f,h*.66f)); drawRect(color,Offset(w*.60f,h*.17f),Size(w*.18f,h*.66f)) }

@@ -803,7 +803,7 @@ fun PlatformScreen(state: AppState, onBack: () -> Unit) {
                     Spacer(Modifier.height(24.dp))
                 }
             }
-            val sections = state.platformSections.filter { it.items.isNotEmpty() }
+            val sections = state.visiblePlatformSections
             items(sections,key={it.id}) {section ->
                 val entryFocus = if (section.id == sections.firstOrNull()?.id) {
                     remember { FocusRequester() }

@@ -122,7 +122,7 @@ private fun MobileMyListRP133(state:AppState) {
 private fun MobilePlatformRP133(state:AppState) {
     androidx.compose.foundation.lazy.LazyColumn(verticalArrangement=Arrangement.spacedBy(20.dp),contentPadding=PaddingValues(bottom=20.dp)) {
         item {Text(state.platformTitle,color=Color.White,fontSize=25.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(16.dp))}
-        state.platformSections.forEach {section->item(key=section.title) {MobileRailRP133(state,section.title,section.items)}}
+        state.visiblePlatformSections.forEach {section->item(key=section.id) {MobileRailRP133(state,section.title,section.items)}}
     }
 }
 

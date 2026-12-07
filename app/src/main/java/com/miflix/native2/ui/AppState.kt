@@ -1,6 +1,7 @@
 package com.miflix.native2.ui
 
 import android.content.Context
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -2086,7 +2087,15 @@ class AppState(context: Context) {
         private set
     var platformId by mutableStateOf("")
     var platformTitle by mutableStateOf("")
-    val platformSections = mutableStateListOf<CatalogSection>()
+    private val platformSections = mutableStateListOf<CatalogSection>()
+    val visiblePlatformSections: List<CatalogSection> by derivedStateOf {
+        val shown = mutableSetOf<String>()
+        platformSections.mapNotNull { section ->
+            val limit = if(section.id.endsWith("-latest")) 20 else section.items.size
+            val items = section.items.asSequence().filter { shown.add(it.cloudId) }.take(limit).toList()
+            if(items.isEmpty()) null else section.copy(items=items)
+        }
+    }
 
     var genreTitle by mutableStateOf("")
     val genreItems = mutableStateListOf<MediaSummary>()
@@ -2978,7 +2987,7 @@ class AppState(context: Context) {
                             val latestMovies = async { tmdb.discoverProviderType(providerIds, "movie", region = region, sortBy = "primary_release_date.desc", genreId = g.movieGenreId, limit = 20) }
                             val latestTv = async { tmdb.discoverProviderType(providerIds, "series", region = region, sortBy = "first_air_date.desc", genreId = g.tvGenreId, limit = 20) }
                             listOf(
-                                CatalogSection("${g.id}-latest", "${g.title} · ${tr("Estrenos","Latest")}", (latestMovies.await() + latestTv.await()).distinctBy { it.cloudId }.sortedByDescending { it.releaseDate }.take(20))
+                                CatalogSection("${g.id}-latest", "${g.title} · ${tr("Estrenos","Latest")}", (latestMovies.await() + latestTv.await()).distinctBy { it.cloudId }.sortedByDescending { it.releaseDate })
                             )
                         }
                     }.onSuccess { sections ->

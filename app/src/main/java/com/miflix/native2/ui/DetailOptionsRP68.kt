@@ -104,12 +104,31 @@ private fun DetailActionRP68(option:DetailOptionRP68,modifier:Modifier=Modifier)
 }
 
 @Composable
-private fun DetailIconRP68(kind:String,color:Color) {
+internal fun DetailIconRP68(kind:String,color:Color) {
     Canvas(Modifier.size(20.dp)) {
         val w=size.width;val h=size.height;val stroke=Stroke(1.7.dp.toPx())
         fun line(a:Float,b:Float,c:Float,d:Float)=drawLine(color,Offset(w*a,h*b),Offset(w*c,h*d),1.7.dp.toPx())
         when(kind) {
             "play" -> drawPath(Path().apply {moveTo(w*.28f,h*.16f);lineTo(w*.82f,h*.5f);lineTo(w*.28f,h*.84f);close()},color)
+            "plus" -> {line(.18f,.5f,.82f,.5f);line(.5f,.18f,.5f,.82f)}
+            "more" -> listOf(.2f,.5f,.8f).forEach { drawCircle(color,w*.07f,Offset(w*it,h*.5f)) }
+            "browse" -> {
+                for(x in listOf(.12f,.55f)) for(y in listOf(.12f,.55f)) {
+                    drawRect(color,Offset(w*x,h*y),androidx.compose.ui.geometry.Size(w*.3f,h*.3f),style=stroke)
+                }
+            }
+            "star" -> {
+                val star=Path()
+                for(i in 0 until 10) {
+                    val angle=i*Math.PI/5-Math.PI/2
+                    val radius=w*(if(i%2==0) .45f else .2f)
+                    val x=w*.5f+kotlin.math.cos(angle).toFloat()*radius
+                    val y=h*.5f+kotlin.math.sin(angle).toFloat()*radius
+                    if(i==0) star.moveTo(x,y) else star.lineTo(x,y)
+                }
+                star.close()
+                drawPath(star,color,style=stroke)
+            }
             "check" -> {line(.17f,.53f,.4f,.77f);line(.4f,.77f,.85f,.22f)}
             "close" -> {line(.24f,.24f,.76f,.76f);line(.76f,.24f,.24f,.76f)}
             "link" -> {drawCircle(color,w*.24f,Offset(w*.35f,h*.38f),style=stroke);drawCircle(color,w*.24f,Offset(w*.65f,h*.62f),style=stroke);line(.37f,.4f,.63f,.6f)}

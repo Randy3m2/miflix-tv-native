@@ -140,7 +140,7 @@ internal fun ContentCarouselRow(
     progressFor: (MediaSummary) -> Double? = { null },
     rankFor: (MediaSummary) -> Int? = { null },
     awardFor: (MediaSummary) -> String? = { null }, eyebrow: String? = null,
-    entryFocus: FocusRequester? = null, requestInitialFocus: Boolean = false,
+    entryFocus: FocusRequester? = null, requestInitialFocus: Boolean = false, allowTrailer: Boolean = true,
     onFocused: () -> Unit = {}, onMore: (() -> Unit)? = null,
     onLongClick: ((MediaSummary) -> Unit)? = null,
     onClick: (MediaSummary) -> Unit
@@ -151,7 +151,7 @@ internal fun ContentCarouselRow(
     var focused by remember(shelfId) { mutableStateOf(false) }
     var preview by remember(shelfId) { mutableStateOf<Pair<String,String>?>(null) }
     val selected = titles[index]
-    val canPreview = LocalContentTrailerAllowed.current && focused && state.appForeground && !state.miniPlayer && state.contextTitle == null && !state.kidsMode
+    val canPreview = allowTrailer && LocalContentTrailerAllowed.current && focused && state.appForeground && !state.miniPlayer && state.contextTitle == null && !state.kidsMode
     val localFocus = remember(shelfId) { FocusRequester() }
     val tileFocus = entryFocus ?: localFocus
     val posterScroll = rememberLazyListState(initialFirstVisibleItemIndex=(index+1).coerceAtMost(titles.size))

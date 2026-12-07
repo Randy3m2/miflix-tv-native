@@ -1051,10 +1051,23 @@ fun DetailsScreen(state: AppState, onBack: () -> Unit) {
         alpha=.65f+.35f*entrance.value
         translationY=(1f-entrance.value)*6.dp.toPx()
     }) {
-        LoadingArtworkRP58(item.backdrop ?: item.poster,null,Modifier.fillMaxWidth(.74f).fillMaxHeight().align(Alignment.TopEnd),contentScale=ContentScale.Crop)
+        // Fill the same canvas as the scrims so there is no visible edge behind the synopsis.
+        LoadingArtworkRP58(item.backdrop ?: item.poster,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+        val canvas=Color(0xFF101218)
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
-            0f to Color(0xFF101010),.36f to Color(0xF2101010),.61f to Color(0x75101010),1f to Color(0x22101010))))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color(0xB0090909)))))
+            0f to canvas.copy(alpha=.96f),
+            .26f to canvas.copy(alpha=.90f),
+            .48f to canvas.copy(alpha=.72f),
+            .72f to canvas.copy(alpha=.26f),
+            1f to canvas.copy(alpha=.06f)
+        )))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+            0f to canvas.copy(alpha=.25f),
+            .15f to Color.Transparent,
+            .56f to Color.Transparent,
+            1f to canvas.copy(alpha=.88f)
+        )))
+        val actionWidth=Modifier.width((maxWidth*.27f).coerceIn(166.dp,256.dp))
 
         CompositionLocalProvider(LocalBringIntoViewSpec provides object : BringIntoViewSpec {
             override fun calculateScrollDistance(offset: Float,size: Float,containerSize: Float): Float = when {
@@ -1096,7 +1109,6 @@ fun DetailsScreen(state: AppState, onBack: () -> Unit) {
                         item.type=="series" && canResume -> tr("Continuar","Continue")+" · S${saved?.season} E${saved?.episode}"
                         else -> tr("Reproducir","Play")
                     }
-                    val actionWidth=Modifier.width(166.dp)
                     Column(verticalArrangement=Arrangement.spacedBy(5.dp)) {
                         BruniODetailAction(playLabel,"play",actionWidth.focusRequester(playFocus),
                             onFocus={playFocused=it},onHold={showMore=true}) {

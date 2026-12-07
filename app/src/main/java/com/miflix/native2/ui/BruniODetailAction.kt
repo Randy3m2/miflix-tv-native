@@ -25,17 +25,17 @@ internal fun BruniODetailAction(
     onHold:(()->Unit)?=null,onClick:()->Unit
 ) {
     var focused by remember {mutableStateOf(false)}
-    val fill by animateColorAsState(if(focused) Color(0xFFF5F5F5) else Color(0xCD242424),
+    val fill by animateColorAsState(if(focused) Color(0xFFDEF2FA) else Color.Transparent,
         tween(130),label="details-action-fill")
-    val ink=if(focused) Color(0xFF171717) else Color(0xFFF4F4F4)
+    val ink=if(focused) Color(0xFF10242D) else Color(0xFFF4F4F4)
     val shape=RoundedCornerShape(50)
-    Row(modifier.widthIn(min=94.dp).height(36.dp)
+    Row(modifier.widthIn(min=94.dp).height(34.dp)
         .onFocusChanged {
             if(focused!=it.isFocused) {focused=it.isFocused;onFocus(focused)}
         }
         .then(if(onHold==null) Modifier.tvClick(onClick) else Modifier.tvPlaybackClick(onClick,onHold))
         .clickable(onClick=onClick).clip(shape).background(fill)
-        .border(1.dp,if(focused) Color(0xFFFFFFFF) else Color(0x30FFFFFF),shape)
+        .then(if(focused) Modifier.border(1.dp,Color(0xFF87CBE1),shape) else Modifier)
         .padding(horizontal=13.dp),verticalAlignment=Alignment.CenterVertically,
         horizontalArrangement=Arrangement.spacedBy(7.dp)) {
         DetailIconRP68(icon,ink)

@@ -77,7 +77,7 @@ internal fun NatGeoCarouselScreen(state: AppState,onBack: () -> Unit) {
                             LazyRow(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                                 items(options,key={it.first}) { (id,label) ->
                                     val entryModifier=if(id.isEmpty()) Modifier.focusRequester(firstGenre) else Modifier
-                                    NatGeoGenreTile(label,filter==id,entryModifier) { filter=id }
+                                    BruniOCategoryTile(label,filter==id,entryModifier) { filter=id }
                                 }
                             }
                             LaunchedEffect(entry) {
@@ -109,7 +109,7 @@ internal fun NatGeoCarouselScreen(state: AppState,onBack: () -> Unit) {
 }
 
 @Composable
-private fun NatGeoGenreTile(label: String,selected: Boolean,modifier: Modifier=Modifier,onSelect: () -> Unit) {
+internal fun BruniOCategoryTile(label: String,selected: Boolean,modifier: Modifier=Modifier,onSelect: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val shape=RoundedCornerShape(14.dp)
     val fill=when {

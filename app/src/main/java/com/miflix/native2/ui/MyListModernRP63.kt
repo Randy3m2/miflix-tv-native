@@ -32,20 +32,33 @@ internal fun ModernMyListScreenRP63(state:AppState,onBack:()->Unit) {
     BackHandler(onBack=onBack)
     val owner="${state.session?.userId}:${state.activeProfile.id}"
     LaunchedEffect(owner,state.appForeground) {if(state.appForeground) state.refreshFavoritesRP164()}
-    var type by rememberSaveable(owner) {mutableStateOf("all")}
     var order by rememberSaveable(owner) {mutableStateOf("last_added")}
-    val filteredIds=state.favorites.filter {it.matches(Regex("^tmdb:(movie|series):[0-9]+$")) && (type=="all" || it.startsWith("tmdb:$type:"))}
-    val ids=if(order=="oldest") filteredIds.reversed() else filteredIds
-    LaunchedEffect(owner,ids,state.myListLimit) {state.loadMyListPage(owner,ids)}
+    val favorites=state.favorites.filter {it.matches(Regex("^tmdb:(movie|series):[0-9]+$"))}
+    val byDate=if(order=="oldest") favorites.asReversed() else favorites
+    val idsByType=byDate.partition { it.startsWith("tmdb:series:") }
+    val ids=buildList {
+        repeat(maxOf(idsByType.first.size,idsByType.second.size)) { index ->
+            idsByType.first.getOrNull(index)?.let { add(it) }
+            idsByType.second.getOrNull(index)?.let { add(it) }
+        }
+    }
+    val alphabetical=order=="alphabetical"
+    LaunchedEffect(owner,ids,state.myListLimit,alphabetical) {state.loadMyListPage(owner,ids,allTitles=alphabetical)}
     val cached=state.myListTitles.associateBy {it.cloudId}
-    val titles=ids.take(state.myListLimit).mapNotNull {cached[it]}
+    val titles=(if(alphabetical) ids else ids.take(state.myListLimit)).mapNotNull {cached[it]}
     val filterKey=state.localCatalogKeyRC100(tr("Mi lista","My List"))
     var filters by remember(filterKey) {mutableStateOf(false)}
     if(filters) LocalCatalogFiltersRC100(state,filterKey,titles) {filters=false}
-    val visible=localCatalogRC100(state,filterKey,titles)
+    val filtered=localCatalogRC100(state,filterKey,titles)
+    val locale=java.util.Locale.forLanguageTag(state.tmdb.language)
+    val collator=remember(locale) { java.text.Collator.getInstance(locale).apply { strength=java.text.Collator.PRIMARY } }
+    val dateOrder=byDate.withIndex().associate { it.value to it.index }
+    val visible=if(alphabetical) filtered.sortedWith { a,b -> collator.compare(a.title,b.title) }
+        else filtered.sortedBy { dateOrder[it.cloudId] }
+    val rows=visible.partition { it.type=="series" }
     val grid=rememberLazyGridState()
-    LaunchedEffect(owner,type,order) {grid.scrollToItem(0)}
-    BrowseReturnScope("mylist:$owner:$type:$order") {
+    LaunchedEffect(owner,order) {grid.scrollToItem(0)}
+    BrowseReturnScope("mylist:$owner:$order") {
         AppShell(state,Screen.MY_LIST,{state.screen=it}) {
             BrowsingViewport(state,visible.firstOrNull(),heroHeight=80.dp) {
                 Column(Modifier.fillMaxSize().padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -58,12 +71,15 @@ internal fun ModernMyListScreenRP63(state:AppState,onBack:()->Unit) {
                         if(state.localExtras.enabled("filters")) ModernButtonRP63(tr("Filtros","Filters"),action={filters=true})
                     }
                     FlowRow(horizontalArrangement=Arrangement.spacedBy(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                        listOf("all" to tr("Todo","All"),"movie" to tr("Películas","Movies"),"series" to tr("Series","Series")).forEach {(id,label) ->
-                            ModernButtonRP63(label,primary=type==id,action={state.myListLimit=30;type=id})
+                        listOf(
+                            "last_added" to tr("Últimos añadidos","Newest added"),
+                            "oldest" to tr("Más antiguos","Oldest added"),
+                            "alphabetical" to tr("Alfabético · A–Z","Alphabetical · A–Z")
+                        ).forEach { (id,label) ->
+                            BruniOCategoryTile(label,order==id) {
+                                if(order!=id) {state.myListLimit=30;order=id}
+                            }
                         }
-                        Spacer(Modifier.width(10.dp))
-                        ModernButtonRP63(tr("Últimos añadidos","Last added"),primary=order=="last_added",action={state.myListLimit=30;order="last_added"})
-                        ModernButtonRP63(tr("Más antiguos","Oldest added"),primary=order=="oldest",action={state.myListLimit=30;order="oldest"})
                     }
                     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.TopCenter) {
                         val cellWidth=((maxWidth-80.dp)/7).coerceAtLeast(1.dp)
@@ -72,8 +88,12 @@ internal fun ModernMyListScreenRP63(state:AppState,onBack:()->Unit) {
                         LazyVerticalGrid(GridCells.Fixed(7),state=grid,modifier=Modifier.fillMaxSize().smoothVerticalDpad {!grid.isScrollInProgress},
                             horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(start=4.dp,end=4.dp,top=6.dp,bottom=14.dp)) {
                             if(!state.kidsMode && !state.easyModeRP79) {
-                                items(visible.chunked(25),key={it.first().cloudId},span={GridItemSpan(maxLineSpan)}) { batch ->
-                                    ContentCarouselRow(state,"mylist:$owner:${batch.first().cloudId}","",batch,
+                                if(rows.first.isNotEmpty()) item(key="mylist-series",span={GridItemSpan(maxLineSpan)}) {
+                                    ContentCarouselRow(state,"mylist:$owner:$order:series",tr("Series","Series"),rows.first,
+                                        progressFor={state.progress[it.cloudId]?.percent}) {item -> state.launch {state.open(item)}}
+                                }
+                                if(rows.second.isNotEmpty()) item(key="mylist-movies",span={GridItemSpan(maxLineSpan)}) {
+                                    ContentCarouselRow(state,"mylist:$owner:$order:movies",tr("Películas","Movies"),rows.second,
                                         progressFor={state.progress[it.cloudId]?.percent}) {item -> state.launch {state.open(item)}}
                                 }
                             } else {
@@ -90,11 +110,11 @@ internal fun ModernMyListScreenRP63(state:AppState,onBack:()->Unit) {
                                     if(state.myListLoading) Text(tr("Cargando tu lista…","Loading your list…"),color=Muted)
                                     else {
                                         if(visible.isEmpty()) Text(if(ids.isEmpty()) tr("Guarda tus próximos favoritos aquí.","Save your next favorites here.") else tr("No hay títulos con estos filtros.","No titles match these filters."),color=Muted)
-                                        if(ids.size>state.myListLimit) ModernButtonRP63(tr("Cargar 30 más","Load 30 more"),Modifier.widthIn(max=340.dp).fillMaxWidth(),primary=true,action={state.myListLimit+=30})
+                                        if(!alphabetical && ids.size>state.myListLimit) ModernButtonRP63(tr("Cargar 30 más","Load 30 more"),Modifier.widthIn(max=340.dp).fillMaxWidth(),primary=true,action={state.myListLimit+=30})
                                         if(state.favoritesSyncMessageRP164.isNotBlank()) Text(state.favoritesSyncMessageRP164,color=Muted,fontSize=12.sp)
                                         if(state.myListMessage.isNotBlank()) {
                                             Text(state.myListMessage,color=Muted,fontSize=12.sp)
-                                            ModernButtonRP63(tr("Reintentar","Retry"),action={state.launch {state.loadMyListPage(owner,ids)}})
+                                            ModernButtonRP63(tr("Reintentar","Retry"),action={state.launch {state.loadMyListPage(owner,ids,allTitles=alphabetical)}})
                                         }
                                     }
                                     ModernButtonRP63(tr("Actualizar lista","Refresh list"),action={state.launch {runCatching {state.refreshFavoritesRP164()}.onFailure {state.myListMessage=it.message.orEmpty()}}})

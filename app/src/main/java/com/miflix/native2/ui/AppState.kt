@@ -1957,18 +1957,19 @@ class AppState(context: Context) {
     private var myListOwner=""
     private var myListGeneration=0
     private val myListCache=mutableMapOf<String,MediaSummary>()
-    suspend fun loadMyListPage(owner: String,ids: List<String>) = coroutineScope {
+    suspend fun loadMyListPage(owner: String,ids: List<String>,allTitles: Boolean=false) = coroutineScope {
         if(myListOwner!=owner) { myListOwner=owner;myListLimit=30;myListCache.clear();myListTitles.clear() }
         val generation=++myListGeneration
         myListLoading=true;myListMessage=""
-        val desired=ids.take(myListLimit);val permits=Semaphore(4)
+        val desired=if(allTitles) ids else ids.take(myListLimit);val permits=Semaphore(4)
         try {
             val rows=desired.map { id -> async { myListCache[id] ?: permits.withPermit {
                 try { tmdb.byCloudId(id) } catch(e: CancellationException) { throw e } catch(_: Exception) { null }
             } } }.awaitAll().filterNotNull()
             if(myListOwner!=owner || generation!=myListGeneration || owner!="${session?.userId}:${activeProfile.id}") return@coroutineScope
             rows.forEach { myListCache[it.cloudId]=it };myListCache.keys.retainAll(favorites.toSet())
-            val ordered=desired.mapNotNull {id->rows.firstOrNull {it.cloudId==id} ?: id.split(':').takeIf {it.size==3}?.let {parts->parts[2].toIntOrNull()?.let {number->MediaSummary(number,parts[1],tr("Título pendiente de cargar","Title waiting to load")+" #$number","",null,null,0.0,"")}}}
+            val resolved=rows.associateBy { it.cloudId }
+            val ordered=desired.mapNotNull {id->resolved[id] ?: id.split(':').takeIf {it.size==3}?.let {parts->parts[2].toIntOrNull()?.let {number->MediaSummary(number,parts[1],tr("Título pendiente de cargar","Title waiting to load")+" #$number","",null,null,0.0,"")}}}
             val visible=if(kidsMode) tmdb.kidsFilter(rows) else ordered
             if(myListOwner!=owner || generation!=myListGeneration || owner!="${session?.userId}:${activeProfile.id}") return@coroutineScope
             myListTitles.clear();myListTitles.addAll(visible)

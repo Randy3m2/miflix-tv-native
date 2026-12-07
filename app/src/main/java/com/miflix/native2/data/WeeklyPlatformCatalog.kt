@@ -4,7 +4,9 @@ import com.miflix.native2.BuildConfig
 import com.miflix.native2.model.MediaSummary
 import org.json.JSONObject
 
-internal data class WeeklyPlatformShelf(val id: String, val title: String, val items: List<MediaSummary>)
+internal data class WeeklyPlatformShelf(
+    val id: String, val title: String, val items: List<MediaSummary>, val ranks: Map<String, Int>
+)
 
 internal suspend fun weeklyPlatformCatalog(
     provider: String,
@@ -27,7 +29,8 @@ internal suspend fun weeklyPlatformCatalog(
     return (0 until shelves.length()).map { index ->
         val shelf = shelves.getJSONObject(index)
         val items = shelf.getJSONArray("items")
-        WeeklyPlatformShelf(shelf.getString("id"), shelf.getString("title"), (0 until items.length()).map { i ->
+        val ranks = mutableMapOf<String, Int>()
+        val media = (0 until items.length()).map { i ->
             val item = items.getJSONObject(i)
             MediaSummary(
                 id = item.getInt("id"), type = item.getString("type"), title = item.getString("title"),
@@ -36,7 +39,10 @@ internal suspend fun weeklyPlatformCatalog(
                 poster = item.optString("poster").takeUnless { item.isNull("poster") },
                 rating = item.optDouble("rating", 0.0), year = item.optString("year"),
                 releaseDate = item.optString("date")
-            )
-        })
+            ).also { title ->
+                ranks[title.cloudId] = item.optInt("weeklyRank", i + 1)
+            }
+        }
+        WeeklyPlatformShelf(shelf.getString("id"), shelf.getString("title"), media, ranks)
     }
 }

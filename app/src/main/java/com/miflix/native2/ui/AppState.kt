@@ -2932,6 +2932,7 @@ class AppState(context: Context) {
     }
 
     private var platformRequest = 0
+    internal var platformEntryFocusPending by mutableStateOf(false)
 
     suspend fun openPlatform(id: String, title: String) = supervisorScope {
         val providerIds = providers[id] ?: return@supervisorScope
@@ -2945,29 +2946,29 @@ class AppState(context: Context) {
         try {
             val region = java.util.Locale.getDefault().country.takeIf { it in setOf("US", "DO", "ES", "MX") } ?: "US"
             val accessToken = session?.accessToken
+            val weeklyJob = async {
+                if (accessToken.isNullOrBlank()) emptyList()
+                else try {
+                    weeklyPlatformCatalog(id, region, tmdb.language, accessToken)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    emptyList()
+                }
+            }
             val moviesJob = async { tmdb.discoverProviderType(providerIds, "movie", region = region, pages = 2, limit = 40) }
             val seriesJob = async { tmdb.discoverProviderType(providerIds, "series", region = region, pages = 2, limit = 40) }
             val movies = moviesJob.await()
             val series = seriesJob.await()
+            val weekly = weeklyJob.await()
             if (request != platformRequest) return@supervisorScope
+            platformSections.addAll(weekly.map { CatalogSection(it.id, it.title, it.items, ranks = it.ranks) })
             platformSections += CatalogSection("movies", tr("Películas","Movies"), movies)
             platformSections += CatalogSection("series", tr("Series","Series"), series)
             platformReturnScreen=origin
+            platformEntryFocusPending = true
             screen = Screen.PLATFORM_DETAIL
             busyMessage = null
-
-            if (!accessToken.isNullOrBlank()) appScope.launch {
-                try {
-                    val weekly = weeklyPlatformCatalog(id, region, tmdb.language, accessToken)
-                    if (request == platformRequest && screen == Screen.PLATFORM_DETAIL) {
-                        platformSections.addAll(0, weekly.map { CatalogSection(it.id, it.title, it.items, landscape = true) })
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    // The provider catalog stays usable while the weekly feed is unavailable.
-                }
-            }
 
             val focusGenres = genres.filter { it.id in setOf("action", "comedy", "horror", "drama", "scifi", "thriller", "animation", "romance") }
             focusGenres.forEach { g ->

@@ -20,6 +20,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
@@ -935,6 +937,7 @@ fun DetailsScreen(state: AppState, onBack: () -> Unit) {
     val playFocus = remember(item.cloudId) { FocusRequester() }
     val episodeFocus=remember(item.cloudId) { FocusRequester() }
     val creditsFocus=remember(item.cloudId) { FocusRequester() }
+    val cast=details?.directorCast.orEmpty()+details?.cast.orEmpty()
     val similarFocus=remember(item.cloudId) { FocusRequester() }
     var playFocused by remember(item.cloudId) { mutableStateOf(false) }
     var interaction by remember(item.cloudId) { mutableIntStateOf(0) }
@@ -983,6 +986,7 @@ fun DetailsScreen(state: AppState, onBack: () -> Unit) {
         catch(e:kotlinx.coroutines.CancellationException) { throw e }
         catch(_:Exception) { similar=emptyList() }
         finally { similarLoading=false }
+        if(similar.isNotEmpty()) jumpTo(if(item.type=="series") 2 else 1,similarFocus)
     }
     val entrance=remember(item.cloudId) { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(item.cloudId) {
@@ -1015,15 +1019,15 @@ fun DetailsScreen(state: AppState, onBack: () -> Unit) {
         val collectionActions=buildList {
             add(DetailOptionRP68(tr("Títulos similares","Similar titles"),"browse") {
                 showMore=false
-                showSimilar=true
-                jumpTo(if(item.type=="series") 2 else 1,similarFocus)
+                if(showSimilar) jumpTo(if(item.type=="series") 2 else 1,similarFocus)
+                else showSimilar=true
             })
             add(DetailOptionRP68(tr("Tráiler","Trailer"),"play") {showMore=false;showTitleTrailerRP31=true})
             if(!state.kidsMode) {
                 add(DetailOptionRP68(state.ratings[item.cloudId]?.let {"$it/10"} ?: tr("Puntuar","Rate"),"star") {showMore=false;showRating=true})
                 add(DetailOptionRP68(tr("Sala compartida","Watch Party"),"share") {showMore=false;state.screen=Screen.WATCH_PARTY})
                 add(DetailOptionRP68(tr("Afinar mis gustos","Tune my taste"),"star") {showMore=false;showTaste=true})
-                add(DetailOptionRP68(tr("Reparto y créditos","Cast & credits"),"list") {
+                if(cast.isNotEmpty()) add(DetailOptionRP68(tr("Reparto y créditos","Cast & credits"),"list") {
                     showMore=false
                     jumpTo(if(item.type=="series") 3 else 2,creditsFocus)
                 })
@@ -1092,20 +1096,19 @@ fun DetailsScreen(state: AppState, onBack: () -> Unit) {
                         item.type=="series" && canResume -> tr("Continuar","Continue")+" · S${saved?.season} E${saved?.episode}"
                         else -> tr("Reproducir","Play")
                     }
-                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        BruniODetailAction(playLabel,"play",Modifier.focusRequester(playFocus),
+                    val actionWidth=Modifier.width(166.dp)
+                    Column(verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                        BruniODetailAction(playLabel,"play",actionWidth.focusRequester(playFocus),
                             onFocus={playFocused=it},onHold={showMore=true}) {
                             if(state.selectedUpcoming) state.remindMe(item) else playTitle()
                         }
                         if(item.type=="series") {
-                            BruniODetailAction(tr("Episodios","Episodes"),"list") {jumpTo(1,episodeFocus)}
+                            BruniODetailAction(tr("Episodios","Episodes"),"list",actionWidth) {jumpTo(1,episodeFocus)}
                         }
-                    }
-                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         val added=item.cloudId in state.favorites
                         BruniODetailAction(if(added) tr("En Mi lista","In My List") else tr("Mi lista","My List"),
-                            if(added) "check" else "plus",modifier=Modifier.width(132.dp)) {state.toggleFavorite(item)}
-                        BruniODetailAction(tr("Más opciones","More options"),"more") {showMore=true}
+                            if(added) "check" else "plus",modifier=actionWidth) {state.toggleFavorite(item)}
+                        BruniODetailAction(tr("Más opciones","More options"),"more",actionWidth) {showMore=true}
                     }
                 }
                 Spacer(Modifier.height(26.dp))
@@ -1137,11 +1140,9 @@ fun DetailsScreen(state: AppState, onBack: () -> Unit) {
 
             item(key="similar-titles") {
                 if(showSimilar) {
-                    FocusButton(tr("Volver a opciones","Back to actions"),Modifier.focusRequester(similarFocus)) {jumpTo(0,playFocus)}
-                    Spacer(Modifier.height(12.dp))
                     if(similar.isNotEmpty()) {
                         ContentCarouselRow(state,"detail-similar:${item.cloudId}",tr("Títulos similares","Similar titles"),similar,
-                            allowTrailer=false,
+                            allowTrailer=false,entryFocus=similarFocus,
                             onClick={ title -> state.launch {state.open(title)} })
                     } else Text(if(similarLoading) tr("Buscando títulos similares…","Finding similar titles…")
                         else tr("No hay sugerencias disponibles.","No similar titles are available."),color=Muted)
@@ -1150,13 +1151,13 @@ fun DetailsScreen(state: AppState, onBack: () -> Unit) {
             }
 
             if(!state.kidsMode) item(key="cast") {
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                    Text(tr("Reparto y dirección","Cast & director"),color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold)
-                    FocusButton(tr("Volver a opciones","Back to actions"),Modifier.focusRequester(creditsFocus)) {jumpTo(0,playFocus)}
-                }
+                Text(tr("Reparto y dirección","Cast & director"),color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold)
                 Spacer(Modifier.height(14.dp))
                 LazyRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(16.dp),contentPadding=PaddingValues(end=24.dp)) {
-                    items(details?.directorCast.orEmpty()+details?.cast.orEmpty(),key={"${it.creditRole}:${it.id}:${it.name}"}) { CastCard(it,state) }
+                    items(cast,key={"${it.creditRole}:${it.id}:${it.name}"}) { person ->
+                        val target=if(person==cast.firstOrNull()) Modifier.focusRequester(creditsFocus) else Modifier
+                        CastCard(person,state,modifier=target)
+                    }
                 }
                 Spacer(Modifier.height(28.dp))
             }
@@ -3127,13 +3128,22 @@ private fun InfoLine(label: String, value: String) {
 }
 
 @Composable
-private fun CastCard(person: CastMember, state: AppState,compact: Boolean=false) {
+private fun CastCard(person: CastMember, state: AppState,modifier: Modifier=Modifier) {
     var show by remember(person.id) { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
     if(show) ActorCreditsDialog(person, state) { show=false }
     val click = { if(person.id>0) show=true }
-    Column(Modifier.width(if(compact) 92.dp else 138.dp).border(if(focused) 2.dp else 0.dp, Accent, RoundedCornerShape(12.dp)).onFocusChanged { focused=it.isFocused }.tvClick(click).clickable(onClick=click), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(if(compact) 72.dp else 106.dp).clip(RoundedCornerShape(53.dp)).background(Color(0xFF252525)), contentAlignment = Alignment.Center) {
+    val interactions=remember { MutableInteractionSource() }
+    val hovered by interactions.collectIsHoveredAsState()
+    val portraitShape=RoundedCornerShape(50)
+    Column(modifier.width(138.dp)
+        .onFocusChanged {focused=it.isFocused}
+        .tvClick(click)
+        .clickable(interactionSource=interactions,indication=null,onClick=click),
+        horizontalAlignment=Alignment.CenterHorizontally) {
+        Box(Modifier.size(106.dp).clip(portraitShape).background(Color(0xFF252525))
+            .then(if(focused || hovered) Modifier.border(2.dp,Color.White,portraitShape) else Modifier),
+            contentAlignment=Alignment.Center) {
             if (!person.profile.isNullOrBlank()) AsyncImage(person.profile, person.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             else Text(person.name.split(" ").take(2).mapNotNull { it.firstOrNull()?.toString() }.joinToString(""), color = Color(0xFFAAAAAF), fontSize = 22.sp, lineHeight=26.sp, fontWeight = FontWeight.Bold)
         }

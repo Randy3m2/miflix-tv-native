@@ -582,6 +582,7 @@ private fun CollectionRail(title: String, rows: List<CollectionTile>, onClick: (
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CatalogScreen(state: AppState, title: String, catalog: List<MediaSummary>, onBack: () -> Unit, footer: (@Composable () -> Unit)? = null, header: (@Composable () -> Unit)? = null) {
     BackHandler(onBack = onBack)

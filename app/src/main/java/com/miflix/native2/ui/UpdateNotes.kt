@@ -507,7 +507,7 @@ internal object UpdateNotes {
         "RP229: Los cambios en los complementos de cada perfil se guardan de inmediato en el respaldo de la cuenta." to
             "RP229: Changes to each profile’s add-ons are saved immediately to the account backup."
     )
-    val changes=if(mobileReleaseRP135) listOf(
+    private val previousPlatformChanges=if(mobileReleaseRP135) listOf(
         "RP227: Las plataformas evitan repetir el mismo título en varias filas." to
             "RP227: Platform shelves avoid showing the same title in multiple rows."
     ) else listOf(
@@ -516,7 +516,16 @@ internal object UpdateNotes {
         "RP230: Filas semanales numeradas sin títulos repetidos, foco inicial en la primera tarjeta y Streaming después de Seguir viendo." to
             "RP230: Numbered weekly shelves without repeated titles, entry focus on the first card, and Streaming after Continue Watching."
     )
-    val previousChanges=previousInterfaceChanges+cardQueueChanges+(if(mobileReleaseRP135) mobileHistoryChanges+rp206Changes else rp227TvChanges+rp226TvChanges+rp225TvChanges+rp224TvChanges+rp223Changes+rp222Changes+rp221Changes+rp220Changes+rp219Changes+rp218Changes+rp217Changes+rp216Changes+rp215Changes+rp214Changes+rp213Changes+rp212Changes+rp211Changes+rp210Changes+rp209Changes+rp208Changes+rp207Changes+rp206Changes)+rp205Changes+rp204Changes+rp203Changes+rp202Changes+rp201Changes+rp200Changes+rp199Changes+rp198Changes+rp197Changes+rp196Changes+rp195Changes+rp194Changes+rp193Changes+rp192Changes+rp191Changes+rp190Changes+rp189Changes+rp188Changes+rp187Changes+rp186Changes+rp185Changes+rp184Changes+rp183Changes+rp182Changes+rp181Changes+rp180Changes+rp179Changes+rp178Changes+rp177Changes+rp176Changes+rp175Changes+rp174Changes+rp173Changes+rp172Changes+rp166Changes+rp165Changes+rp164Changes+rp163Changes+(if(mobileReleaseRP135) rp162Changes+rp148Changes+mobileRP142Changes+rp141Changes+mobileRP140Changes+mobileRP139Changes+rp134Changes else rp162Changes+rp160Changes+rp159Changes+rp154Changes+rp153Changes+rp152Changes+rp151Changes+rp150Changes+rp149Changes+rp148Changes+rp147Changes+rp146Changes+rp145Changes+rp144Changes+rp143Changes+rp141Changes+rp138Changes+rp137Changes+rp136Changes+rp135Changes+rp134Changes)+rp133Changes+rp132Changes+rp131Changes+rp130Changes+rp129Changes+rp128Changes+rp127Changes+rp126Changes+rp125Changes+rp124Changes+rc59Changes+legacyChanges+rc62Changes+listOf(
+    val changes=if(mobileReleaseRP135) listOf(
+        "RP228: Top 10 ampliados, recomendaciones por plataforma y una selección general de documentales en NatGeo." to
+            "RP228: Extended Top 10s, platform recommendations and a broad documentary catalog in NatGeo."
+    ) else listOf(
+        "RP231: Los Top 10 semanales se completan con títulos recientes y el foco inicial se fija en la primera tarjeta." to
+            "RP231: Weekly Top 10s add recent titles when needed and entry focus lands on the first card.",
+        "RP231: Recomendaciones por plataforma, documentales generales en NatGeo y un selector de ánimo." to
+            "RP231: Recommendations by platform, a broad NatGeo documentary catalog and a mood selector."
+    )
+    val previousChanges=previousPlatformChanges+previousInterfaceChanges+cardQueueChanges+(if(mobileReleaseRP135) mobileHistoryChanges+rp206Changes else rp227TvChanges+rp226TvChanges+rp225TvChanges+rp224TvChanges+rp223Changes+rp222Changes+rp221Changes+rp220Changes+rp219Changes+rp218Changes+rp217Changes+rp216Changes+rp215Changes+rp214Changes+rp213Changes+rp212Changes+rp211Changes+rp210Changes+rp209Changes+rp208Changes+rp207Changes+rp206Changes)+rp205Changes+rp204Changes+rp203Changes+rp202Changes+rp201Changes+rp200Changes+rp199Changes+rp198Changes+rp197Changes+rp196Changes+rp195Changes+rp194Changes+rp193Changes+rp192Changes+rp191Changes+rp190Changes+rp189Changes+rp188Changes+rp187Changes+rp186Changes+rp185Changes+rp184Changes+rp183Changes+rp182Changes+rp181Changes+rp180Changes+rp179Changes+rp178Changes+rp177Changes+rp176Changes+rp175Changes+rp174Changes+rp173Changes+rp172Changes+rp166Changes+rp165Changes+rp164Changes+rp163Changes+(if(mobileReleaseRP135) rp162Changes+rp148Changes+mobileRP142Changes+rp141Changes+mobileRP140Changes+mobileRP139Changes+rp134Changes else rp162Changes+rp160Changes+rp159Changes+rp154Changes+rp153Changes+rp152Changes+rp151Changes+rp150Changes+rp149Changes+rp148Changes+rp147Changes+rp146Changes+rp145Changes+rp144Changes+rp143Changes+rp141Changes+rp138Changes+rp137Changes+rp136Changes+rp135Changes+rp134Changes)+rp133Changes+rp132Changes+rp131Changes+rp130Changes+rp129Changes+rp128Changes+rp127Changes+rp126Changes+rp125Changes+rp124Changes+rc59Changes+legacyChanges+rc62Changes+listOf(
         "Menú de amigos: Watch, View Details, Recommendations y Close; detalles abre la ficha sin iniciar reproducción." to "Friend menu: Watch, View Details, Recommendations and Close; details opens the title without starting playback.",
         "Enlaces de Comet y Torrentio con texto ordenado e insignias de Dolby/HDR según sus metadatos." to "Clean Comet and Torrentio link metadata with small Dolby/HDR badges when reported by the source.",
         "Envío local a TV por Wi-Fi, con enlace y código de conexión; sin reproducción web." to "Send titles to TV over local Wi-Fi with a connection link and code; no web playback.",

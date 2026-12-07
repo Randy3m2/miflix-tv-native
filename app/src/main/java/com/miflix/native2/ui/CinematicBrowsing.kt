@@ -79,6 +79,7 @@ internal fun SpotlightRail(
     awardYear: Int? = null,
     rankFor: ((MediaSummary) -> Int?)? = null,
     entryFocus: FocusRequester? = null,
+    resetEntryFocus: Boolean = false,
     onEntryFocused: () -> Unit = {},
     onLongClick: ((MediaSummary) -> Unit)? = null,
     onClick: (MediaSummary) -> Unit
@@ -109,6 +110,9 @@ internal fun SpotlightRail(
     var settledId by remember { mutableStateOf<String?>(null) }
     val bring=remember { BringIntoViewRequester() }
     val railScroll=homeRailStateRP165("spotlight:$shelfKey:$title")
+    LaunchedEffect(resetEntryFocus) {
+        if(resetEntryFocus) railScroll.scrollToItem(0)
+    }
     val firstCard=remember {FocusRequester()}
     val cardFocusRP61=remember {mutableMapOf<String,FocusRequester>()}
     LaunchedEffect(selectedId,active) { settledId=null;if(active && !simple) { delay(3000);settledId=selectedId } }
@@ -130,15 +134,16 @@ internal fun SpotlightRail(
         CompositionLocalProvider(LocalBringIntoViewSpec provides horizontalSpec,LocalHorizontalFocusAnchor provides horizontalAnchor) {
         LazyRow(Modifier.fillMaxWidth().height(cardRowHeight).smoothHorizontalDpad { !railScroll.isScrollInProgress }.firstCardOnDown(railScroll,firstCard,restoreIndex={rows.indexOfFirst {it.cloudId==selectedId}.coerceAtLeast(0)},restoreFocus={index -> rows.getOrNull(index)?.let {cardFocusRP61[it.cloudId]}}),state=railScroll,contentPadding=PaddingValues(horizontal=34.dp,vertical=6.dp)) {
             items(rows,key={it.cloudId},contentType={"spotlight"}) { item ->
-                val cardFocus=remember(item.cloudId) {FocusRequester()}
+                val firstEntry = entryFocus?.takeIf { item.cloudId == rows.first().cloudId }
+                val localFocus=remember(item.cloudId) {FocusRequester()}
+                val cardFocus=firstEntry ?: localFocus
                 DisposableEffect(item.cloudId,cardFocus) {
                     cardFocusRP61[item.cloudId]=cardFocus
                     onDispose {if(cardFocusRP61[item.cloudId]===cardFocus) cardFocusRP61.remove(item.cloudId)}
                 }
-                val firstEntry = entryFocus?.takeIf { item.cloudId == rows.first().cloudId }
                 SpotlightCard(item,expanded=active && selectedId==item.cloudId && settledId==item.cloudId,landscape=landscape,showTitle=showTitle,
                     progress=progressFor(item),rank=rankFor?.invoke(item) ?: if(ranked) rows.indexOf(item)+1 else null,
-                    awardLabel=if(awardLabels) com.miflix.native2.data.AwardSelections.label(item.id,item.type,tr("es","en")=="es",awardYear) else null,modifier=(if(firstEntry!=null) Modifier.focusRequester(firstEntry) else Modifier).focusRequester(cardFocus).then(homeReturnFocus("media:$title:${item.cloudId}")),
+                    awardLabel=if(awardLabels) com.miflix.native2.data.AwardSelections.label(item.id,item.type,tr("es","en")=="es",awardYear) else null,modifier=Modifier.focusRequester(cardFocus).then(homeReturnFocus("media:$title:${item.cloudId}")),
                     onFocused={selectedId=item.cloudId;publishPreview?.invoke(item);if(firstEntry!=null) onEntryFocused()},onLongClick=hold?.let {action -> {action(item)}},onClick={onClick(item)})
             }
             if(homeShelf && more!=null) item(key="shelf_more") {

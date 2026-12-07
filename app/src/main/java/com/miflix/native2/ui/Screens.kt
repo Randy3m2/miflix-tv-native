@@ -789,42 +789,66 @@ private fun GenreCard(g: GenreDefinition,modifier: Modifier=Modifier,onClick: ()
 @Composable
 fun PlatformScreen(state: AppState, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
-    BrowseReturnScope("platform:${state.platformTitle}") {
-    AppShell(state, Screen.PLATFORM_DETAIL, { state.screen = it }) {
-        val scroll=rememberLazyListState()
-        CompositionLocalProvider(LocalBringIntoViewSpec provides homeVerticalFocusSpec()) {
-        LazyColumn(Modifier.fillMaxSize().smoothVerticalDpad {!scroll.isScrollInProgress},state=scroll,
-            contentPadding=PaddingValues(top=32.dp,bottom=64.dp)) {
-            item {
-                Column(Modifier.padding(horizontal = 34.dp)) {
-                    Text(state.platformTitle, color = Color.White, fontSize = 34.sp, lineHeight=41.sp, fontWeight = FontWeight.Black)
-                    Spacer(Modifier.height(4.dp))
-                    Text(tr("Top 10, películas, series y estrenos por género.","Top 10, movies, series, and recent releases by genre."), color = Muted, fontSize = 14.sp, lineHeight=17.sp)
-                    Spacer(Modifier.height(24.dp))
-                }
-            }
-            val sections = state.visiblePlatformSections
-            items(sections,key={it.id}) {section ->
-                val entryFocus = if (section.id == sections.firstOrNull()?.id) {
-                    remember { FocusRequester() }
-                } else null
+    BrowseReturnScope("platform:${state.platformTitle}:${state.platformEntry}") {
+        AppShell(state, Screen.PLATFORM_DETAIL, { state.screen = it }) {
+            val scroll=rememberLazyListState()
+            var mood by remember(state.platformEntry) { mutableStateOf("") }
+            val allSections = state.visiblePlatformSections
+            val charts = allSections.filter { it.id == "top-movies" || it.id == "top-series" }
+            val remaining = allSections.filterNot { it in charts }
+            val sections = remaining.sortedBy { if(it.id == "$mood-latest") 0 else 1 }
+            val firstId = (charts.firstOrNull() ?: sections.firstOrNull())?.id
+            val firstCard = remember(state.platformEntry) { FocusRequester() }
+            val initialFocus = firstCard.takeIf { state.platformEntryFocusPending && firstId != null }
+            val orderedMoods = listOf(
+                "action" to tr("Acción","Action"),
+                "comedy" to tr("Algo ligero","Something light"),
+                "thriller" to tr("Suspenso","Suspense")
+            ).filter { (id,_) -> remaining.any { it.id == "$id-latest" } }
+            val rail: @Composable (CatalogSection) -> Unit = { section ->
                 CompositionLocalProvider(LocalHomeShelfKey provides section.id,LocalHomeShelfPaging provides true) {
                     SpotlightRail(
-                        section.title, section.items, landscape=section.landscape,
+                        section.title,section.items,landscape=section.landscape,
                         rankFor={ section.ranks[it.cloudId] },
-                        entryFocus=entryFocus,
+                        entryFocus=firstCard.takeIf { section.id == firstId },
+                        resetEntryFocus=initialFocus != null && section.id == firstId,
                         onEntryFocused={ state.platformEntryFocusPending = false },
                         onClick={state.launch {state.open(it)}}
                     )
                 }
-                if (entryFocus != null && state.platformEntryFocusPending) LaunchedEffect(entryFocus) {
+            }
+            LaunchedEffect(state.platformEntry, firstId) {
+                if(initialFocus == null) return@LaunchedEffect
+                scroll.scrollToItem(0)
+                repeat(8) {
                     withFrameNanos { }
-                    runCatching { entryFocus.requestFocus() }
+                    if(!state.platformEntryFocusPending || runCatching { firstCard.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+                }
+            }
+            CompositionLocalProvider(LocalBringIntoViewSpec provides homeVerticalFocusSpec()) {
+                LazyColumn(Modifier.fillMaxSize().smoothVerticalDpad {!scroll.isScrollInProgress},state=scroll,
+                    contentPadding=PaddingValues(top=32.dp,bottom=64.dp)) {
+                    item {
+                        Column(Modifier.padding(horizontal=34.dp)) {
+                            Text(state.platformTitle,color=Color.White,fontSize=34.sp,lineHeight=41.sp,fontWeight=FontWeight.Black)
+                            Spacer(Modifier.height(24.dp))
+                        }
+                    }
+                    items(charts,key={it.id}) { rail(it) }
+                    if(orderedMoods.isNotEmpty()) item(key="platform-mood") {
+                        Column(Modifier.padding(horizontal=40.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                            Text(tr("¿Qué te apetece?","What are you in the mood for?"),color=Color.White,fontSize=22.sp)
+                            Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                                orderedMoods.forEach { (id,label) ->
+                                    FocusButton(label,primary=mood==id) { mood = if(mood==id) "" else id }
+                                }
+                            }
+                        }
+                    }
+                    items(sections,key={it.id}) { rail(it) }
                 }
             }
         }
-        }
-    }
     }
 }
 

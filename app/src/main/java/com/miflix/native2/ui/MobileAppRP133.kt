@@ -30,11 +30,15 @@ internal fun MobileAppRP133(state:AppState,destination:Screen) {
         else->destination.name
     }
     BackHandler(destination !in listOf(Screen.HOME,Screen.PLAYER,Screen.MULTIVIEW)) {
-        state.screen=if(destination==Screen.DETAILS) state.detailsReturnScreen else Screen.HOME
+        state.screen=when(destination) {
+            Screen.DETAILS -> state.detailsReturnScreen
+            Screen.PLATFORM_DETAIL -> state.platformReturnScreen
+            else -> Screen.HOME
+        }
     }
     Column(Modifier.fillMaxSize().themePageRP186(mobile=true).safeDrawingPadding()) {
         if(destination !in listOf(Screen.DETAILS,Screen.PLAYER,Screen.MULTIVIEW)) Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-            if(destination !in primary) MobileIconButtonRP133("back",tr("Volver","Back")) {state.screen=Screen.HOME}
+            if(destination !in primary) MobileIconButtonRP133("back",tr("Volver","Back")) {state.screen=if(destination==Screen.PLATFORM_DETAIL) state.platformReturnScreen else Screen.HOME}
             val latestState by rememberUpdatedState(state)
             Image(painterResource(R.drawable.brunio_icon),if(state.easyModeRP79) tr("Mantén 15 segundos para salir del modo fácil","Hold 15 seconds to exit Easy mode") else "BruniO",Modifier.size(46.dp).pointerInput(state.easyModeRP79) {
                 detectTapGestures(onPress={

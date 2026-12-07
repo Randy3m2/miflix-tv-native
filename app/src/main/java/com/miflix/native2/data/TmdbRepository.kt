@@ -438,18 +438,20 @@ class TmdbRepository internal constructor(var token:String,private val fetchRP14
     data class GenreSlice(val rows: List<MediaSummary>,val hasMore: Boolean)
     private val christmasPages=PlaybackLinkCache<String,GenreSlice>(24) {System.currentTimeMillis()}
     private val christmasKeywordCache=PlaybackLinkCache<String,String>(2) {System.currentTimeMillis()}
-    suspend fun christmasPage(page: Int): GenreSlice {
-        require(page in 1..500)
-        val locale=language
-        val key="$locale:$page"
-        christmasPages.get(key)?.let {return it}
-        val keywords=christmasKeywordCache.get("christmas") ?: run {
+    private suspend fun christmasKeywords() = christmasKeywordCache.get("christmas") ?: run {
             val found=get("/search/keyword",mapOf("query" to "christmas")).optJSONArray("results")
             val ids=(0 until (found?.length() ?: 0)).mapNotNull {found?.optJSONObject(it)}
                 .filter {it.optString("name").equals("christmas",true)}.map {it.optInt("id")}.filter {it>0}
             check(ids.isNotEmpty()) {"Christmas keyword unavailable"}
             ids.joinToString("|").also {christmasKeywordCache.put("christmas",it)}
         }
+
+    suspend fun christmasPage(page: Int): GenreSlice {
+        require(page in 1..500)
+        val locale=language
+        val key="$locale:$page"
+        christmasPages.get(key)?.let {return it}
+        val keywords=christmasKeywords()
         val today=java.text.SimpleDateFormat("yyyy-MM-dd",Locale.US).format(java.util.Date())
         val result=get("/discover/movie",mapOf("language" to locale,"with_keywords" to keywords,
             "include_adult" to "false","sort_by" to "vote_average.desc","vote_count.gte" to "100",
@@ -631,15 +633,18 @@ class TmdbRepository internal constructor(var token:String,private val fetchRP14
         sortBy: String = "popularity.desc",
         genreId: Int? = null,
         pages: Int = 1,
-        limit: Int = 20
+        limit: Int = 20,
+        releasedSince: String? = null,
+        christmas: Boolean = false
     ): List<MediaSummary> {
         val kind = if (type == "series") "tv" else "movie"
-        val params = linkedMapOf(
-            "with_watch_providers" to providerIds.joinToString("|"),
-            "watch_region" to region,
-            "sort_by" to sortBy
-        )
-        params["with_watch_monetization_types"] = "flatrate"
+        val params = linkedMapOf("sort_by" to sortBy, "include_adult" to "false")
+        if(providerIds.isNotEmpty()) {
+            params["with_watch_providers"] = providerIds.joinToString("|")
+            params["watch_region"] = region
+            params["with_watch_monetization_types"] = "flatrate"
+        }
+        if(christmas) params["with_keywords"] = christmasKeywords()
         val date = if (kind == "tv") "first_air_date" else "primary_release_date"
         val today = java.time.LocalDate.now()
         params["$date.lte"] = today.toString()
@@ -647,8 +652,30 @@ class TmdbRepository internal constructor(var token:String,private val fetchRP14
             params["with_genres"] = it.toString()
             if (sortBy == "$date.desc") params["$date.gte"] = today.minusYears(1).toString()
         }
+        releasedSince?.let { params["$date.gte"] = it }
         if (sortBy.startsWith("vote_average")) params["vote_count.gte"] = if (kind == "movie") "100" else "75"
         return discoverPaged("/discover/$kind", if (kind == "tv") "series" else "movie", params, pages, limit)
+    }
+
+    suspend fun platformRecommendations(
+        candidates: List<MediaSummary>, providers: List<Int>, region: String, known: Set<String>
+    ): List<MediaSummary> = coroutineScope {
+        candidates.take(20).map { item ->
+            async {
+                if(item.cloudId in known) item else try {
+                    val type = if(item.type=="series") "tv" else "movie"
+                    val offers = get("/$type/${item.id}/watch/providers").optJSONObject("results")
+                        ?.optJSONObject(region)?.optJSONArray("flatrate")
+                    item.takeIf { (0 until (offers?.length() ?: 0)).any { index ->
+                        (offers?.optJSONObject(index)?.optInt("provider_id") ?: -1) in providers
+                    } }
+                } catch(e: CancellationException) {
+                    throw e
+                } catch(_: Exception) {
+                    null
+                }
+            }
+        }.awaitAll().filterNotNull()
     }
 
     suspend fun moviesByYear(year: Int, limit: Int = 50): List<MediaSummary> = discoverPaged(

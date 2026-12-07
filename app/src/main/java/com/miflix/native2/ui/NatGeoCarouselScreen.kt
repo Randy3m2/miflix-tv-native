@@ -133,8 +133,6 @@ internal fun BruniOCategoryTile(label: String,selected: Boolean,modifier: Modifi
 internal val LocalContentCarouselState=staticCompositionLocalOf<AppState?> { null }
 internal val LocalContentTrailerAllowed=staticCompositionLocalOf { true }
 
-internal fun contentCarouselArtHeight(width: Dp): Dp = (width * .28125f).coerceAtMost(260.dp)
-
 @Composable
 internal fun ContentCarouselRow(
     state: AppState, shelfId: String, title: String, titles: List<MediaSummary>,
@@ -189,7 +187,7 @@ internal fun ContentCarouselRow(
     val publishFocus = LocalPosterFocusRP200.current
     val currentTitle by rememberUpdatedState(selected)
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        val cardHeight = if(artHeight != Dp.Unspecified) artHeight else contentCarouselArtHeight(maxWidth)
+        val cardHeight = if(artHeight != Dp.Unspecified) artHeight else (maxWidth * .28125f).coerceAtMost(260.dp)
         val cardWidth = minOf(maxWidth * .50f, cardHeight / .5625f)
         val shape = RoundedCornerShape(15.dp)
         var lastMove by remember(shelfId) { mutableLongStateOf(0) }

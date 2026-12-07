@@ -358,7 +358,6 @@ fun MediaCard(
 @Composable
 fun CollectionCard(
     tile: CollectionTile,
-    artHeight: androidx.compose.ui.unit.Dp = BrowseTileHeight,
     onClick: () -> Unit
 ) {
     var focused by remember(tile.id) { mutableStateOf(false) }
@@ -375,14 +374,12 @@ fun CollectionCard(
     }
     val model = if (focused && animationReady && !animationFailed && !tile.focusGifUrl.isNullOrBlank()) tile.focusGifUrl else tile.coverUrl
 
-    val artWidth=artHeight * (BrowseTileWidth / BrowseTileHeight)
-    val slotWidth=artWidth+14.dp
-    Column(Modifier.width(slotWidth)) {
-        Box(Modifier.width(slotWidth).height(artHeight+16.dp), contentAlignment = Alignment.Center) {
+    Column(Modifier.width(BrowseTileSlotWidth)) {
+        Box(Modifier.width(BrowseTileSlotWidth).height(BrowseTileSlotHeight), contentAlignment = Alignment.Center) {
             Box(
                 Modifier
-                    .width(artWidth)
-                    .height(artHeight)
+                    .width(BrowseTileWidth)
+                    .height(BrowseTileHeight)
                     .graphicsLayer { scaleX = scale; scaleY = scale; shadowElevation = 0f }
                     .contentFocusBorder(14.dp)
 

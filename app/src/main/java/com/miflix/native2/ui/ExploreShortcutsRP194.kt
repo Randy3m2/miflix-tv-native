@@ -37,7 +37,6 @@ private data class ExploreArtworkRP194(
 
 @Composable
 internal fun ExploreShortcutsRP194(
-    artHeight: androidx.compose.ui.unit.Dp,
     loading: Boolean,
     onTrailers: () -> Unit,
     onSurprise: () -> Unit,
@@ -56,9 +55,10 @@ internal fun ExploreShortcutsRP194(
         ExploreArtworkRP194(ExploreDestinationRP194.AMBIENT,tr("Cine ambiental","Ambient Cinema"),R.drawable.theme_sea_rp188),
         ExploreArtworkRP194(ExploreDestinationRP194.DAILY_ROTATION,tr("Rotación diaria","Daily Rotation"),R.drawable.theme_nature_rp188)
     )
-    Column(Modifier.fillMaxWidth()) {
-        Text(tr("Explorar","Explore"),color=Color.White,fontSize=22.sp,lineHeight=27.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(start=34.dp,bottom=8.dp))
-        HomeShortcutRail("explore-shortcuts",entries,{it.destination.name},railHeight=artHeight+12.dp) {entry,modifier ->
+    val rowHeight=if(LocalHomeShelfPaging.current) LocalHomeCardRowHeight.current+40.dp else 228.dp
+    Column(Modifier.fillMaxWidth().height(rowHeight)) {
+        Text(tr("Explorar","Explore"),color=Color.White,fontSize=22.sp,lineHeight=27.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(start=40.dp,bottom=8.dp))
+        HomeShortcutRail("explore-shortcuts",entries,{it.destination.name}) {entry,modifier ->
             val action=when(entry.destination) {
                 ExploreDestinationRP194.TRAILERS -> onTrailers
                 ExploreDestinationRP194.SURPRISE -> onSurprise
@@ -68,19 +68,19 @@ internal fun ExploreShortcutsRP194(
                 ExploreDestinationRP194.AMBIENT -> onAmbient
                 ExploreDestinationRP194.DAILY_ROTATION -> onDailyRotation
             }
-            ExploreShortcutCardRP194(entry,modifier.then(homeReturnFocus("explore:"+entry.destination.name)),artHeight,action)
+            ExploreShortcutCardRP194(entry,modifier.then(homeReturnFocus("explore:"+entry.destination.name)),action)
         }
     }
 }
 
 @Composable
-private fun ExploreShortcutCardRP194(entry:ExploreArtworkRP194,modifier:Modifier,artHeight:androidx.compose.ui.unit.Dp,onClick:()->Unit) {
+private fun ExploreShortcutCardRP194(entry:ExploreArtworkRP194,modifier:Modifier,onClick:()->Unit) {
     var focused by remember {mutableStateOf(false)}
     val scale by animateFloatAsState(if(focused) 1.025f else 1f,tween(120),label="exploreScale")
     val stroke by animateColorAsState(if(focused) Accent else Color.White.copy(alpha=.12f),tween(120),label="exploreStroke")
     val shape=RoundedCornerShape(15.dp)
     Box(
-        modifier.width(artHeight*.65f+8.dp).height(artHeight).padding(end=8.dp)
+        modifier.width(homePosterSlotWidth()).height(LocalHomeCardRowHeight.current-12.dp).padding(horizontal=6.dp)
             .graphicsLayer { scaleX=scale;scaleY=scale }
             .onFocusChanged {focused=it.isFocused}
             .tvClick(onClick).clickable(onClick=onClick)

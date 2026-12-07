@@ -1806,6 +1806,10 @@ class AppState(context: Context) {
         val scope=profileAddonScope();val edit=playbackPrefs.edit().putBoolean("addon_inherit:$scope",inherit)
         if(!inherit && !playbackPrefs.contains("profile_addons:$scope")) edit.putString("profile_addons:$scope",org.json.JSONArray(streamRepo.manifests()).toString())
         edit.apply();applyProfileAddons()
+        val account = session?.userId ?: return
+        appScope.launch {
+            if (session?.userId == account && profileAddonScope() == scope) saveSettingsNowRP83()
+        }
     }
     private fun saveOwnProfileAddons(values:List<String>) {
         val scope=profileAddonScope()
@@ -2794,7 +2798,9 @@ class AppState(context: Context) {
         if(!activeProfile.primary) {
             if(normalized in bundledManifestsRP4) playbackPrefs.edit().remove(bundledRemovedKeyRP4(normalized,true)).apply()
             if(normalized in retiredBundledManifestsRP12) playbackPrefs.edit().putBoolean(retiredAddonKeyRP12(normalized,true),true).apply()
-            saveOwnProfileAddons(next);return
+            saveOwnProfileAddons(next)
+            saveSettingsNowRP83()
+            return
         }
         cloud.upsertPrivateSetup(owner,PrivateSetup(tmdb.token,next.firstOrNull().orEmpty(),next))
         if(session?.userId==owner.userId) {
@@ -2817,7 +2823,9 @@ class AppState(context: Context) {
         if(!activeProfile.primary) {
             if(manifest in bundledManifestsRP4) playbackPrefs.edit().putBoolean(bundledRemovedKeyRP4(manifest,true),true).apply()
             if(manifest in retiredBundledManifestsRP12) playbackPrefs.edit().remove(retiredAddonKeyRP12(manifest,true)).apply()
-            saveOwnProfileAddons(next);return
+            saveOwnProfileAddons(next)
+            saveSettingsNowRP83()
+            return
         }
         cloud.upsertPrivateSetup(owner,PrivateSetup(tmdb.token,next.firstOrNull().orEmpty(),next))
         if(session?.userId==owner.userId) {

@@ -227,7 +227,6 @@ private fun SpotlightCard(item: MediaSummary,expanded: Boolean,landscape: Boolea
 /** Remote keyboard and results share one viewport; no navigation to a second page. */
 @Composable
 internal fun CinematicSearchScreen(state: AppState,onBack: () -> Unit,initialAi:Boolean=false) {
-    val contextRP146=androidx.compose.ui.platform.LocalContext.current
     val easySearchRP80=LocalEasySearchRP80.current
     val owner=state.searchHistoryOwner()
     var aiMode by rememberSaveable(owner) {mutableStateOf(initialAi && state.assistantEnabledRP155 && !state.kidsMode && !easySearchRP80)}
@@ -336,17 +335,10 @@ internal fun CinematicSearchScreen(state: AppState,onBack: () -> Unit,initialAi:
                                 SearchKey(tr("Voz","Voice"),Modifier.weight(1f),microphone=true) {dictate()}
                                 SearchKey("QR",Modifier.weight(1f)) {phoneKeyboardRP136=!phoneKeyboardRP136}
                             }
-                            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                            SearchKey(tr("Teclado Bluetooth","Bluetooth keyboard"),Modifier.weight(1f),keyIcon="bluetooth") {
-                                val opened=listOf(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS,android.provider.Settings.ACTION_SETTINGS).any {action ->
-                                    runCatching {
-                                        contextRP146.startActivity(android.content.Intent(action).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-                                        true
-                                    }.getOrDefault(false)
+                            if(state.assistantEnabledRP155 && !state.kidsMode && !easySearchRP80) {
+                                SearchKey("✦ Assistant",Modifier.fillMaxWidth(),selected=aiMode) {
+                                    if(aiMode) leaveAssistantRP160() else {normalQueryRP160=query;aiMode=true}
                                 }
-                                if(!opened) state.error=tr("Abre los ajustes de la TV y empareja un teclado Bluetooth en Controles y dispositivos Bluetooth.","Open TV settings and pair a Bluetooth keyboard under Remotes & Bluetooth Devices.")
-                            }
-                            if(state.assistantEnabledRP155 && !state.kidsMode && !easySearchRP80) SearchKey("✦ Assistant",Modifier.weight(2f),selected=aiMode) {if(aiMode) leaveAssistantRP160() else {normalQueryRP160=query;aiMode=true}}
                             }
                             SearchPhoneKeyboardRP136(state,phoneKeyboardRP136,{replace(it)})
                             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -408,11 +400,7 @@ private fun SearchKey(label: String,modifier: Modifier=Modifier,microphone:Boole
             if(keyIcon!=null) androidx.compose.foundation.Canvas(Modifier.width(26.dp).height(18.dp)) {
                 val path=androidx.compose.ui.graphics.Path()
                 val w=size.width;val h=size.height
-                if(keyIcon=="bluetooth") {
-                    path.moveTo(w*.48f,h*.05f);path.lineTo(w*.48f,h*.95f)
-                    path.lineTo(w*.78f,h*.7f);path.lineTo(w*.2f,h*.22f)
-                    path.moveTo(w*.48f,h*.05f);path.lineTo(w*.78f,h*.3f);path.lineTo(w*.2f,h*.78f)
-                } else if(keyIcon=="space") {
+                if(keyIcon=="space") {
                     path.moveTo(w*.16f,h*.38f);path.lineTo(w*.16f,h*.7f)
                     path.lineTo(w*.84f,h*.7f);path.lineTo(w*.84f,h*.38f)
                 } else {

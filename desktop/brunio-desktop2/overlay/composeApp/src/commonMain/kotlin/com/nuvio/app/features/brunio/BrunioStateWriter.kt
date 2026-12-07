@@ -83,7 +83,7 @@ internal object BrunioStateWriter {
         val percent = (entry.progressPercent?.toDouble()
             ?: if (duration > 0.0) position / duration * 100.0 else 0.0)
             .coerceIn(0.0, 100.0)
-        val now = Clock.System.now().toEpochMilliseconds()
+        val now = entry.lastUpdatedEpochMs.takeIf { it > 0 } ?: Clock.System.now().toEpochMilliseconds()
         val payload = buildJsonObject {
             put("position", position)
             put("duration", duration)
@@ -92,11 +92,28 @@ internal object BrunioStateWriter {
             put("season", season ?: 0)
             put("episode", episode ?: 0)
         }
-        val remote = BrunioCloud.loadProfileState(profileIndex)
-        val progress = (remote["progress"] as? JsonObject)?.toMutableMap() ?: mutableMapOf()
-        progress[episodeKey] = payload
-        if (episodeKey != parent) progress[parent] = payload
-        save(user, profile, JsonObject(remote + ("progress" to JsonObject(progress))))
+        syncProgress(user, profile, buildJsonObject {
+            put(episodeKey, payload)
+            if (episodeKey != parent) put(parent, payload)
+        })
+    }
+
+    suspend fun hideContinueTitle(profileIndex: Int, contentId: String) = writer.withLock {
+        val (user, profile) = context(profileIndex)
+        if (!cloudIdPattern.matches(contentId)) return@withLock
+        syncProgress(user, profile, buildJsonObject {
+            put("continue-hidden:$contentId", buildJsonObject {
+                put("updatedAt", Clock.System.now().toEpochMilliseconds())
+            })
+        })
+    }
+
+    private suspend fun syncProgress(user: String, profile: String, changes: JsonObject) {
+        check((AuthRepository.state.value as? AuthState.Authenticated)?.userId == user)
+        SupabaseProvider.client.postgrest.rpc("brunio_sync_profile", buildJsonObject {
+            put("p_profile", profile)
+            put("p_progress", changes)
+        })
     }
 
     suspend fun deleteProgress(profileIndex: Int, entries: Collection<WatchProgressEntry>) = writer.withLock {

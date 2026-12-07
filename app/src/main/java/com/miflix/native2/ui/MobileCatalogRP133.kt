@@ -27,7 +27,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collect
 
 @Composable
-internal fun MobileRailRP133(state:AppState,title:String,rows:List<MediaSummary>,landscape:Boolean=false,topTen:Boolean=false,onSelectRP188:((MediaSummary)->Unit)?=null) {
+internal fun MobileRailRP133(state:AppState,title:String,rows:List<MediaSummary>,landscape:Boolean=false,topTen:Boolean=false,loadMore:(()->Unit)?=null,loadingMore:Boolean=false,onSelectRP188:((MediaSummary)->Unit)?=null) {
     if(rows.isEmpty()) return
     Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
         Text(title,color=Color.White,fontSize=19.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(horizontal=16.dp))
@@ -45,6 +45,10 @@ internal fun MobileRailRP133(state:AppState,title:String,rows:List<MediaSummary>
         LazyRow(state=rail,contentPadding=PaddingValues(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
             itemsIndexed(visibleRows,key={_,it->it.cloudId}) {index,item->
                 MobilePosterRP133(state,item,landscape=landscape,rank=if(topTen) index+1 else null,onSelectRP188=onSelectRP188)
+            }
+            if(loadMore!=null) item(key="load-more") {
+                MobileButtonRP133(if(loadingMore) tr("Cargando…","Loading…") else tr("Cargar más","Load more"),
+                    "plus",Modifier.width(152.dp)) {if(!loadingMore) loadMore()}
             }
         }
     }
@@ -114,7 +118,9 @@ internal fun MobileHomeRP133(state:AppState) {
         if(nowPlayingRP162.cards.any {filter.isBlank() || it.media?.type==filter}) item("now-playing-rp162") {MobileNowPlayingRowRP162(state,nowPlayingRP162,filter)}
         // Reserved first shelf: late metadata cannot anchor the list below Continue Watching.
         item("continue") {
-            if(continueRows.isNotEmpty()) MobileRailRP133(state,tr("Seguir viendo","Continue Watching"),continueRows,true)
+            if(continueRows.isNotEmpty()) MobileRailRP133(state,tr("Seguir viendo","Continue Watching"),continueRows,true,
+                loadMore=if(state.canLoadMoreContinue) {{state.launch {state.loadMoreContinue()}}} else null,
+                loadingMore=state.continueLoadingMore)
             else if(!state.continueHomeReadyRP129 && !kids) Text(tr("Preparando Seguir viendo…","Loading Continue Watching…"),color=Muted,modifier=Modifier.padding(horizontal=16.dp))
         }
         if(hero!=null) item("hero") {

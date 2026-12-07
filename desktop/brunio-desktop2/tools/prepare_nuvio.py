@@ -333,6 +333,8 @@ def main() -> None:
     patch_brunio_streams(output)
     from patch_state import apply as patch_brunio_state
     patch_brunio_state(output)
+    from patch_continue_shelf import apply as patch_continue_shelf
+    patch_continue_shelf(output)
     from patch_playback_party import apply as patch_brunio_playback_party
     patch_brunio_playback_party(output)
     from patch_account_setup import apply as patch_brunio_account_setup

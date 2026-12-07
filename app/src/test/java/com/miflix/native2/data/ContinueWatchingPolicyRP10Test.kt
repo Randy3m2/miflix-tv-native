@@ -30,4 +30,14 @@ class ContinueWatchingPolicyRP10Test {
             "tmdb:series:1:s1e1" to row(5000))
         assertEquals(listOf("tmdb:series:1"),ContinueWatchingPolicyRP10.ids(progress))
     }
+    @Test fun removingAResumeCardKeepsItsPositionAndNewPlaybackMakesItVisible() {
+        val id="tmdb:series:1"
+        val resume=row(456000,time=10).copy(season=2,episode=3)
+        val progress=mutableMapOf(id to resume,
+            ContinueWatchingPolicyRP10.dismissalKey(id) to PlaybackProgress(updatedAt=11))
+        assertTrue(ContinueWatchingPolicyRP10.ids(progress).isEmpty())
+        assertEquals(resume,progress[id])
+        progress[id]=resume.copy(updatedAt=12)
+        assertEquals(listOf(id),ContinueWatchingPolicyRP10.ids(progress))
+    }
 }

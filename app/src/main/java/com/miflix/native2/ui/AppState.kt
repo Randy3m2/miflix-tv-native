@@ -2687,6 +2687,7 @@ class AppState(context: Context) {
         }
         invalidatePlaybackWork()
         playerRequest=null;sourceSelection=null;miniPlayer=false;selected=null;details=null;profilePhotoEditor=null
+        continueLimit=10;continueLoadingMore=false
         favorites.clear();progress.clear();continueWatching.clear();kidsContinue.clear();notifications.clear()
         activeProfile = p
         restoreSettingsRP83()
@@ -3255,12 +3256,43 @@ class AppState(context: Context) {
         busyMessage = null
     }
 
-    private suspend fun resolveContinueWatching(): List<MediaSummary> = coroutineScope {
-        val ids = com.miflix.native2.data.ContinueWatchingPolicyRP10.ids(progress)
+    private var continueLimit by mutableIntStateOf(10)
+    var continueLoadingMore by mutableStateOf(false)
+        private set
+    val canLoadMoreContinue: Boolean
+        get() = !kidsMode && !easyModeRP79 &&
+            com.miflix.native2.data.ContinueWatchingPolicyRP10.ids(progress,continueLimit+1).size>continueLimit
 
-        ids.map { id -> async { runCatching { tmdb.byCloudId(id) }.getOrNull() } }
-            .awaitAll()
-            .filterNotNull()
+    suspend fun loadMoreContinue() {
+        if(continueLoadingMore || !canLoadMoreContinue) return
+        val owner=ratingsKey()
+        val language=interfaceLanguage
+        val nextLimit=continueLimit+10
+        continueLoadingMore=true
+        try {
+            val rows=resolveContinueWatching(nextLimit)
+            if(owner==ratingsKey() && language==interfaceLanguage) {
+                continueLimit=nextLimit
+                val available=(continueWatching+rows).associateBy {it.cloudId}
+                continueWatching.replaceWith(com.miflix.native2.data.ContinueWatchingPolicyRP10.ids(progress,continueLimit).mapNotNull {available[it]})
+            }
+        } finally {
+            if(owner==ratingsKey()) continueLoadingMore=false
+        }
+    }
+
+    private suspend fun resolveContinueWatching(limit: Int=continueLimit): List<MediaSummary> = coroutineScope {
+        val policy=com.miflix.native2.data.ContinueWatchingPolicyRP10
+        val ids=policy.ids(progress,limit)
+        val known=continueWatching.associateBy {it.cloudId}
+        val permits=Semaphore(4)
+        ids.map { id -> async {
+            known[id] ?: permits.withPermit {
+                try { tmdb.byCloudId(id) }
+                catch(e:CancellationException) {throw e}
+                catch(_:Exception) {null}
+            }
+        } }.awaitAll().filterNotNull().filter {policy.listed(it.cloudId,progress)}
     }
 
     var detailsReturnScreen by mutableStateOf(Screen.HOME)
@@ -4036,7 +4068,7 @@ class AppState(context: Context) {
         if(!valid()) return@run
         val rejectedWarmRP92=warmRetryPlanRP92?.takeIf {it.identity==warmIdentityRP91(item,imdb,season,episode)}?.rejected?.toSet().orEmpty()
         val key = if(item.type=="series") "${item.cloudId}:s${season}e${episode}" else item.cloudId
-        val requestedPosition=resumeOverride ?: (progress[key] ?: progress[item.cloudId])?.position ?: 0L
+        val requestedPosition=resumeOverride ?: (progress[key] ?: progress[item.cloudId]?.takeIf { season==0 || (it.season==season && it.episode==episode) })?.position ?: 0L
         val expectedPositionRP91=if(selectedStream==null) resumeOverride ?: targetProgressRP16?.position ?: 0L else requestedPosition
         val preparedRP91=preparedVideoRP91?.takeIf {entry ->
             entry.request.item.cloudId==item.cloudId && entry.request.season==season && entry.request.episode==episode &&
@@ -4152,9 +4184,8 @@ class AppState(context: Context) {
     }
 
     fun removeContinue(item: MediaSummary) {
-        // A timestamped zero-progress row survives the cloud merge and hides the title.
-        val old=progress[item.cloudId]
-        progress[item.cloudId]=PlaybackProgress(0.0,0L,old?.duration ?: 0L,System.currentTimeMillis(),old?.season ?: 0,old?.episode ?: 0)
+        val key=com.miflix.native2.data.ContinueWatchingPolicyRP10.dismissalKey(item.cloudId)
+        progress[key]=PlaybackProgress(updatedAt=System.currentTimeMillis())
         continueWatching.removeAll {it.cloudId==item.cloudId};kidsContinue.removeAll {it.cloudId==item.cloudId}
         launch {runCatching {pushCloud()}.onFailure {error=it.message}}
     }
@@ -4202,7 +4233,7 @@ class AppState(context: Context) {
         if(easyModeRP79) saveEasySnapshotRP79()
         val shelf=if(kidsMode) kidsContinue else continueWatching
         val available=(shelf.toList()+req.item).associateBy {it.cloudId}
-        val ids=com.miflix.native2.data.ContinueWatchingPolicyRP10.ids(progress)
+        val ids=com.miflix.native2.data.ContinueWatchingPolicyRP10.ids(progress,continueLimit)
         val rows=ids.mapNotNull {available[it]}
         if(shelf.toList()!=rows) {shelf.clear();shelf.addAll(rows)}
     }
@@ -4696,6 +4727,7 @@ class AppState(context: Context) {
         traktConnected=false; traktDevice=null; traktSent.clear()
         session = null
         local.saveSession(null)
+        continueLimit=10;continueLoadingMore=false
         favorites.clear(); progress.clear(); profiles.clear(); continueWatching.clear(); ratings.clear(); forYou.clear()
         loadOfflineProfiles()
         extrasLoaded=false;continueHomeReadyRP129=false

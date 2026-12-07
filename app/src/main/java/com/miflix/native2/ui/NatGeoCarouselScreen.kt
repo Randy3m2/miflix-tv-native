@@ -143,16 +143,25 @@ internal fun ContentCarouselRow(
     entryFocus: FocusRequester? = null, requestInitialFocus: Boolean = false, allowTrailer: Boolean = true,
     onFocused: () -> Unit = {},
     onLongClick: ((MediaSummary) -> Unit)? = null,
-    loadMore: (() -> Unit)? = null, loadingMore: Boolean = false,
+    loadMore: (() -> Unit)? = null, loadingMore: Boolean = false, keepLoadCardUntilRight: Boolean = false,
     onClick: (MediaSummary) -> Unit
 ) {
     if(titles.isEmpty()) return
     var savedIndex by rememberSaveable(shelfId) { mutableIntStateOf(0) }
-    val index=savedIndex.coerceIn(0, if(loadMore!=null) titles.size else titles.lastIndex)
+    var loadingSlot by rememberSaveable(shelfId) { mutableIntStateOf(-1) }
+    val waiting=loadingSlot in 1..titles.size && savedIndex==loadingSlot
+    LaunchedEffect(waiting,loadingMore,loadMore!=null,titles.size) {
+        if(waiting && !loadingMore && loadMore==null && titles.size==loadingSlot) {
+            savedIndex=titles.lastIndex
+            loadingSlot=-1
+        }
+    }
+    val rowTitles=if(waiting) titles.take(loadingSlot) else titles
+    val index=savedIndex.coerceIn(0, if(loadMore!=null || waiting) rowTitles.size else rowTitles.lastIndex)
     var focused by remember(shelfId) { mutableStateOf(false) }
     var preview by remember(shelfId) { mutableStateOf<Pair<String,String>?>(null) }
-    val selected = titles.getOrNull(index)
-    val loadLabel=if(loadingMore) tr("Cargando…","Loading…") else tr("Cargar más","Load more")
+    val selected = rowTitles.getOrNull(index)
+    val loadLabel=if(loadingMore) tr("Cargando…","Loading…") else if(waiting && titles.size>rowTitles.size) tr("Más títulos →","More titles →") else tr("Cargar más","Load more")
     val canPreview = selected!=null && allowTrailer && LocalContentTrailerAllowed.current && focused && state.appForeground && !state.miniPlayer && state.contextTitle == null && !state.kidsMode
     val localFocus = remember(shelfId) { FocusRequester() }
     val tileFocus = entryFocus ?: localFocus
@@ -192,7 +201,11 @@ internal fun ContentCarouselRow(
         val shape = RoundedCornerShape(15.dp)
         var lastMove by remember(shelfId) { mutableLongStateOf(0) }
         val open: () -> Unit = {
-            if(selected!=null) onClick(selected) else if(!loadingMore) loadMore?.invoke()
+            if(selected!=null) onClick(selected)
+            else if(!loadingMore && !(waiting && titles.size>rowTitles.size)) {
+                if(keepLoadCardUntilRight) loadingSlot=index
+                loadMore?.invoke()
+            }
         }
         Column(Modifier.fillMaxWidth().align(Alignment.CenterStart),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             if(eyebrow!=null) Text(eyebrow,color=Accent,fontSize=11.sp,fontWeight=FontWeight.Bold)
@@ -217,7 +230,12 @@ internal fun ContentCarouselRow(
                         if(event.type == KeyEventType.KeyDown) {
                             val time = event.nativeKeyEvent.eventTime
                             if(event.nativeKeyEvent.repeatCount == 0 || time-lastMove >= 115L) {
-                                savedIndex = (index+direction).coerceIn(0,if(loadMore!=null) titles.size else titles.lastIndex)
+                                if(waiting && direction>0) {
+                                    if(!loadingMore && titles.size>loadingSlot && event.nativeKeyEvent.repeatCount==0) loadingSlot=-1
+                                } else {
+                                    if(waiting) loadingSlot=-1
+                                    savedIndex = (index+direction).coerceIn(0,if(loadMore!=null) titles.size else titles.lastIndex)
+                                }
                                 lastMove = time
                             }
                         }
@@ -253,7 +271,7 @@ internal fun ContentCarouselRow(
                     val trailingSpace = maxWidth
                     LazyRow(state=posterScroll,userScrollEnabled=false,
                         horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        items(titles,key={it.cloudId},contentType={"documentary-poster"}) { item ->
+                        items(rowTitles,key={it.cloudId},contentType={"documentary-poster"}) { item ->
                             Box(Modifier.width(posterWidth).height(cardHeight).clip(shape).background(Panel)) {
                                 LoadingArtworkRP58(item.poster ?: item.backdrop,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
                                 rankFor(item)?.let {rank ->
@@ -263,7 +281,7 @@ internal fun ContentCarouselRow(
                                 }
                             }
                         }
-                        if(loadMore!=null) item(key="load-more") {
+                        if(loadMore!=null || waiting) item(key="load-more") {
                             Box(Modifier.width(posterWidth).height(cardHeight).clip(shape).background(Panel).padding(8.dp),
                                 contentAlignment=Alignment.Center) {
                                 Text("+  "+loadLabel,color=Color.White,fontSize=13.sp,fontWeight=FontWeight.SemiBold)

@@ -59,6 +59,9 @@ internal object BrunioMediaStateWire {
                 lastUpdatedEpochMs = updated.coerceAtLeast(0L),
                 progressKey = episodeKey,
                 isCompleted = percent != null && percent >= 90f,
+                hiddenFromBrunioShelf = ((progress["continue-hidden:$base"] as? JsonObject)
+                    ?.let { number(it, "updatedAt") } ?: -1.0) >=
+                    ((progress[base] as? JsonObject)?.let { number(it, "updatedAt") } ?: updated.toDouble()),
             )
         }.distinctBy { it.progressKey }
     }

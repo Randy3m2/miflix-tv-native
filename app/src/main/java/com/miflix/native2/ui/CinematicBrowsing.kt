@@ -82,6 +82,7 @@ internal fun SpotlightRail(
     resetEntryFocus: Boolean = false,
     onEntryFocused: () -> Unit = {},
     onLongClick: ((MediaSummary) -> Unit)? = null,
+    loadMore: (() -> Unit)? = null, loadingMore: Boolean = false,
     onClick: (MediaSummary) -> Unit
 ) {
     val anchored=LocalContentCarouselState.current
@@ -92,7 +93,7 @@ internal fun SpotlightRail(
             progressFor=progressFor,rankFor={item -> rankFor?.invoke(item) ?: if(ranked) rows.indexOf(item)+1 else null},
             awardFor={item -> if(awardLabels) com.miflix.native2.data.AwardSelections.label(item.id,item.type,tr("es","en")=="es",awardYear) else null},
             eyebrow=eyebrow,entryFocus=entryFocus,requestInitialFocus=resetEntryFocus,onFocused=onEntryFocused,
-            onLongClick=onLongClick,onClick=onClick)
+            onLongClick=onLongClick,loadMore=loadMore,loadingMore=loadingMore,onClick=onClick)
         return
     }
     val simple=LocalSimpleHome.current

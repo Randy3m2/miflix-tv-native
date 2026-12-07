@@ -58,7 +58,7 @@ internal fun ModernMyListScreenRP63(state:AppState,onBack:()->Unit) {
         else filtered.sortedBy { dateOrder[it.cloudId] }
     val rows=visible.partition { it.type=="series" }
     val pendingIds=if(alphabetical) emptyList() else ids.filterNot { it in cached }
-    val loadNext: () -> Unit = { if(!state.myListLoading) state.myListLimit+=30 }
+    val loadNext: () -> Unit = { if(!state.myListLoading) state.myListLimit=ids.size }
     val seriesMore=rows.first.isNotEmpty() && pendingIds.any { it.startsWith("tmdb:series:") }
     val movieMore=rows.second.isNotEmpty() && pendingIds.any { it.startsWith("tmdb:movie:") }
     val grid=rememberLazyGridState()
@@ -96,12 +96,12 @@ internal fun ModernMyListScreenRP63(state:AppState,onBack:()->Unit) {
                             if(rows.first.isNotEmpty()) item(key="mylist-series",span={GridItemSpan(maxLineSpan)}) {
                                 ContentCarouselRow(state,"mylist:$owner:$order:series",tr("Series","Series"),rows.first,
                                     artHeight=carouselHeight,progressFor={state.progress[it.cloudId]?.percent},onLongClick={state.titleActions(it)},
-                                    loadMore=loadNext.takeIf { seriesMore },loadingMore=state.myListLoading) {item -> state.launch {state.open(item)}}
+                                    loadMore=loadNext.takeIf { seriesMore },loadingMore=state.myListLoading,keepLoadCardUntilRight=true) {item -> state.launch {state.open(item)}}
                             }
                             if(rows.second.isNotEmpty()) item(key="mylist-movies",span={GridItemSpan(maxLineSpan)}) {
                                 ContentCarouselRow(state,"mylist:$owner:$order:movies",tr("Películas","Movies"),rows.second,
                                     artHeight=carouselHeight,progressFor={state.progress[it.cloudId]?.percent},onLongClick={state.titleActions(it)},
-                                    loadMore=loadNext.takeIf { movieMore },loadingMore=state.myListLoading) {item -> state.launch {state.open(item)}}
+                                    loadMore=loadNext.takeIf { movieMore },loadingMore=state.myListLoading,keepLoadCardUntilRight=true) {item -> state.launch {state.open(item)}}
                             }
                         } else {
                         items(visible,key={it.cloudId}) {item ->
@@ -124,7 +124,7 @@ internal fun ModernMyListScreenRP63(state:AppState,onBack:()->Unit) {
                                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                                     if(!state.myListLoading && !alphabetical && ids.size>state.myListLimit &&
                                         (state.kidsMode || state.easyModeRP79 || (!seriesMore && !movieMore))) {
-                                        MyListAction(tr("Cargar 30 más","Load 30 more"),onClick=loadNext)
+                                        MyListAction(tr("Cargar más","Load more"),onClick=loadNext)
                                     }
                                     if(!state.myListLoading && state.myListMessage.isNotBlank()) {
                                         MyListAction(tr("Reintentar","Retry")) {

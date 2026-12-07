@@ -335,7 +335,9 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                         Text(if(loading) tr("Cargando tu progreso…","Loading your progress…") else tr("Lo que empieces a ver aparecerá aquí.","Titles you start watching will appear here."),color=Muted,fontSize=14.sp)
                     } else {
                     SpotlightRail(title=tr("Seguir viendo","Continue Watching"),rows=state.continueWatching,showTitle=true,
-                        progressFor={ state.progress[it.cloudId]?.percent },onLongClick={state.titleActions(it,true)},onClick=openItem)
+                        progressFor={ state.progress[it.cloudId]?.percent },onLongClick={state.titleActions(it,true)},
+                        loadMore=if(state.canLoadMoreContinue) {{state.launch {state.loadMoreContinue()}}} else null,
+                        loadingMore=state.continueLoadingMore,onClick=openItem)
                     }
                 }
                 shelf(key="live_favorites") {LiveFavoritesHomeRP205(state)}

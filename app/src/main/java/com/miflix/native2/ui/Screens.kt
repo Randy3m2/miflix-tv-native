@@ -87,7 +87,6 @@ import kotlin.math.abs
 import kotlinx.coroutines.ensureActive
 
 internal val StreamingTiles = listOf(
-    CollectionTile("natgeo", "National Geographic", ""),
     CollectionTile(
         "netflix", "Netflix",
         "https://cdn.jsdelivr.net/gh/luckynumb3rs/stremio-perfect-setup/collections/streaming/cover/netflix.png",
@@ -99,20 +98,21 @@ internal val StreamingTiles = listOf(
         "https://cdn.jsdelivr.net/gh/luckynumb3rs/stremio-perfect-setup/collections/streaming/focused/disney-plus.gif"
     ),
     CollectionTile(
-        "prime", "Prime Video",
-        "https://cdn.jsdelivr.net/gh/luckynumb3rs/stremio-perfect-setup/collections/streaming/cover/prime-video.png",
-        "https://cdn.jsdelivr.net/gh/luckynumb3rs/stremio-perfect-setup/collections/streaming/focused/prime-video.gif"
-    ),
-    CollectionTile(
         "apple", "Apple TV+",
         "https://cdn.jsdelivr.net/gh/luckynumb3rs/stremio-perfect-setup/collections/streaming/cover/apple-tv.png",
         "https://cdn.jsdelivr.net/gh/luckynumb3rs/stremio-perfect-setup/collections/streaming/focused/apple-tv.gif"
+    ),
+    CollectionTile(
+        "prime", "Prime Video",
+        "https://cdn.jsdelivr.net/gh/luckynumb3rs/stremio-perfect-setup/collections/streaming/cover/prime-video.png",
+        "https://cdn.jsdelivr.net/gh/luckynumb3rs/stremio-perfect-setup/collections/streaming/focused/prime-video.gif"
     ),
     CollectionTile(
         "hbo", "HBO Max",
         "https://cdn.jsdelivr.net/gh/luckynumb3rs/stremio-perfect-setup/collections/streaming/cover/hbo-max.png",
         "https://cdn.jsdelivr.net/gh/luckynumb3rs/stremio-perfect-setup/collections/streaming/focused/hbo-max.gif"
     ),
+    CollectionTile("natgeo", "National Geographic", ""),
     CollectionTile("paramount", "Paramount+",
         "file:///android_asset/streaming_rp48/paramount-plus.png",
         "file:///android_asset/streaming_rp48/paramount-plus.gif"),
@@ -326,10 +326,11 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                         }
                     }
                 }
-                if(com.miflix.native2.data.HomeStartupPolicyRP129.reserveContinue(state.continueHomeReadyRP129,state.continueWatching.isNotEmpty(),state.tmdb.token.isNotBlank())) shelf(key="continue") {
+                shelf(key="continue") {
                     if(state.continueWatching.isEmpty()) Column(Modifier.fillMaxWidth().padding(horizontal=40.dp,vertical=18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                         Text(tr("Seguir viendo","Continue Watching"),color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold)
-                        Text(tr("Cargando tu progreso…","Loading your progress…"),color=Muted,fontSize=14.sp)
+                        val loading = !state.continueHomeReadyRP129 && state.tmdb.token.isNotBlank()
+                        Text(if(loading) tr("Cargando tu progreso…","Loading your progress…") else tr("Lo que empieces a ver aparecerá aquí.","Titles you start watching will appear here."),color=Muted,fontSize=14.sp)
                     } else {
                     SpotlightRail(title=tr("Seguir viendo","Continue Watching"),rows=state.continueWatching,showTitle=true,
                         progressFor={ state.progress[it.cloudId]?.percent },onLongClick={state.titleActions(it,true)},onClick=openItem)
@@ -442,7 +443,8 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                 val homeOrderRP194=(listOf("continue","explore-shortcuts","mood-selector")+
                     state.homeRowOrder.filterNot {it=="discovery-controls"}+
                     homeSections.map {it.key}).distinct()
-                val order=com.miflix.native2.data.DailyRotationPolicyRP188.homeOrder(homeOrderRP194)
+                val priority = listOf("continue", "streaming")
+                val order = priority + com.miflix.native2.data.DailyRotationPolicyRP188.homeOrder(homeOrderRP194).filterNot { it in priority }
                 val orderedSectionsRP165=homeSections.filter {it.key !in state.hiddenHomeRows &&
                     (it.key!="discovery-retry" || "discovery-picks" !in state.hiddenHomeRows)}.sortedWith(compareBy<HomeSection> {order.indexOf(it.key).let {i ->if(i<0) Int.MAX_VALUE else i}})
                 positionRP165.sectionKeys=orderedSectionsRP165.map {it.key}
@@ -797,15 +799,27 @@ fun PlatformScreen(state: AppState, onBack: () -> Unit) {
                 Column(Modifier.padding(horizontal = 34.dp)) {
                     Text(state.platformTitle, color = Color.White, fontSize = 34.sp, lineHeight=41.sp, fontWeight = FontWeight.Black)
                     Spacer(Modifier.height(4.dp))
-                    Text(tr("Top 10, películas, series, estrenos y mejores títulos por género.","Top 10, movies, series, latest releases and best-rated picks by genre."), color = Muted, fontSize = 14.sp, lineHeight=17.sp)
+                    Text(tr("Top 10, películas, series y estrenos por género.","Top 10, movies, series, and recent releases by genre."), color = Muted, fontSize = 14.sp, lineHeight=17.sp)
                     Spacer(Modifier.height(24.dp))
                 }
             }
-            items(state.platformSections.filter {it.items.isNotEmpty()},key={it.id}) {section ->
+            val sections = state.platformSections.filter { it.items.isNotEmpty() }
+            items(sections,key={it.id}) {section ->
+                val entryFocus = if (section.id == sections.firstOrNull()?.id) {
+                    remember { FocusRequester() }
+                } else null
                 CompositionLocalProvider(LocalHomeShelfKey provides section.id,LocalHomeShelfPaging provides true) {
-                    if(section.id=="top10") SpotlightRail(section.title,section.items.take(10),ranked=true,
-                        onClick={state.launch {state.open(it)}})
-                    else MediaRail(section.title,section.items,landscape=section.landscape,onClick={state.launch {state.open(it)}})
+                    SpotlightRail(
+                        section.title, section.items, landscape=section.landscape,
+                        rankFor={ section.ranks[it.cloudId] },
+                        entryFocus=entryFocus,
+                        onEntryFocused={ state.platformEntryFocusPending = false },
+                        onClick={state.launch {state.open(it)}}
+                    )
+                }
+                if (entryFocus != null && state.platformEntryFocusPending) LaunchedEffect(entryFocus) {
+                    withFrameNanos { }
+                    runCatching { entryFocus.requestFocus() }
                 }
             }
         }

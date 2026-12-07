@@ -149,7 +149,8 @@ data class CatalogSection(
     val id: String,
     val title: String,
     val items: List<MediaSummary>,
-    val landscape: Boolean = false
+    val landscape: Boolean = false,
+    val ranks: Map<String, Int> = emptyMap()
 )
 
 data class GenreDefinition(

@@ -797,29 +797,11 @@ fun PlatformScreen(state: AppState, onBack: () -> Unit) {
             val allSections = state.visiblePlatformSections
             val charts = allSections.filter { it.id == "top-movies" || it.id == "top-series" }
             val remaining = allSections.filterNot { it in charts }
-            val sections = remaining.sortedBy { if(it.id == mood) 0 else 1 }
+            val sections = if(mood.isBlank()) remaining else remaining.filter { it.id == mood }
             val firstId = (charts.firstOrNull() ?: allSections.firstOrNull())?.id
             val firstCard = remember(state.platformEntry) { FocusRequester() }
             val initialFocus = firstCard.takeIf { state.platformEntryFocusPending && firstId != null }
-            val moodLabels = if(state.platformId == "natgeo") listOf(
-                "nature-latest" to tr("Al aire libre","Into the wild"),
-                "space-latest" to tr("Fuera de este mundo","Out of this world"),
-                "history-latest" to tr("Un viaje al pasado","Travel back in time")
-            ) else listOf(
-                "action-latest" to tr("A toda velocidad","Full throttle"),
-                "comedy-latest" to tr("Para reír un rato","Up for a laugh"),
-                "thriller-latest" to tr("Al borde del asiento","On the edge"),
-                "romance-latest" to tr("Algo romántico","In the mood for love")
-            )
-            val orderedMoods = (moodLabels + listOf(
-                "quick-watch" to tr("Tengo poco tiempo","Short on time"),
-                "hidden-gems" to tr("Quiero descubrir algo","Surprise me"),
-                "documentaries" to tr("Quiero aprender algo","Learn something new")
-            )).mapNotNull { (id,label) ->
-                val section = remaining.firstOrNull { it.id == id } ?: return@mapNotNull null
-                val cover = section.items.firstNotNullOfOrNull { it.backdrop ?: it.poster }
-                Triple(id,label,cover)
-            }
+            val orderedMoods = platformMoodOptions(state.platformId,allSections)
             val rail: @Composable (CatalogSection) -> Unit = { section ->
                 CompositionLocalProvider(LocalHomeShelfKey provides section.id,LocalHomeShelfPaging provides true) {
                     SpotlightRail(
@@ -849,8 +831,8 @@ fun PlatformScreen(state: AppState, onBack: () -> Unit) {
                             Spacer(Modifier.height(24.dp))
                         }
                     }
-                    items(charts,key={it.id}) { rail(it) }
-                    if(orderedMoods.isNotEmpty()) item(key="platform-mood") {
+                    if(mood.isBlank()) items(charts,key={it.id}) { rail(it) }
+                    if(orderedMoods.size > 1) item(key="platform-mood") {
                         Column(Modifier.fillMaxWidth().padding(vertical=12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                             Text(tr("¿Qué te apetece hoy?","What are you in the mood for?"),color=Color.White,
                                 fontSize=22.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(horizontal=40.dp))
@@ -860,7 +842,7 @@ fun PlatformScreen(state: AppState, onBack: () -> Unit) {
                                 horizontalArrangement=Arrangement.spacedBy(12.dp)
                             ) {
                                 items(orderedMoods,key={it.first}) { (id,label,cover) ->
-                                    PlatformMoodCard(label,cover,selected=mood==id) { mood = if(mood==id) "" else id }
+                                    PlatformMoodCard(label,cover,selected=mood==id) { mood = id }
                                 }
                             }
                         }
@@ -872,8 +854,42 @@ fun PlatformScreen(state: AppState, onBack: () -> Unit) {
     }
 }
 
+internal fun platformMoodOptions(provider: String, sections: List<CatalogSection>): List<Triple<String,String,String?>> {
+    val themes = if(provider=="natgeo") listOf(
+        "nature-latest" to tr("Al aire libre","Into the wild"),
+        "space-latest" to tr("Fuera de este mundo","Out of this world"),
+        "history-latest" to tr("Un viaje al pasado","Travel back in time")
+    ) else listOf(
+        "action-latest" to tr("A toda velocidad","Full throttle"),
+        "comedy-latest" to tr("Para reír un rato","Up for a laugh"),
+        "thriller-latest" to tr("Al borde del asiento","On the edge"),
+        "romance-latest" to tr("Algo romántico","In the mood for love"),
+        "adventure-latest" to tr("De aventura","Up for an adventure"),
+        "scifi-latest" to tr("Otros mundos","Other worlds"),
+        "horror-latest" to tr("Para asustarme","Give me a scare"),
+        "family-latest" to tr("En familia","Family time"),
+        "animation-latest" to tr("Algo animado","Something animated"),
+        "drama-latest" to tr("Que me emocione","Something moving"),
+        "mystery-latest" to tr("Para resolver un misterio","Solve a mystery"),
+        "crime-latest" to tr("Crimen e investigación","Crime and investigation")
+    )
+    val filters = (themes + listOf(
+        "quick-watch" to tr("Tengo poco tiempo","Short on time"),
+        "hidden-gems" to tr("Quiero descubrir algo","Surprise me"),
+        "documentaries" to tr("Quiero aprender algo","Learn something new"),
+        "recent" to tr("Algo nuevo","Something new"),
+        "seasonal" to tr("De temporada","Seasonal"),
+        "for-you" to tr("Para mí","For me")
+    )).mapNotNull { (id,label) ->
+        val section = sections.firstOrNull { it.id == id } ?: return@mapNotNull null
+        Triple(id,label,section.items.firstNotNullOfOrNull { it.backdrop ?: it.poster })
+    }
+    val cover = sections.firstOrNull()?.items?.firstNotNullOfOrNull { it.backdrop ?: it.poster }
+    return listOf(Triple("",tr("Todo","All"),cover)) + filters
+}
+
 @Composable
-private fun PlatformMoodCard(label: String, cover: String?, selected: Boolean, onClick: () -> Unit) {
+internal fun PlatformMoodCard(label: String, cover: String?, selected: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(18.dp)
     var focused by remember { mutableStateOf(false) }
     val outline = when {

@@ -3116,7 +3116,7 @@ class AppState(context: Context) {
                             CatalogSection("$keyword-latest",heading,films.await()+shows)
                         }
                     }.awaitAll() else {
-                        genres.filter { it.id in setOf("action","comedy","horror","drama","scifi","thriller","animation","romance") }
+                        genres.filter { it.id in setOf("action","comedy","horror","drama","scifi","thriller","animation","romance","adventure","family","mystery","crime") }
                             .map { genre ->
                                 async {
                                     val films = async { catalog("movie",genre.movieGenreId,newest=true,pages=2,limit=40) }

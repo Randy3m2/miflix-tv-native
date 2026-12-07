@@ -3,6 +3,8 @@ package com.miflix.native2.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -124,9 +126,26 @@ private fun MobileMyListRP133(state:AppState) {
 
 @Composable
 private fun MobilePlatformRP133(state:AppState) {
+    var mood by rememberSaveable(state.platformEntry) { mutableStateOf("") }
+    val shelves = state.visiblePlatformSections
+    val filters = platformMoodOptions(state.platformId,shelves)
+    val charts = shelves.filter { it.id == "top-movies" || it.id == "top-series" }
+    val results = if(mood.isBlank()) shelves.filterNot { it in charts } else shelves.filter { it.id==mood }
     androidx.compose.foundation.lazy.LazyColumn(verticalArrangement=Arrangement.spacedBy(20.dp),contentPadding=PaddingValues(bottom=20.dp)) {
         item {Text(state.platformTitle,color=Color.White,fontSize=25.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(16.dp))}
-        state.visiblePlatformSections.forEach {section->item(key=section.id) {MobileRailRP133(state,section.title,section.items)}}
+        if(mood.isBlank()) items(charts,key={it.id}) { MobileRailRP133(state,it.title,it.items) }
+        if(filters.size>1) item(key="platform-mood") {
+            Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                Text(tr("¿Qué te apetece hoy?","What are you in the mood for?"),color=Color.White,fontSize=20.sp,
+                    fontWeight=FontWeight.Bold,modifier=Modifier.padding(horizontal=16.dp))
+                LazyRow(contentPadding=PaddingValues(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                    items(filters,key={it.first}) { (id,label,cover) ->
+                        PlatformMoodCard(label,cover,selected=mood==id) { mood=id }
+                    }
+                }
+            }
+        }
+        items(results,key={it.id}) { MobileRailRP133(state,it.title,it.items) }
     }
 }
 

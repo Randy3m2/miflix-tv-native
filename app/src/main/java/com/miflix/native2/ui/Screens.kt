@@ -790,7 +790,7 @@ private fun GenreCard(g: GenreDefinition,modifier: Modifier=Modifier,onClick: ()
 @Composable
 fun PlatformScreen(state: AppState, onBack: () -> Unit) {
     if (state.platformId == "natgeo") {
-        NatGeoGridScreen(state, onBack)
+        NatGeoCarouselScreen(state, onBack)
         return
     }
     BackHandler(onBack = onBack)

@@ -236,14 +236,17 @@ fun FocusButton(
 }
 
 @Composable
-fun BackIconButton(onClick: () -> Unit) {
+fun BackIconButton(whiteFocus: Boolean=false, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val actionFocused=actionFocusVisibleRP64(focused)
+    val whiteActive=whiteFocus && actionFocused
+    val shape=RoundedCornerShape(22.dp)
     Box(Modifier.size(44.dp).semantics { contentDescription=tr("Volver","Back") }.onFocusChanged { focused=it.isFocused }.tvClick(onClick)
-        .clickable(onClick=onClick).background(GlassActionBrushRP108(actionFocused),RoundedCornerShape(22.dp))
-        .border(if(actionFocused) 2.dp else 1.dp,if(actionFocused) Accent else Color(0x557D8AA3),RoundedCornerShape(22.dp)),
+        .clickable(onClick=onClick)
+        .then(if(whiteActive) Modifier.background(Color(0xFFF5F5F5),shape) else Modifier.background(GlassActionBrushRP108(actionFocused),shape))
+        .border(if(actionFocused) 2.dp else 1.dp,if(whiteActive) Color(0xFFF5F5F5) else if(actionFocused) Accent else Color(0x557D8AA3),shape),
         contentAlignment=Alignment.Center) {
-        Text("‹",color=if(actionFocused) Color.White else Color.White,fontSize=32.sp, lineHeight=38.sp)
+        Text("‹",color=if(whiteActive) Color(0xFF161616) else Color.White,fontSize=32.sp, lineHeight=38.sp)
     }
 }
 
@@ -355,6 +358,7 @@ fun MediaCard(
 @Composable
 fun CollectionCard(
     tile: CollectionTile,
+    artHeight: androidx.compose.ui.unit.Dp = BrowseTileHeight,
     onClick: () -> Unit
 ) {
     var focused by remember(tile.id) { mutableStateOf(false) }
@@ -371,12 +375,14 @@ fun CollectionCard(
     }
     val model = if (focused && animationReady && !animationFailed && !tile.focusGifUrl.isNullOrBlank()) tile.focusGifUrl else tile.coverUrl
 
-    Column(Modifier.width(BrowseTileSlotWidth)) {
-        Box(Modifier.width(BrowseTileSlotWidth).height(BrowseTileSlotHeight), contentAlignment = Alignment.Center) {
+    val artWidth=artHeight * (BrowseTileWidth / BrowseTileHeight)
+    val slotWidth=artWidth+14.dp
+    Column(Modifier.width(slotWidth)) {
+        Box(Modifier.width(slotWidth).height(artHeight+16.dp), contentAlignment = Alignment.Center) {
             Box(
                 Modifier
-                    .width(BrowseTileWidth)
-                    .height(BrowseTileHeight)
+                    .width(artWidth)
+                    .height(artHeight)
                     .graphicsLayer { scaleX = scale; scaleY = scale; shadowElevation = 0f }
                     .contentFocusBorder(14.dp)
 

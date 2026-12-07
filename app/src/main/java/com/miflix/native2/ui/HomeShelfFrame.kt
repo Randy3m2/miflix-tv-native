@@ -78,6 +78,7 @@ internal fun HomeHorizontalRail(content:@Composable ()->Unit) {
 @Composable
 internal fun <T> HomeShortcutRail(
     key:String, rows:List<T>, id:(T)->String,
+    railHeight: androidx.compose.ui.unit.Dp=LocalHomeCardRowHeight.current,
     card:@Composable (T,Modifier)->Unit
 ) {
     val scroll=homeRailStateRP165(key)
@@ -86,7 +87,7 @@ internal fun <T> HomeShortcutRail(
     val first=remember(key) {FocusRequester()}
     HomeHorizontalRail {
         androidx.compose.foundation.lazy.LazyRow(
-            modifier=Modifier.fillMaxWidth().height(LocalHomeCardRowHeight.current)
+            modifier=Modifier.fillMaxWidth().height(railHeight)
                 .smoothHorizontalDpad {!scroll.isScrollInProgress}
                 .firstCardOnDown(scroll,first,
                     restoreIndex={rows.indexOfFirst {id(it)==savedId}.coerceAtLeast(0)},

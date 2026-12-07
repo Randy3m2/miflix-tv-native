@@ -60,7 +60,7 @@ private fun moodGlyph(mood:String)=when(mood) {
 }
 
 @Composable
-private fun MoodTile(mood:String,selected:Boolean,modifier:Modifier=Modifier,image:String?=null,onClick:()->Unit) {
+private fun MoodTile(mood:String,selected:Boolean,modifier:Modifier=Modifier,image:String?=null,artHeight:androidx.compose.ui.unit.Dp,onClick:()->Unit) {
     var focused by remember {mutableStateOf(false)}
     val scale by animateFloatAsState(if(focused) 1.018f else 1f,tween(115),label="mood-photo-focus")
     val hue=when(mood) {
@@ -70,7 +70,7 @@ private fun MoodTile(mood:String,selected:Boolean,modifier:Modifier=Modifier,ima
     }
     val shape=RoundedCornerShape(16.dp)
     val stroke by animateColorAsState(if(focused) Accent else if(selected) hue else Color.White.copy(alpha=.14f),tween(115),label="mood-focus-border")
-    Box(modifier.width(homePosterSlotWidth()).height(LocalHomeCardRowHeight.current-12.dp).padding(horizontal=6.dp).graphicsLayer {scaleX=scale;scaleY=scale}
+    Box(modifier.width(artHeight*.65f+8.dp).height(artHeight).padding(end=8.dp).graphicsLayer {scaleX=scale;scaleY=scale}
         .onFocusChanged {focused=it.isFocused}.clip(shape)
         .background(Brush.linearGradient(listOf(hue.copy(alpha=.3f),Color(0xff121521))))
         .border(if(focused || selected) 2.dp else 1.dp,stroke,shape)
@@ -103,16 +103,16 @@ internal fun TrailerActionBar(previous:(()->Unit)?,next:(()->Unit)?,details:(()-
 /** RP193: Mood Selector is its own stable Home rail, independent from discovery actions. */
 @Composable
 internal fun MoodSelectorRowRP193(
+    artHeight: androidx.compose.ui.unit.Dp,
     mood:String,
     onMood:(String)->Unit,
     art:Map<String,String> = emptyMap()
 ) {
-    val rowHeight=if(LocalHomeShelfPaging.current) LocalHomeCardRowHeight.current+40.dp else 228.dp
-    Column(Modifier.fillMaxWidth().height(rowHeight)) {
+    Column(Modifier.fillMaxWidth()) {
         Text(tr("Elige tu vibe","Pick your vibe"),color=Color.White,fontSize=22.sp,lineHeight=27.sp,
-            fontWeight=FontWeight.Bold,modifier=Modifier.padding(start=40.dp,bottom=8.dp))
-        HomeShortcutRail("mood-selector",DiscoveryMoods,{it.ifEmpty {"for-me"}}) {value,modifier ->
-            MoodTile(value,mood==value,modifier.then(homeReturnFocus("mood:"+value.ifEmpty {"default"})),image=art[value]) {onMood(value)}
+            fontWeight=FontWeight.Bold,modifier=Modifier.padding(start=34.dp,bottom=8.dp))
+        HomeShortcutRail("mood-selector",DiscoveryMoods,{it.ifEmpty {"for-me"}},railHeight=artHeight+12.dp) {value,modifier ->
+            MoodTile(value,mood==value,modifier.then(homeReturnFocus("mood:"+value.ifEmpty {"default"})),image=art[value],artHeight=artHeight) {onMood(value)}
         }
     }
 }

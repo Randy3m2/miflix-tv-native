@@ -247,6 +247,7 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
             Unit
         }) {
     BoxWithConstraints(Modifier.fillMaxSize().themePageRP186().onPreviewKeyEvent {if(it.type==KeyEventType.KeyDown) {startupInteractedRP129=true;homeReturn.pending=null};false}) {
+        val carouselArtHeight=contentCarouselArtHeight((maxWidth-68.dp).coerceAtLeast(1.dp))
         val featuredHeight=(maxHeight * .61f).coerceIn(198.dp,420.dp)
         val rankedHome=(state.localRecommendations(state.trending)+state.localRecommendations(state.movies))
             .distinctBy { it.cloudId }.take(10)
@@ -295,6 +296,7 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                 }
                 shelf(key="explore-shortcuts") {
                     ExploreShortcutsRP194(
+                        artHeight=carouselArtHeight,
                         loading=discoveryLoading || state.randomChoosing,
                         onTrailers={showTrailers=true},
                         onSurprise={if(!discoveryLoading && !state.randomChoosing) {if(state.localRecommendations(discoveryRows).isEmpty()) state.error=tr("La selección aún no está disponible. Elige otro ánimo o reintenta.","Picks are not available yet. Choose another mood or retry.") else state.launch {state.surpriseDiscovery(state.localRecommendations(discoveryRows))}}},
@@ -307,6 +309,7 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                 }
                 shelf(key="mood-selector") {
                     MoodSelectorRowRP193(
+                        artHeight=carouselArtHeight,
                         discoveryMood,
                         onMood={discoveryMood=it;discoveryRetry++},
                         art=state.moodArtworkRC102()
@@ -339,7 +342,7 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                     }
                 }
                 shelf(key="live_favorites") {LiveFavoritesHomeRP205(state)}
-                shelf(key="streaming") { CollectionRail(tr("Plataformas","Streaming"),StreamingTiles,openCollection) }
+                shelf(key="streaming") { CollectionRail(tr("Plataformas","Streaming"),StreamingTiles,carouselArtHeight,onClick=openCollection) }
                 shelf(key="genres_home") { Column {
                     Row(Modifier.fillMaxWidth().padding(start=34.dp,end=34.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                         Text(tr("Explora por género","Browse by genre"),color=Color.White,fontSize=22.sp,lineHeight=27.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
@@ -566,14 +569,14 @@ private fun MediaRail(
 }
 
 @Composable
-private fun CollectionRail(title: String, rows: List<CollectionTile>, onClick: (CollectionTile) -> Unit) {
+private fun CollectionRail(title: String, rows: List<CollectionTile>, artHeight: androidx.compose.ui.unit.Dp=BrowseTileHeight, onClick: (CollectionTile) -> Unit) {
     val more=LocalHomeShelfMore.current
     val shelfKey=LocalHomeShelfKey.current
     val railScroll=homeRailStateRP165("collection:$shelfKey:$title")
     val firstCard=remember {FocusRequester()}
     var selectedTileRP61 by androidx.compose.runtime.saveable.rememberSaveable(title) {mutableStateOf(rows.firstOrNull()?.id)}
     val tileFocusRP61=remember {mutableMapOf<String,FocusRequester>()}
-    Column(Modifier.fillMaxWidth().height(208.dp)) {
+    Column(Modifier.fillMaxWidth()) {
         Text(title, color = Color.White, fontSize = 22.sp, lineHeight=26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 40.dp,end=40.dp, bottom = 8.dp))
         HomeHorizontalRail {
         LazyRow(
@@ -589,11 +592,11 @@ private fun CollectionRail(title: String, rows: List<CollectionTile>, onClick: (
                     onDispose {if(tileFocusRP61[tile.id]===tileFocus) tileFocusRP61.remove(tile.id)}
                 }
                 Box(Modifier.focusRequester(tileFocus).onFocusChanged {if(it.hasFocus) selectedTileRP61=tile.id}.then(homeReturnFocus("collection:$title:${tile.id}"))) {
-                    CollectionCard(tile) { onClick(tile) }
+                    CollectionCard(tile,artHeight) { onClick(tile) }
                 }
             }
             if(more!=null) item(key="collection_more") {
-                FocusButton(tr("Ver todos","View all"),modifier=Modifier.width(180.dp).height(136.dp).then(homeReturnFocus("more:$shelfKey"))) {more(shelfKey,title,emptyList())}
+                FocusButton(tr("Ver todos","View all"),modifier=Modifier.width(180.dp).height(artHeight).then(homeReturnFocus("more:$shelfKey"))) {more(shelfKey,title,emptyList())}
             }
         }
         }
@@ -1083,7 +1086,7 @@ fun DetailsScreen(state: AppState, onBack: () -> Unit) {
             item(key="hero") {
                 Column(Modifier.fillMaxWidth(.51f).widthIn(min=280.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
-                        BackIconButton(onClick=onBack)
+                        BackIconButton(whiteFocus=true,onClick=onBack)
                         WatchedFriendsBadgeRP93(state,item)
                     }
                     state.assistantDescriptionRP157?.let {Text(it,color=Color(0xFFDDCEFF),fontSize=13.sp)}

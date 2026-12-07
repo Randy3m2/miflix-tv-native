@@ -386,16 +386,7 @@ internal fun CinematicSearchScreen(state: AppState,onBack: () -> Unit,initialAi:
                     if(!searching && !searchError && query.isNotBlank() && display.isEmpty()) Text(if(query.trim().length<2) tr("Escribe al menos 2 caracteres","Type at least 2 characters") else tr("Prueba otro título.","Try another title."),color=Muted,fontSize=14.sp)
                     Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
                     if(searching) SearchSpinnerRP116()
-                    else if(LocalContentCarouselState.current!=null && !state.kidsMode && !state.easyModeRP79 && !aiMode) {
-                        LazyColumn(Modifier.fillMaxSize().focusRequester(resultsFocus).focusGroup(),
-                            verticalArrangement=Arrangement.spacedBy(16.dp),contentPadding=PaddingValues(top=4.dp,bottom=32.dp)) {
-                            items(display.chunked(20),key={it.first().cloudId}) { batch ->
-                                ContentCarouselRow(state,"search:$query:${batch.first().cloudId}","",batch) { item ->
-                                    state.rememberSearch(query);state.launch {state.open(item)}
-                                }
-                            }
-                        }
-                    } else LazyVerticalGrid(GridCells.Adaptive(142.dp),modifier=Modifier.fillMaxSize().focusRequester(resultsFocus).focusGroup(),
+                    else LazyVerticalGrid(GridCells.Adaptive(142.dp),modifier=Modifier.fillMaxSize().focusRequester(resultsFocus).focusGroup(),
                         horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(top=4.dp,bottom=32.dp)) {
                         gridItems(display,key={it.cloudId}) {item -> MediaCard(item,compact=true,allowContextMenu=!state.easyModeRP79) {state.rememberSearch(query);state.launch {state.open(item)}} }
                     }

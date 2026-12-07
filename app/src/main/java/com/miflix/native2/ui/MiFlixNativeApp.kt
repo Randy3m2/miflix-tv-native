@@ -220,7 +220,7 @@ private fun MiFlixNativeAppImplRP150(initialPartyCode: String? = null,initialCon
         else if(mobileRP133) MobileAppRP133(state,destination)
         else if(state.easyModeRP79 && destination!=Screen.PLAYER) EasyScreenRP79(state,destination)
         else CompositionLocalProvider(LocalContentCarouselState provides state.takeIf {
-            destination in setOf(Screen.HOME,Screen.SEARCH,Screen.MOVIES,Screen.SERIES,Screen.FRANCHISE,
+            destination in setOf(Screen.HOME,Screen.MOVIES,Screen.SERIES,Screen.FRANCHISE,
                 Screen.CUSTOM_FILTER,Screen.COLLECTIONS,Screen.COLLECTION_DETAIL,Screen.PLATFORM_DETAIL,
                 Screen.OSCARS,Screen.DAILY_ROTATION,Screen.GENRES,Screen.GENRE_DETAIL,Screen.DIRECTOR_DETAIL,Screen.YEAR_DETAIL,Screen.MY_LIST)
         }) { when (destination) {

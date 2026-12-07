@@ -789,6 +789,10 @@ private fun GenreCard(g: GenreDefinition,modifier: Modifier=Modifier,onClick: ()
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PlatformScreen(state: AppState, onBack: () -> Unit) {
+    if (state.platformId == "natgeo") {
+        NatGeoGridScreen(state, onBack)
+        return
+    }
     BackHandler(onBack = onBack)
     BrowseReturnScope("platform:${state.platformTitle}:${state.platformEntry}") {
         AppShell(state, Screen.PLATFORM_DETAIL, { state.screen = it }) {

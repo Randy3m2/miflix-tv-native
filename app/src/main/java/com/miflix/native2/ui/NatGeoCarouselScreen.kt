@@ -26,6 +26,7 @@ import androidx.compose.ui.input.key.*
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -43,8 +44,21 @@ import kotlinx.coroutines.withTimeoutOrNull
 @Composable
 internal fun NatGeoCarouselScreen(state: AppState,onBack: () -> Unit) {
     BackHandler(onBack=onBack)
-    val sections=state.visiblePlatformSections
+    val allSections=state.visiblePlatformSections
     val entry=state.platformEntry
+    var filter by rememberSaveable(entry) { mutableStateOf("") }
+    val options=listOf(
+        "" to tr("Todo","All"),
+        "nature-latest" to tr("Naturaleza","Nature"),
+        "history-latest" to tr("Historia","History"),
+        "space-latest" to tr("Espacio","Space"),
+        "recent" to tr("Estrenos","New releases"),
+        "documentaries" to tr("Documentales","Documentaries"),
+        "hidden-gems" to tr("Joyas ocultas","Hidden gems"),
+        "quick-watch" to tr("Menos de 90 min","Under 90 min")
+    ).filter { (id,_) -> id.isEmpty() || allSections.any { it.id==id } }
+    val sections=if(filter.isEmpty()) allSections else allSections.filter { it.id==filter }
+    val firstGenre=remember(entry) { FocusRequester() }
     BrowseReturnScope("natgeo-carousel:$entry") {
         AppShell(state,Screen.PLATFORM_DETAIL,{state.screen=it}) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -59,6 +73,20 @@ internal fun NatGeoCarouselScreen(state: AppState,onBack: () -> Unit) {
                         item(key="natgeo-heading") {
                             Text(tr("NatGeo · Documentales","NatGeo · Documentaries"),color=Color.White,fontSize=26.sp,fontWeight=FontWeight.Bold)
                         }
+                        if(options.size>1) item(key="natgeo-genres") {
+                            LazyRow(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                                items(options,key={it.first}) { (id,label) ->
+                                    val entryModifier=if(id.isEmpty()) Modifier.focusRequester(firstGenre) else Modifier
+                                    NatGeoGenreTile(label,filter==id,entryModifier) { filter=id }
+                                }
+                            }
+                            LaunchedEffect(entry) {
+                                if(state.platformEntryFocusPending) {
+                                    withFrameNanos { }
+                                    if(runCatching { firstGenre.requestFocus() }.getOrDefault(false)) state.platformEntryFocusPending=false
+                                }
+                            }
+                        }
                         if(sections.isEmpty()) item(key="natgeo-empty") {
                             Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
                                 Text(tr("No hay filas de documentales disponibles por el momento.","No documentary shelves are available right now."),color=Muted)
@@ -66,12 +94,34 @@ internal fun NatGeoCarouselScreen(state: AppState,onBack: () -> Unit) {
                             }
                         }
                         items(sections,key={it.id},contentType={"natgeo-shelf"}) { section ->
-                            NatGeoCarouselRow(state,section,isFirst=section.id==sections.first().id,artHeight=artHeight)
+                            NatGeoCarouselRow(state,section,isFirst=options.size<=1 && section.id==sections.first().id,artHeight=artHeight)
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun NatGeoGenreTile(label: String,selected: Boolean,modifier: Modifier=Modifier,onSelect: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val shape=RoundedCornerShape(14.dp)
+    val fill=when {
+        focused -> Brush.linearGradient(listOf(Color(0xFF33294B),Color(0xFF191A2B)))
+        selected -> Brush.linearGradient(listOf(Color(0xFF29233D),Color(0xFF141525)))
+        else -> Brush.linearGradient(listOf(Color(0xFF1A1C2C),Color(0xFF10111A)))
+    }
+    Box(modifier.width(136.dp).height(66.dp)
+        .onFocusChanged { focused=it.isFocused }.tvClick(onSelect).clickable(onClick=onSelect)
+        .clip(shape).background(fill)
+        .border(if(focused) 2.dp else 1.dp,
+            if(focused) Color.White else if(selected) Color(0xFFAD98E6) else Color(0x22FFFFFF),shape),
+        contentAlignment=Alignment.Center) {
+        Text(label,color=if(focused || selected) Color.White else Color(0xFFCCC8D8),
+            fontFamily=FontFamily.SansSerif,fontWeight=FontWeight.SemiBold,
+            fontSize=15.sp,letterSpacing=.25.sp,maxLines=1,overflow=TextOverflow.Ellipsis,
+            modifier=Modifier.padding(horizontal=8.dp))
     }
 }
 

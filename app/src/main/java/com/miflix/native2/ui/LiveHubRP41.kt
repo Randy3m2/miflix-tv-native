@@ -385,14 +385,18 @@ private fun HubSportsRP41(state:AppState,section:String,modifier:Modifier,dayRP1
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-internal fun HubEventCardRP41(title:String,poster:String?,subtitle:String,onHoldRP48:(()->Unit)?=null,logoRP50:Boolean=false,sportLogoRP138:String="",cardHeightRP188:androidx.compose.ui.unit.Dp=194.dp,click:()->Unit) {
+internal fun HubEventCardRP41(title:String,poster:String?,subtitle:String,onHoldRP48:(()->Unit)?=null,logoRP50:Boolean=false,sportLogoRP138:String="",cardHeightRP188:androidx.compose.ui.unit.Dp=194.dp,stableGridFocus: Boolean=false,click:()->Unit) {
     var logoFailedRP50 by remember(poster) {mutableStateOf(false)}
     var focused by remember(title) {mutableStateOf(false)}
-    val focusScaleRP193 by animateFloatAsState(if(focused) 1.014f else 1f,tween(115),label="liveCardScaleRP193")
+    val focusScaleRP193 by animateFloatAsState(if(focused && !stableGridFocus) 1.014f else 1f,tween(115),label="liveCardScaleRP193")
     val focusStrokeRP193 by animateColorAsState(if(focused) Accent else PanelBorder,tween(115),label="liveCardBorderRP193")
-    val bring=remember {BringIntoViewRequester()}
-    LaunchedEffect(focused) {if(focused) {withFrameNanos {};bring.bringIntoView()}}
-    Column(Modifier.fillMaxWidth().height(cardHeightRP188).bringIntoViewRequester(bring)
+    // The channel grid already scrolls focused items into view through Compose.
+    val scrollOnFocus=if(stableGridFocus) Modifier else {
+        val bring=remember {BringIntoViewRequester()}
+        LaunchedEffect(focused) {if(focused) {withFrameNanos {};bring.bringIntoView()}}
+        Modifier.bringIntoViewRequester(bring)
+    }
+    Column(Modifier.fillMaxWidth().height(cardHeightRP188).then(scrollOnFocus)
         .graphicsLayer {scaleX=focusScaleRP193;scaleY=focusScaleRP193}
         .clip(RoundedCornerShape(13.dp)).background(Brush.verticalGradient(listOf(Color(0xFF242424),Color(0xFF101010))))
         .border(if(focused) 2.dp else 1.dp,focusStrokeRP193,RoundedCornerShape(13.dp))

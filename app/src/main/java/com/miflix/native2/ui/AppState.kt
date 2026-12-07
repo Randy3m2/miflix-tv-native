@@ -2096,8 +2096,9 @@ class AppState(context: Context) {
                 "movies", "series", "top-movies", "top-series" -> section.items.size
                 else -> 20
             }
-            val items = section.items.asSequence().filter { shown.add(it.cloudId) }.take(limit).toList()
-            if(items.isEmpty()) null else section.copy(items=items)
+            val items = section.items.asSequence().filterNot { it.cloudId in shown }
+                .distinctBy { it.cloudId }.take(limit).toList()
+            if(items.size < 10) null else section.copy(items=items).also { items.forEach { item -> shown.add(item.cloudId) } }
         }
     }
 
@@ -2986,10 +2987,16 @@ class AppState(context: Context) {
         suspend fun catalog(
             type: String, genre: Int? = if(documentaries) 99 else null,
             since: String? = null, pages: Int = 1, limit: Int = 20,
-            newest: Boolean = false, christmas: Boolean = false
+            newest: Boolean = false, christmas: Boolean = false, topic: String? = null,
+            minVotes: Int? = null, maxVotes: Int? = null, maxRuntime: Int? = null
         ): List<MediaSummary> = try {
-            val sort = if (!newest) "popularity.desc" else if (type == "series") "first_air_date.desc" else "primary_release_date.desc"
-            tmdb.discoverProviderType(providerIds, type, region, sort, genre, pages, limit, since, christmas)
+            val sort = when {
+                newest -> if(type=="series") "first_air_date.desc" else "primary_release_date.desc"
+                minVotes!=null -> "vote_average.desc"
+                else -> "popularity.desc"
+            }
+            tmdb.discoverProviderType(providerIds,type,region,sort,genre,pages,limit,since,christmas,
+                topic=topic,minimumVotes=minVotes,maximumVotes=maxVotes,maximumRuntime=maxRuntime)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -3007,8 +3014,8 @@ class AppState(context: Context) {
                     emptyList()
                 }
             }
-            val moviesJob = async { catalog("movie", pages=3, limit=60) }
-            val seriesJob = async { catalog("series", pages=3, limit=60) }
+            val moviesJob = async { catalog("movie", pages=5, limit=100) }
+            val seriesJob = async { catalog("series", pages=5, limit=100) }
             val weekly = weeklyJob.await()
             val types = listOf("movie" to "top-movies", "series" to "top-series")
             val charts = types.map { (type, key) ->
@@ -3049,9 +3056,21 @@ class AppState(context: Context) {
                 val extras = supervisorScope {
                     val because = async {
                         loadBecauseWatched()
+                        if(!becauseWatchedMatches) return@async CatalogSection("because","",emptyList())
                         val rows = if(documentaries) becauseWatchedPicks.filter { it.cloudId in allowed }
                             else tmdb.platformRecommendations(becauseWatchedPicks,providerIds,region,allowed)
-                        CatalogSection("because", tr("Porque viste","Because you watched") + " " + becauseWatchedTitle, rows)
+                        val historyId = discoveryHistoryKey.substringBefore('|')
+                        val seed = recommendationSeed(historyId)
+                        val similar = if(rows.size < 20 && seed != null && becauseWatchedTitle.isNotBlank()) {
+                            val seedGenres = try { tmdb.details(seed).genreIds } catch(e: CancellationException) {
+                                throw e
+                            } catch(_: Exception) { emptyList() }
+                            seedGenres.firstOrNull { !documentaries || it==99 }?.let {
+                                catalog(seed.type,genre=it,pages=3,limit=60)
+                            }.orEmpty()
+                        } else emptyList()
+                        CatalogSection("because", tr("Porque viste","Because you watched") + " " + becauseWatchedTitle,
+                            (rows+similar).filter { it.cloudId!=historyId && (progress[it.cloudId]?.percent ?: 0.0)<90.0 })
                     }
                     val suggested = async {
                         val ranked = recommendationsFor().filter { it.cloudId in allowed }
@@ -3059,27 +3078,54 @@ class AppState(context: Context) {
                         CatalogSection("for-you",tr("Te podría gustar","You might like"),(ranked + unwatched).distinctBy { it.cloudId })
                     }
                     val docs = async {
-                        val films = async { catalog("movie",genre=99,pages=2,limit=35) }
-                        CatalogSection("documentaries",tr("Documentales","Documentaries"),films.await()+catalog("series",genre=99,pages=2,limit=35))
+                        val films = async { catalog("movie",genre=99,pages=3,limit=60) }
+                        CatalogSection("documentaries",tr("Documentales","Documentaries"),films.await()+catalog("series",genre=99,pages=3,limit=60))
                     }
                     val seasonal = async {
                         val christmas = theme == "christmas" || today.monthValue == 12
                         val since = today.minusMonths(2).toString()
-                        val films = async { catalog("movie",since=if(christmas) null else since,christmas=christmas) }
-                        val shows = catalog("series",since=if(christmas) null else since,christmas=christmas)
+                        val films = async { catalog("movie",since=if(christmas) null else since,christmas=christmas,pages=3,limit=60) }
+                        val shows = catalog("series",since=if(christmas) null else since,christmas=christmas,pages=2,limit=40)
                         CatalogSection("seasonal",
                             if(christmas) tr("Navidad","Christmas") else tr("De temporada","Seasonal"),
                             films.await()+shows)
                     }
-                    val genresToLoad = genres.filter { it.id in setOf("action","comedy","horror","drama","scifi","thriller","animation","romance") }
-                    val genreRows = if(documentaries) emptyList() else genresToLoad.map { genre ->
+                    val recent = async {
+                        val since = today.minusMonths(6).toString()
+                        val films = async { catalog("movie",since=since,newest=true,pages=3,limit=60) }
+                        val shows = catalog("series",since=since,newest=true,pages=3,limit=60)
+                        CatalogSection("recent",tr("Estrenos recientes","Recently released"),(films.await()+shows).sortedByDescending { it.releaseDate })
+                    }
+                    val gems = async {
+                        val films = async { catalog("movie",minVotes=25,maxVotes=300,pages=2,limit=40) }
+                        val shows = catalog("series",minVotes=15,maxVotes=150,pages=2,limit=40)
+                        CatalogSection("hidden-gems",tr("Joyas poco vistas","Hidden gems"),(films.await()+shows).sortedByDescending { it.rating })
+                    }
+                    val quick = async {
+                        CatalogSection("quick-watch",tr("Para ver en menos de 90 minutos","Under 90 minutes"),
+                            catalog("movie",maxRuntime=89,pages=3,limit=60))
+                    }
+                    val genreRows = if(documentaries) listOf(
+                        "nature" to tr("Naturaleza","Nature"),
+                        "space" to tr("Espacio","Space"),
+                        "history" to tr("Historias reales","True stories")
+                    ).map { (keyword,heading) ->
                         async {
-                            val films = async { catalog("movie",genre.movieGenreId,newest=true) }
-                            val shows = catalog("series",genre.tvGenreId,newest=true)
-                            CatalogSection("${genre.id}-latest",genre.title,(films.await()+shows).sortedByDescending { it.releaseDate })
+                            val films = async { catalog("movie",topic=keyword,pages=2,limit=40) }
+                            val shows = catalog("series",topic=keyword,pages=2,limit=40)
+                            CatalogSection("$keyword-latest",heading,films.await()+shows)
                         }
-                    }.awaitAll()
-                    listOf(because.await(), suggested.await(), docs.await(), seasonal.await()) + genreRows
+                    }.awaitAll() else {
+                        genres.filter { it.id in setOf("action","comedy","horror","drama","scifi","thriller","animation","romance") }
+                            .map { genre ->
+                                async {
+                                    val films = async { catalog("movie",genre.movieGenreId,newest=true,pages=2,limit=40) }
+                                    val shows = catalog("series",genre.tvGenreId,newest=true,pages=2,limit=40)
+                                    CatalogSection("${genre.id}-latest",genre.title,(films.await()+shows).sortedByDescending { it.releaseDate })
+                                }
+                            }.awaitAll()
+                    }
+                    listOf(because.await(),seasonal.await(),docs.await(),gems.await(),quick.await(),recent.await()) + genreRows + suggested.await()
                 }
                 if(request == platformRequest && profile == ratingsKey()) {
                     platformSections.addAll(extras)

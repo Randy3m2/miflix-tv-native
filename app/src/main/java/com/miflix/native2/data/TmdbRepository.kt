@@ -437,14 +437,18 @@ class TmdbRepository internal constructor(var token:String,private val fetchRP14
 
     data class GenreSlice(val rows: List<MediaSummary>,val hasMore: Boolean)
     private val christmasPages=PlaybackLinkCache<String,GenreSlice>(24) {System.currentTimeMillis()}
-    private val christmasKeywordCache=PlaybackLinkCache<String,String>(2) {System.currentTimeMillis()}
-    private suspend fun christmasKeywords() = christmasKeywordCache.get("christmas") ?: run {
-            val found=get("/search/keyword",mapOf("query" to "christmas")).optJSONArray("results")
-            val ids=(0 until (found?.length() ?: 0)).mapNotNull {found?.optJSONObject(it)}
-                .filter {it.optString("name").equals("christmas",true)}.map {it.optInt("id")}.filter {it>0}
-            check(ids.isNotEmpty()) {"Christmas keyword unavailable"}
-            ids.joinToString("|").also {christmasKeywordCache.put("christmas",it)}
+    private val platformKeywordCache=PlaybackLinkCache<String,String>(12) {System.currentTimeMillis()}
+    private suspend fun platformKeywordIds(keyword: String): String =
+        platformKeywordCache.get(keyword) ?: run {
+            val found=get("/search/keyword",mapOf("query" to keyword)).optJSONArray("results")
+            val ids=(0 until (found?.length() ?: 0)).mapNotNull { found?.optJSONObject(it) }
+                .filter { it.optString("name").equals(keyword,ignoreCase=true) }
+                .map { it.optInt("id") }.filter { it>0 }
+            ids.joinToString("|").also { platformKeywordCache.put(keyword,it) }
         }
+
+    private suspend fun christmasKeywords() =
+        platformKeywordIds("christmas").also { check(it.isNotEmpty()) {"Christmas keyword unavailable"} }
 
     suspend fun christmasPage(page: Int): GenreSlice {
         require(page in 1..500)
@@ -626,6 +630,8 @@ class TmdbRepository internal constructor(var token:String,private val fetchRP14
     suspend fun discoverProviders(providerIds: List<Int>, region: String = "US"): List<MediaSummary> =
         discoverProviderType(providerIds, "movie", region = region, sortBy = "popularity.desc", limit = 20)
 
+    private val platformDiscoverSlots = Semaphore(6)
+
     suspend fun discoverProviderType(
         providerIds: List<Int>,
         type: String,
@@ -635,7 +641,11 @@ class TmdbRepository internal constructor(var token:String,private val fetchRP14
         pages: Int = 1,
         limit: Int = 20,
         releasedSince: String? = null,
-        christmas: Boolean = false
+        christmas: Boolean = false,
+        topic: String? = null,
+        minimumVotes: Int? = null,
+        maximumVotes: Int? = null,
+        maximumRuntime: Int? = null
     ): List<MediaSummary> {
         val kind = if (type == "series") "tv" else "movie"
         val params = linkedMapOf("sort_by" to sortBy, "include_adult" to "false")
@@ -645,6 +655,11 @@ class TmdbRepository internal constructor(var token:String,private val fetchRP14
             params["with_watch_monetization_types"] = "flatrate"
         }
         if(christmas) params["with_keywords"] = christmasKeywords()
+        if(topic != null) {
+            val ids = platformKeywordIds(topic)
+            if(ids.isBlank()) return emptyList()
+            params["with_keywords"] = ids
+        }
         val date = if (kind == "tv") "first_air_date" else "primary_release_date"
         val today = java.time.LocalDate.now()
         params["$date.lte"] = today.toString()
@@ -654,7 +669,10 @@ class TmdbRepository internal constructor(var token:String,private val fetchRP14
         }
         releasedSince?.let { params["$date.gte"] = it }
         if (sortBy.startsWith("vote_average")) params["vote_count.gte"] = if (kind == "movie") "100" else "75"
-        return discoverPaged("/discover/$kind", if (kind == "tv") "series" else "movie", params, pages, limit)
+        minimumVotes?.let { params["vote_count.gte"] = it.toString() }
+        maximumVotes?.let { params["vote_count.lte"] = it.toString() }
+        maximumRuntime?.let { params["with_runtime.lte"] = it.toString() }
+        return discoverPaged("/discover/$kind", if (kind == "tv") "series" else "movie", params, pages, limit, platformDiscoverSlots)
     }
 
     suspend fun platformRecommendations(
@@ -707,12 +725,14 @@ class TmdbRepository internal constructor(var token:String,private val fetchRP14
         type: String,
         baseParams: Map<String, String>,
         pages: Int,
-        limit: Int
+        limit: Int,
+        permits: Semaphore? = null
     ): List<MediaSummary> = coroutineScope {
         (1..pages.coerceIn(1, 5)).map { page ->
             async {
                 val params = LinkedHashMap(baseParams).apply { put("page", page.toString()) }
-                parseList(get(path, params), type, 20)
+                val pageData = if(permits == null) get(path,params) else permits.withPermit { get(path,params) }
+                parseList(pageData,type,20)
             }
         }.awaitAll().flatten().distinctBy { it.cloudId }.take(limit)
     }

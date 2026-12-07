@@ -797,15 +797,29 @@ fun PlatformScreen(state: AppState, onBack: () -> Unit) {
             val allSections = state.visiblePlatformSections
             val charts = allSections.filter { it.id == "top-movies" || it.id == "top-series" }
             val remaining = allSections.filterNot { it in charts }
-            val sections = remaining.sortedBy { if(it.id == "$mood-latest") 0 else 1 }
-            val firstId = (charts.firstOrNull() ?: sections.firstOrNull())?.id
+            val sections = remaining.sortedBy { if(it.id == mood) 0 else 1 }
+            val firstId = (charts.firstOrNull() ?: allSections.firstOrNull())?.id
             val firstCard = remember(state.platformEntry) { FocusRequester() }
             val initialFocus = firstCard.takeIf { state.platformEntryFocusPending && firstId != null }
-            val orderedMoods = listOf(
-                "action" to tr("Acción","Action"),
-                "comedy" to tr("Algo ligero","Something light"),
-                "thriller" to tr("Suspenso","Suspense")
-            ).filter { (id,_) -> remaining.any { it.id == "$id-latest" } }
+            val moodLabels = if(state.platformId == "natgeo") listOf(
+                "nature-latest" to tr("Al aire libre","Into the wild"),
+                "space-latest" to tr("Fuera de este mundo","Out of this world"),
+                "history-latest" to tr("Un viaje al pasado","Travel back in time")
+            ) else listOf(
+                "action-latest" to tr("A toda velocidad","Full throttle"),
+                "comedy-latest" to tr("Para reír un rato","Up for a laugh"),
+                "thriller-latest" to tr("Al borde del asiento","On the edge"),
+                "romance-latest" to tr("Algo romántico","In the mood for love")
+            )
+            val orderedMoods = (moodLabels + listOf(
+                "quick-watch" to tr("Tengo poco tiempo","Short on time"),
+                "hidden-gems" to tr("Quiero descubrir algo","Surprise me"),
+                "documentaries" to tr("Quiero aprender algo","Learn something new")
+            )).mapNotNull { (id,label) ->
+                val section = remaining.firstOrNull { it.id == id } ?: return@mapNotNull null
+                val cover = section.items.firstNotNullOfOrNull { it.backdrop ?: it.poster }
+                Triple(id,label,cover)
+            }
             val rail: @Composable (CatalogSection) -> Unit = { section ->
                 CompositionLocalProvider(LocalHomeShelfKey provides section.id,LocalHomeShelfPaging provides true) {
                     SpotlightRail(
@@ -837,11 +851,16 @@ fun PlatformScreen(state: AppState, onBack: () -> Unit) {
                     }
                     items(charts,key={it.id}) { rail(it) }
                     if(orderedMoods.isNotEmpty()) item(key="platform-mood") {
-                        Column(Modifier.padding(horizontal=40.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                            Text(tr("¿Qué te apetece?","What are you in the mood for?"),color=Color.White,fontSize=22.sp)
-                            Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                                orderedMoods.forEach { (id,label) ->
-                                    FocusButton(label,primary=mood==id) { mood = if(mood==id) "" else id }
+                        Column(Modifier.fillMaxWidth().padding(vertical=12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                            Text(tr("¿Qué te apetece hoy?","What are you in the mood for?"),color=Color.White,
+                                fontSize=22.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(horizontal=40.dp))
+                            LazyRow(
+                                Modifier.fillMaxWidth().smoothHorizontalDpad(),
+                                contentPadding=PaddingValues(horizontal=40.dp,vertical=4.dp),
+                                horizontalArrangement=Arrangement.spacedBy(12.dp)
+                            ) {
+                                items(orderedMoods,key={it.first}) { (id,label,cover) ->
+                                    PlatformMoodCard(label,cover,selected=mood==id) { mood = if(mood==id) "" else id }
                                 }
                             }
                         }
@@ -850,6 +869,31 @@ fun PlatformScreen(state: AppState, onBack: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PlatformMoodCard(label: String, cover: String?, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(18.dp)
+    var focused by remember { mutableStateOf(false) }
+    val outline = when {
+        focused -> Color.White
+        selected -> Accent
+        else -> Color.White.copy(alpha=.18f)
+    }
+    Box(
+        Modifier.width(218.dp).height(114.dp)
+            .onFocusChanged { focused=it.isFocused }.tvClick(onClick).clickable(onClick=onClick)
+            .clip(shape).background(Brush.linearGradient(listOf(Color(0xFF302044),Color(0xFF101423))))
+            .border(if(focused) 3.dp else if(selected) 2.dp else 1.dp,outline,shape)
+    ) {
+        if(cover!=null) LoadingArtworkRP58(cover,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x1A080610),Color(0xE6090710)))))
+        Text(label,color=Color.White,fontSize=18.sp,lineHeight=21.sp,fontWeight=FontWeight.Bold,
+            maxLines=2,overflow=TextOverflow.Ellipsis,
+            modifier=Modifier.align(Alignment.BottomStart).padding(horizontal=14.dp,vertical=12.dp))
+        if(selected) Text("✓",color=Color.White,fontSize=15.sp,fontWeight=FontWeight.Bold,
+            modifier=Modifier.align(Alignment.TopEnd).padding(9.dp).background(Color(0xB3141021),RoundedCornerShape(8.dp)).padding(horizontal=7.dp,vertical=2.dp))
     }
 }
 

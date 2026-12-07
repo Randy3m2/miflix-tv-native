@@ -59,11 +59,11 @@ val ProfileAvatars = listOf(
 )
 
 @Composable
-fun ProfileAvatar(profile: Profile, modifier: Modifier = Modifier) {
+fun ProfileAvatar(profile: Profile, modifier: Modifier = Modifier, cornerRadius: androidx.compose.ui.unit.Dp = 20.dp) {
     val character=characterAvatar(profile.avatarValue)
     val option=ProfileAvatars.firstOrNull { it.key==profile.avatarValue }
         ?: ProfileAvatars[(profile.id.hashCode() and Int.MAX_VALUE) % 4]
-    Box(modifier.clip(RoundedCornerShape(20.dp)).background(Panel)) {
+    Box(modifier.clip(RoundedCornerShape(cornerRadius)).background(Panel)) {
         if(profile.avatarValue=="none") {
             Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) { Text(profile.name.take(1).uppercase(),color=Color.White,fontSize=24.sp, lineHeight=29.sp) }
         } else if(character!=null) {

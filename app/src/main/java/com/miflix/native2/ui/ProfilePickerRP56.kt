@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
@@ -98,8 +97,9 @@ internal fun ProfilePickerRP56(
         }
     }
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).clipToBounds()) {
-        val avatarSize = ((maxHeight.value - 174f - state.profiles.size * 20f) / (state.profiles.size.coerceAtLeast(4) * 1.36f + 1f))
-            .coerceIn(46f, 68f).dp
+        val avatarSize = ((maxHeight.value - 108f) / (state.profiles.size + 1).coerceAtLeast(1) - 12f)
+            .coerceIn(70f, 120f).dp
+        val avatarShape = RoundedCornerShape(10.dp)
         Box(Modifier.align(Alignment.CenterEnd).fillMaxWidth(.76f).fillMaxHeight()) {
             Crossfade(targetState = current?.backdrop, animationSpec = tween(1100), label = "profileArtwork") { url ->
                 if (url != null) AsyncImage(url, null,
@@ -125,8 +125,7 @@ internal fun ProfilePickerRP56(
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(state.profiles, key = { it.id }) { profile ->
                     val selected = selectedProfile == profile.id
-                    val scale by animateFloatAsState(if (selected) 1.33f else 1f, tween(180), label = "profileAvatar")
-                    Row(Modifier.fillMaxWidth().height(avatarSize * 1.36f + 8.dp),
+                    Row(Modifier.fillMaxWidth().height(avatarSize),
                         verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.width(40.dp), contentAlignment = Alignment.Center) {
                             if (selected) {
@@ -147,16 +146,15 @@ internal fun ProfilePickerRP56(
                                 }
                             }
                         }
-                        Box(Modifier.width(avatarSize * 1.36f + 10.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.width(avatarSize), contentAlignment = Alignment.Center) {
                             Box(Modifier
                                 .then(if (profile.id == state.profiles.firstOrNull()?.id) Modifier.focusRequester(first) else Modifier)
                                 .onFocusChanged { if (it.isFocused) selectedProfile = profile.id }
                                 .tvClick { if (!picking) onSelect(profile) }
                                 .clickable { if (!picking) onSelect(profile) }
-                                .graphicsLayer { scaleX = scale; scaleY = scale }
-                                .border(if (selected) 1.5.dp else 0.dp, if (selected) Accent else Color.Transparent,
-                                    RoundedCornerShape(8.dp)).padding(3.dp)) {
-                                ProfileAvatar(profile, Modifier.size(avatarSize))
+                                .size(avatarSize)
+                                .then(if (selected) Modifier.border(2.dp, Accent, avatarShape) else Modifier)) {
+                                ProfileAvatar(profile, Modifier.fillMaxSize(), cornerRadius = 10.dp)
                             }
                         }
                         if (selected) Text(profile.name, modifier = Modifier.padding(start = 16.dp),
@@ -169,9 +167,9 @@ internal fun ProfilePickerRP56(
                     val addActive=actionFocusVisibleRP64(addFocused)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Spacer(Modifier.width(40.dp))
-                        Box(Modifier.width(avatarSize * 1.36f + 10.dp), contentAlignment = Alignment.Center) {
-                            Box(Modifier.size(avatarSize).background(GlassActionBrushRP108(addActive),RoundedCornerShape(7.dp)).border(if (addActive) 2.dp else 1.dp,
-                                if (addActive) Color.White else Color(0xFF888888), RoundedCornerShape(7.dp))
+                        Box(Modifier.width(avatarSize), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(avatarSize).background(GlassActionBrushRP108(addActive),avatarShape).border(if (addActive) 2.dp else 1.dp,
+                                if (addActive) Color.White else Color(0xFF888888), avatarShape)
                                 .onFocusChanged { addFocused = it.isFocused; if (it.isFocused) selectedProfile = null }
                                 .semantics { contentDescription = tr("Agregar perfil", "Add profile") }
                                 .tvClick { onManage() }.clickable { onManage() }, contentAlignment = Alignment.Center) {

@@ -35,7 +35,7 @@ internal fun BruniOFeaturedHero(state: AppState,titles: List<MediaSummary>,heigh
     LaunchedEffect(visible,interacting,titles.map { it.cloudId }) {
         if(!visible || interacting || titles.size<2) return@LaunchedEffect
         while(true) {
-            delay(17_000)
+            delay(9_000)
             index=(index+1)%titles.size
         }
     }

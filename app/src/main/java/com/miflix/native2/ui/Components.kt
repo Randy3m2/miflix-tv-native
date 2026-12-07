@@ -480,7 +480,7 @@ fun Sidebar(screen: Screen, profileName: String, onNavigate: (Screen) -> Unit) {
 
 @Composable
 fun Sidebar(screen: Screen,profileName: String,onNavigate: (Screen) -> Unit,notificationCount: Int,
-            profile: com.miflix.native2.model.Profile? = null, backgroundAlpha: Float = 0f, onHeaderFocused: (() -> Unit)? = null, onMoveDown: (() -> Unit)? = null,onEditPicture: (() -> Unit)? = null,kids: Boolean=false,onPassport: (() -> Unit)?=null) {
+            profile: com.miflix.native2.model.Profile? = null, backgroundAlpha: Float = 0f, onHeaderFocused: (() -> Unit)? = null, onMoveDown: (() -> Unit)? = null,onEditPicture: (() -> Unit)? = null,kids: Boolean=false,onPassport: (() -> Unit)?=null,claimInitialFocus:Boolean=true) {
     val assistantOpenRP150=LocalAssistantOpenRP150.current
     val dismissAssistantRP160=LocalAssistantDismissNavigationRP160.current
     val guestExitRP150=LocalGuestExitRP150.current
@@ -493,7 +493,7 @@ fun Sidebar(screen: Screen,profileName: String,onNavigate: (Screen) -> Unit,noti
     }
     val owner=profile?.id ?: profileName
     val headerTarget=remember(current,owner) {FocusRequester()}
-    val claim=remember(current,owner) {HeaderNavigationRP108.policy.claim(owner,current.name)}
+    val claim=remember(current,owner,claimInitialFocus) {claimInitialFocus && HeaderNavigationRP108.policy.claim(owner,current.name)}
     val navScroll=androidx.compose.foundation.lazy.rememberLazyListState()
     var navFocusedRP195 by remember { mutableStateOf<Screen?>(null) }
     var navOriginRP195 by remember { mutableFloatStateOf(0f) }

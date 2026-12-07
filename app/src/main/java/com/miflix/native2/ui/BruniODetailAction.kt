@@ -25,20 +25,20 @@ internal fun BruniODetailAction(
     onHold:(()->Unit)?=null,onClick:()->Unit
 ) {
     var focused by remember {mutableStateOf(false)}
-    val fill by animateColorAsState(if(focused) Color(0xFFE9E0F8) else Color(0x88211A32),
+    val fill by animateColorAsState(if(focused) Color(0xFFF5F5F5) else Color(0xCD242424),
         tween(130),label="details-action-fill")
-    val ink=if(focused) Color(0xFF211731) else Color(0xFFF3EDF9)
-    val shape=RoundedCornerShape(12.dp)
-    Row(modifier.fillMaxWidth().height(42.dp)
+    val ink=if(focused) Color(0xFF171717) else Color(0xFFF4F4F4)
+    val shape=RoundedCornerShape(50)
+    Row(modifier.widthIn(min=94.dp).height(36.dp)
         .onFocusChanged {
             if(focused!=it.isFocused) {focused=it.isFocused;onFocus(focused)}
         }
         .then(if(onHold==null) Modifier.tvClick(onClick) else Modifier.tvPlaybackClick(onClick,onHold))
         .clickable(onClick=onClick).clip(shape).background(fill)
-        .border(1.dp,if(focused) Color(0xFFF8F2FF) else Color(0x226D528C),shape)
+        .border(1.dp,if(focused) Color(0xFFFFFFFF) else Color(0x30FFFFFF),shape)
         .padding(horizontal=13.dp),verticalAlignment=Alignment.CenterVertically,
-        horizontalArrangement=Arrangement.spacedBy(11.dp)) {
+        horizontalArrangement=Arrangement.spacedBy(7.dp)) {
         DetailIconRP68(icon,ink)
-        Text(label,color=ink,fontSize=15.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
+        Text(label,color=ink,fontSize=13.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
     }
 }

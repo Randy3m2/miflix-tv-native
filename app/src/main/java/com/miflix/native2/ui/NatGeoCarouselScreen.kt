@@ -143,18 +143,20 @@ internal fun ContentCarouselRow(
     entryFocus: FocusRequester? = null, requestInitialFocus: Boolean = false, allowTrailer: Boolean = true,
     onFocused: () -> Unit = {},
     onLongClick: ((MediaSummary) -> Unit)? = null,
+    loadMore: (() -> Unit)? = null, loadingMore: Boolean = false,
     onClick: (MediaSummary) -> Unit
 ) {
     if(titles.isEmpty()) return
     var savedIndex by rememberSaveable(shelfId) { mutableIntStateOf(0) }
-    val index=savedIndex.coerceIn(titles.indices)
+    val index=savedIndex.coerceIn(0, if(loadMore!=null) titles.size else titles.lastIndex)
     var focused by remember(shelfId) { mutableStateOf(false) }
     var preview by remember(shelfId) { mutableStateOf<Pair<String,String>?>(null) }
-    val selected = titles[index]
-    val canPreview = allowTrailer && LocalContentTrailerAllowed.current && focused && state.appForeground && !state.miniPlayer && state.contextTitle == null && !state.kidsMode
+    val selected = titles.getOrNull(index)
+    val loadLabel=if(loadingMore) tr("Cargando…","Loading…") else tr("Cargar más","Load more")
+    val canPreview = selected!=null && allowTrailer && LocalContentTrailerAllowed.current && focused && state.appForeground && !state.miniPlayer && state.contextTitle == null && !state.kidsMode
     val localFocus = remember(shelfId) { FocusRequester() }
     val tileFocus = entryFocus ?: localFocus
-    val posterScroll = rememberLazyListState(initialFirstVisibleItemIndex=(index+1).coerceAtMost(titles.size))
+    val posterScroll = rememberLazyListState(initialFirstVisibleItemIndex=index+1)
 
     LaunchedEffect(index) {
         if(titles.isNotEmpty() && (posterScroll.firstVisibleItemIndex != index+1 || posterScroll.firstVisibleItemScrollOffset != 0)) {
@@ -163,7 +165,7 @@ internal fun ContentCarouselRow(
     }
     LaunchedEffect(selected?.cloudId,canPreview) {
         preview = null
-        val title = selected
+        val title = selected ?: return@LaunchedEffect
         if(!canPreview) return@LaunchedEffect
         coroutineScope {
             val trailer = async {
@@ -189,7 +191,9 @@ internal fun ContentCarouselRow(
         val cardWidth = minOf(maxWidth * .50f, cardHeight / .5625f)
         val shape = RoundedCornerShape(15.dp)
         var lastMove by remember(shelfId) { mutableLongStateOf(0) }
-        val open = { onClick(selected) }
+        val open: () -> Unit = {
+            if(selected!=null) onClick(selected) else if(!loadingMore) loadMore?.invoke()
+        }
         Column(Modifier.fillMaxWidth().align(Alignment.CenterStart),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             if(eyebrow!=null) Text(eyebrow,color=Accent,fontSize=11.sp,fontWeight=FontWeight.Bold)
             if(title.isNotBlank()) Text(title,color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
@@ -200,7 +204,7 @@ internal fun ContentCarouselRow(
                     .onFocusChanged {
                         if(focused!=it.isFocused) {
                             focused=it.isFocused
-                            publishFocus?.invoke(currentTitle,focused)
+                            currentTitle?.let { publishFocus?.invoke(it,focused) }
                             if(focused) onFocused()
                         }
                     }
@@ -213,31 +217,35 @@ internal fun ContentCarouselRow(
                         if(event.type == KeyEventType.KeyDown) {
                             val time = event.nativeKeyEvent.eventTime
                             if(event.nativeKeyEvent.repeatCount == 0 || time-lastMove >= 115L) {
-                                savedIndex = (index+direction).coerceIn(titles.indices)
+                                savedIndex = (index+direction).coerceIn(0,if(loadMore!=null) titles.size else titles.lastIndex)
                                 lastMove = time
                             }
                         }
                         true
                     }
-                    .then(if(defaultHold==null) Modifier.tvClick(open) else Modifier.tvPlaybackClick(open,{defaultHold(selected)})).clickable(onClick=open)
-                    .semantics { contentDescription=selected.title }
+                    .then(if(defaultHold==null || selected==null) Modifier.tvClick(open) else Modifier.tvPlaybackClick(open,{defaultHold(selected)})).clickable(onClick=open)
+                    .semantics { contentDescription=selected?.title ?: loadLabel }
                     .clip(shape).background(Panel)
                     .border(2.dp,if(focused) Color.White else Color(0x55FFFFFF),shape)) {
-                    LoadingArtworkRP58(selected.backdrop ?: selected.poster,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
-                    val video = preview?.takeIf { canPreview && it.first == selected.cloudId }?.second
-                    if(video!=null) HomeHeroTrailer(video,Modifier.fillMaxSize()) { preview=null }
-                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color(0x6A090A12)))))
-                    rankFor(selected)?.let { rank ->
-                        Text(rank.toString(),color=Color.White,fontSize=30.sp,fontWeight=FontWeight.Black,
-                            modifier=Modifier.align(Alignment.TopStart).padding(10.dp))
+                    if(selected==null) {
+                        Text("+  "+loadLabel,color=Color.White,fontSize=20.sp,fontWeight=FontWeight.SemiBold,modifier=Modifier.align(Alignment.Center))
+                    } else {
+                        LoadingArtworkRP58(selected.backdrop ?: selected.poster,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+                        val video = preview?.takeIf { canPreview && it.first == selected.cloudId }?.second
+                        if(video!=null) HomeHeroTrailer(video,Modifier.fillMaxSize()) { preview=null }
+                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color(0x6A090A12)))))
+                        rankFor(selected)?.let { rank ->
+                            Text(rank.toString(),color=Color.White,fontSize=30.sp,fontWeight=FontWeight.Black,
+                                modifier=Modifier.align(Alignment.TopStart).padding(10.dp))
+                        }
+                        progressFor(selected)?.takeIf { it>0.0 && it<100.0 }?.let { progress ->
+                            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth((progress/100).toFloat().coerceIn(0f,1f))
+                                .height(3.dp).background(Accent))
+                        }
+                        Text(selected.title,color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold,
+                            maxLines=2,overflow=TextOverflow.Ellipsis,
+                            modifier=Modifier.align(Alignment.BottomStart).padding(14.dp))
                     }
-                    progressFor(selected)?.takeIf { it>0.0 && it<100.0 }?.let { progress ->
-                        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth((progress/100).toFloat().coerceIn(0f,1f))
-                            .height(3.dp).background(Accent))
-                    }
-                    Text(selected.title,color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold,
-                        maxLines=2,overflow=TextOverflow.Ellipsis,
-                        modifier=Modifier.align(Alignment.BottomStart).padding(14.dp))
                 }
                 BoxWithConstraints(Modifier.weight(1f).height(cardHeight)) {
                     // Trailing space keeps the next poster aligned even near the catalog's end.
@@ -255,11 +263,18 @@ internal fun ContentCarouselRow(
                                 }
                             }
                         }
+                        if(loadMore!=null) item(key="load-more") {
+                            Box(Modifier.width(posterWidth).height(cardHeight).clip(shape).background(Panel).padding(8.dp),
+                                contentAlignment=Alignment.Center) {
+                                Text("+  "+loadLabel,color=Color.White,fontSize=13.sp,fontWeight=FontWeight.SemiBold)
+                            }
+                        }
                         item(key="end-of-natgeo") { Spacer(Modifier.width(trailingSpace)) }
                     }
                 }
             }
-            Column(Modifier.width(cardWidth).height(78.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+            if(selected==null) Spacer(Modifier.height(78.dp))
+            else Column(Modifier.width(cardWidth).height(78.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                 val kind = if(selected.type=="series") tr("Serie","Series") else tr("Película","Movie")
                 Text(listOfNotNull(selected.year,kind,awardFor(selected)).filter { it.isNotBlank() }.joinToString(" · "),color=Muted,fontSize=13.sp)
                 if(selected.overview.isNotBlank()) Text(selected.overview,color=Color(0xFFE5E3EB),

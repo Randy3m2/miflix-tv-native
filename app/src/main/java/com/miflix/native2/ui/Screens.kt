@@ -126,12 +126,12 @@ internal val StreamingTiles = listOf(
 )
 
 @Composable
-internal fun AppShell(state: AppState, screen: Screen, onNavigate: (Screen) -> Unit, content: @Composable BoxScope.() -> Unit) {
+internal fun AppShell(state: AppState, screen: Screen, onNavigate: (Screen) -> Unit, claimHeaderFocus: Boolean=true, content: @Composable BoxScope.() -> Unit) {
     val contentFocus=remember { FocusRequester() }
     Column(Modifier.fillMaxSize().themePageRP186()) {
         if(state.easyModeRP79) EasyNavigationRP79(state,onMoveDown={contentFocus.requestFocus()})
         else Sidebar(screen, state.activeProfile.name, onNavigate, state.unreadNoticeCount, state.activeProfile,
-            onMoveDown={ contentFocus.requestFocus(); Unit },onEditPicture={ state.profilePhotoEditor=state.activeProfile },kids=state.kidsMode,onPassport={state.openPairing(passport=true)})
+            claimInitialFocus=claimHeaderFocus,onMoveDown={ contentFocus.requestFocus(); Unit },onEditPicture={ state.profilePhotoEditor=state.activeProfile },kids=state.kidsMode,onPassport={state.openPairing(passport=true)})
         Box(Modifier.weight(1f).fillMaxWidth().padding(bottom=24.dp).focusRequester(contentFocus).focusGroup(), content = content)
     }
 }
@@ -279,7 +279,10 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                 item(key="brunio-featured") {
                     BruniOFeaturedHero(state,rankedHome,featuredHeight,heroVisible && homePreviewAllowed,featuredFocus) { focused ->
                         featuredFocused=focused
-                        if(focused) positionRP165.rowKey="brunio-featured"
+                        if(focused) {
+                            positionRP165.rowKey="brunio-featured"
+                            scope.launch { scroll.scrollToItem(0) }
+                        }
                     }
                 }
                 var shelfIndex=0
@@ -454,13 +457,13 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                                 Modifier.fillMaxWidth()
                                     .focusRequester(focusTargetRP198)
                                     .onPreviewKeyEvent {event ->
-                                        if(section.key!="streaming" || event.type!=KeyEventType.KeyDown ||
+                                        if((index!=0 && section.key!="streaming") || event.type!=KeyEventType.KeyDown ||
                                             event.nativeKeyEvent.keyCode!=android.view.KeyEvent.KEYCODE_DPAD_UP ||
                                             event.nativeKeyEvent.repeatCount!=0) false
                                         else {
                                             val previousIndex=positionRP165.sectionKeys.indexOf(section.key)-1
                                             val previousKey=positionRP165.sectionKeys.getOrNull(previousIndex)
-                                            val previousFocus=if(previousKey=="brunio-featured") featuredFocus else previousKey?.let {rowFocusRP198[it]}
+                                            val previousFocus=if(previousKey=="brunio-featured") featuredFocus.takeIf { rankedHome.isNotEmpty() } else previousKey?.let {rowFocusRP198[it]}
                                             if(previousIndex>=0 && previousFocus!=null) {
                                                 scope.launch {
                                                     scroll.scrollToItem(previousIndex)
@@ -984,8 +987,10 @@ fun DetailsScreen(state: AppState, onBack: () -> Unit) {
     val entrance=remember(item.cloudId) { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(item.cloudId) {
         detailScroll.scrollToItem(0)
-        withFrameNanos { }
-        runCatching { playFocus.requestFocus() }
+        for(attempt in 0 until 6) {
+            withFrameNanos { }
+            if(runCatching { playFocus.requestFocus() }.getOrDefault(false)) break
+        }
         entrance.animateTo(1f,tween(120,easing=LinearOutSlowInEasing))
     }
     BackHandler(onBack = onBack)
@@ -1008,6 +1013,24 @@ fun DetailsScreen(state: AppState, onBack: () -> Unit) {
             add(DetailOptionRP68(tr("Ver cola","View queue")+" · ${state.queueEntries.size}","list") {showMore=false;showQueue=true})
         }
         val collectionActions=buildList {
+            add(DetailOptionRP68(tr("Títulos similares","Similar titles"),"browse") {
+                showMore=false
+                showSimilar=true
+                jumpTo(if(item.type=="series") 2 else 1,similarFocus)
+            })
+            add(DetailOptionRP68(tr("Tráiler","Trailer"),"play") {showMore=false;showTitleTrailerRP31=true})
+            if(!state.kidsMode) {
+                add(DetailOptionRP68(state.ratings[item.cloudId]?.let {"$it/10"} ?: tr("Puntuar","Rate"),"star") {showMore=false;showRating=true})
+                add(DetailOptionRP68(tr("Sala compartida","Watch Party"),"share") {showMore=false;state.screen=Screen.WATCH_PARTY})
+                add(DetailOptionRP68(tr("Afinar mis gustos","Tune my taste"),"star") {showMore=false;showTaste=true})
+                add(DetailOptionRP68(tr("Reparto y créditos","Cast & credits"),"list") {
+                    showMore=false
+                    jumpTo(if(item.type=="series") 3 else 2,creditsFocus)
+                })
+            }
+            if(item.type=="series" && !state.selectedUpcoming) {
+                add(DetailOptionRP68(tr("Episodio aleatorio","Random episode"),"play") {showMore=false;state.launch {state.playRandomEpisode(item)}})
+            }
             if(state.localExtras.enabled("lists")) add(DetailOptionRP68(tr("Añadir a lista local","Add to local list"),"list") {showMore=false;showLocalListAdd=true})
             if(!state.selectedUpcoming) add(DetailOptionRP68(tr("Marcar como visto","Mark as watched"),"check") {showMore=false;state.markWatched(item)})
             add(DetailOptionRP68(tr("Recomendar a amigos","Recommend to friends"),"share") {showMore=false;showRecommend=true})
@@ -1016,7 +1039,7 @@ fun DetailsScreen(state: AppState, onBack: () -> Unit) {
         DetailOptionsPanelRP68(item.title,item.backdrop ?: item.poster,playbackActions,collectionActions) {showMore=false}
     }
 
-    AppShell(state,state.detailsReturnScreen,{ state.screen=it }) {
+    AppShell(state,state.detailsReturnScreen,{ state.screen=it },claimHeaderFocus=false) {
     val detailCanvasRP189=Color(0xFF050505)
     BoxWithConstraints(Modifier.fillMaxSize().background(detailCanvasRP189).clipToBounds()
         .onPreviewKeyEvent { event -> if(event.type==KeyEventType.KeyDown) interaction++;false }
@@ -1024,11 +1047,10 @@ fun DetailsScreen(state: AppState, onBack: () -> Unit) {
         alpha=.65f+.35f*entrance.value
         translationY=(1f-entrance.value)*6.dp.toPx()
     }) {
-        val actionHeight=(maxHeight*.38f).coerceIn(120.dp,260.dp)
         LoadingArtworkRP58(item.backdrop ?: item.poster,null,Modifier.fillMaxWidth(.74f).fillMaxHeight().align(Alignment.TopEnd),contentScale=ContentScale.Crop)
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
-            0f to Color(0xFF0D0B18),.36f to Color(0xF20D0B18),.61f to Color(0x750D0B18),1f to Color(0x220D0B18))))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color(0xB0090812)))))
+            0f to Color(0xFF101010),.36f to Color(0xF2101010),.61f to Color(0x75101010),1f to Color(0x22101010))))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color(0xB0090909)))))
 
         CompositionLocalProvider(LocalBringIntoViewSpec provides object : BringIntoViewSpec {
             override fun calculateScrollDistance(offset: Float,size: Float,containerSize: Float): Float = when {
@@ -1039,7 +1061,7 @@ fun DetailsScreen(state: AppState, onBack: () -> Unit) {
         }) {
         LazyColumn(
             Modifier.fillMaxSize(), state=detailScroll,
-            contentPadding = PaddingValues(start = 34.dp, end = 34.dp, top = 28.dp, bottom = 70.dp)
+            contentPadding = PaddingValues(start = 34.dp, end = 34.dp, top = 16.dp, bottom = 70.dp)
         ) {
             item(key="hero") {
                 Column(Modifier.fillMaxWidth(.51f).widthIn(min=280.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
@@ -1048,7 +1070,7 @@ fun DetailsScreen(state: AppState, onBack: () -> Unit) {
                         WatchedFriendsBadgeRP93(state,item)
                     }
                     state.assistantDescriptionRP157?.let {Text(it,color=Color(0xFFDDCEFF),fontSize=13.sp)}
-                    Text(item.title,color=Color.White,fontSize=36.sp,lineHeight=40.sp,fontWeight=FontWeight.Black,
+                    Text(item.title,color=Color.White,fontSize=30.sp,lineHeight=34.sp,fontWeight=FontWeight.Black,
                         maxLines=2,overflow=TextOverflow.Ellipsis)
                     observeCardFreshness(item)?.let {CardFreshnessTag(it,Modifier)}
                     val kind=if(item.type=="series") tr("Serie","Series") else tr("Película","Movie")
@@ -1062,7 +1084,7 @@ fun DetailsScreen(state: AppState, onBack: () -> Unit) {
                         Text(tr("Próximamente","Coming soon")+" · ${details?.releaseDate}",color=Accent,fontSize=14.sp)
                     }
                     if(item.overview.isNotBlank()) {
-                        Text(item.overview,color=Color(0xFFE8E5F1),fontSize=16.sp,lineHeight=21.sp,maxLines=3,overflow=TextOverflow.Ellipsis)
+                        Text(item.overview,color=Color(0xFFE8E5F1),fontSize=14.sp,lineHeight=18.sp,maxLines=3,overflow=TextOverflow.Ellipsis)
                     }
                     val playLabel=when {
                         state.selectedUpcoming -> if(item.cloudId in state.favorites) tr("✓ Te avisaremos","✓ Reminder set") else tr("Avisarme","Notify me")
@@ -1070,50 +1092,20 @@ fun DetailsScreen(state: AppState, onBack: () -> Unit) {
                         item.type=="series" && canResume -> tr("Continuar","Continue")+" · S${saved?.season} E${saved?.episode}"
                         else -> tr("Reproducir","Play")
                     }
-                    LazyColumn(Modifier.fillMaxWidth().height(actionHeight),verticalArrangement=Arrangement.spacedBy(4.dp),
-                        contentPadding=PaddingValues(bottom=6.dp)) {
-                        item(key="play") {
-                            BruniODetailAction(playLabel,"play",Modifier.focusRequester(playFocus),
-                                onFocus={playFocused=it},onHold={showMore=true}) {
-                                if(state.selectedUpcoming) state.remindMe(item) else playTitle()
-                            }
+                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        BruniODetailAction(playLabel,"play",Modifier.focusRequester(playFocus),
+                            onFocus={playFocused=it},onHold={showMore=true}) {
+                            if(state.selectedUpcoming) state.remindMe(item) else playTitle()
                         }
-                        if(item.type=="series") item(key="episodes") {
+                        if(item.type=="series") {
                             BruniODetailAction(tr("Episodios","Episodes"),"list") {jumpTo(1,episodeFocus)}
                         }
-                        item(key="similar") {
-                            BruniODetailAction(tr("Títulos similares","Similar titles"),"browse") {
-                                showSimilar=true
-                                jumpTo(if(item.type=="series") 2 else 1,similarFocus)
-                            }
-                        }
-                        if(!state.selectedUpcoming) item(key="sources") {
-                            BruniODetailAction(tr("Elegir enlace","Play manually"),"link") {state.launch {state.chooseCurrentSources()}}
-                        }
-                        item(key="list") {
-                            val added=item.cloudId in state.favorites
-                            BruniODetailAction(if(added) tr("En Mi lista","In My List") else tr("Añadir a Mi lista","Add to My List"),
-                                if(added) "check" else "plus") {state.toggleFavorite(item)}
-                        }
-                        item(key="trailer") {BruniODetailAction(tr("Tráiler","Trailer"),"play") {showTitleTrailerRP31=true}}
-                        if(!state.kidsMode) item(key="rating") {
-                            BruniODetailAction(state.ratings[item.cloudId]?.let {"$it/10"} ?: tr("Puntuar","Rate"),"star") {showRating=true}
-                        }
-                        if(!state.kidsMode) item(key="party") {
-                            BruniODetailAction(tr("Sala compartida","Watch Party"),"share") {state.screen=Screen.WATCH_PARTY}
-                        }
-                        if(item.type=="series" && !state.selectedUpcoming) item(key="random") {
-                            BruniODetailAction(if(state.randomEpisodeBusy) tr("Eligiendo…","Choosing…") else tr("Episodio aleatorio","Random episode"),"play") {
-                                state.launch {state.playRandomEpisode(item)}
-                            }
-                        }
-                        if(!state.kidsMode) item(key="taste") {
-                            BruniODetailAction(tr("Afinar mis gustos","Tune my taste"),"star") {showTaste=true}
-                        }
-                        if(!state.kidsMode) item(key="credits") {
-                            BruniODetailAction(tr("Reparto y créditos","Cast & credits"),"list") {jumpTo(if(item.type=="series") 3 else 2,creditsFocus)}
-                        }
-                        item(key="more") {BruniODetailAction(tr("Más opciones","More options"),"more") {showMore=true}}
+                    }
+                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        val added=item.cloudId in state.favorites
+                        BruniODetailAction(if(added) tr("En Mi lista","In My List") else tr("Mi lista","My List"),
+                            if(added) "check" else "plus",modifier=Modifier.width(132.dp)) {state.toggleFavorite(item)}
+                        BruniODetailAction(tr("Más opciones","More options"),"more") {showMore=true}
                     }
                 }
                 Spacer(Modifier.height(26.dp))

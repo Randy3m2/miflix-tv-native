@@ -57,6 +57,10 @@ internal fun ModernMyListScreenRP63(state:AppState,onBack:()->Unit) {
     val visible=if(alphabetical) filtered.sortedWith { a,b -> collator.compare(a.title,b.title) }
         else filtered.sortedBy { dateOrder[it.cloudId] }
     val rows=visible.partition { it.type=="series" }
+    val pendingIds=if(alphabetical) emptyList() else ids.filterNot { it in cached }
+    val loadNext: () -> Unit = { if(!state.myListLoading) state.myListLimit+=30 }
+    val seriesMore=rows.first.isNotEmpty() && pendingIds.any { it.startsWith("tmdb:series:") }
+    val movieMore=rows.second.isNotEmpty() && pendingIds.any { it.startsWith("tmdb:movie:") }
     val grid=rememberLazyGridState()
     LaunchedEffect(owner,order) {grid.scrollToItem(0)}
     BrowseReturnScope("mylist:$owner:$order") {
@@ -91,11 +95,13 @@ internal fun ModernMyListScreenRP63(state:AppState,onBack:()->Unit) {
                         if(!state.kidsMode && !state.easyModeRP79) {
                             if(rows.first.isNotEmpty()) item(key="mylist-series",span={GridItemSpan(maxLineSpan)}) {
                                 ContentCarouselRow(state,"mylist:$owner:$order:series",tr("Series","Series"),rows.first,
-                                    artHeight=carouselHeight,progressFor={state.progress[it.cloudId]?.percent},onLongClick={state.titleActions(it)}) {item -> state.launch {state.open(item)}}
+                                    artHeight=carouselHeight,progressFor={state.progress[it.cloudId]?.percent},onLongClick={state.titleActions(it)},
+                                    loadMore=loadNext.takeIf { seriesMore },loadingMore=state.myListLoading) {item -> state.launch {state.open(item)}}
                             }
                             if(rows.second.isNotEmpty()) item(key="mylist-movies",span={GridItemSpan(maxLineSpan)}) {
                                 ContentCarouselRow(state,"mylist:$owner:$order:movies",tr("Películas","Movies"),rows.second,
-                                    artHeight=carouselHeight,progressFor={state.progress[it.cloudId]?.percent},onLongClick={state.titleActions(it)}) {item -> state.launch {state.open(item)}}
+                                    artHeight=carouselHeight,progressFor={state.progress[it.cloudId]?.percent},onLongClick={state.titleActions(it)},
+                                    loadMore=loadNext.takeIf { movieMore },loadingMore=state.myListLoading) {item -> state.launch {state.open(item)}}
                             }
                         } else {
                         items(visible,key={it.cloudId}) {item ->
@@ -116,8 +122,9 @@ internal fun ModernMyListScreenRP63(state:AppState,onBack:()->Unit) {
                                 }
                                 if(state.favoritesSyncMessageRP164.isNotBlank()) Text(state.favoritesSyncMessageRP164,color=Muted,fontSize=12.sp)
                                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                                    if(!state.myListLoading && !alphabetical && ids.size>state.myListLimit) {
-                                        MyListAction(tr("Cargar 30 más","Load 30 more")) {state.myListLimit+=30}
+                                    if(!state.myListLoading && !alphabetical && ids.size>state.myListLimit &&
+                                        (state.kidsMode || state.easyModeRP79 || (!seriesMore && !movieMore))) {
+                                        MyListAction(tr("Cargar 30 más","Load 30 more"),onClick=loadNext)
                                     }
                                     if(!state.myListLoading && state.myListMessage.isNotBlank()) {
                                         MyListAction(tr("Reintentar","Retry")) {

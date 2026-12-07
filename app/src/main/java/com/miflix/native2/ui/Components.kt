@@ -500,14 +500,19 @@ fun Sidebar(screen: Screen,profileName: String,onNavigate: (Screen) -> Unit,noti
     val navBoundsRP195=remember { mutableStateMapOf<Screen,Pair<Float,Float>>() }
     // RP198: never fall back to Home when the user moves focus to another header control.
     // The last focused target remains selected when focus leaves the header.
-    val highlightedRP195=navFocusedRP195 ?: current
-    val targetRP195=navBoundsRP195[highlightedRP195]
+    var profileFocused by remember { mutableStateOf(false) }
+    var assistantFocused by remember { mutableStateOf(false) }
+    var guestExitFocused by remember { mutableStateOf(false) }
+    val auxiliaryFocused = profileFocused || (!kids && assistantOpenRP150 != null && assistantFocused) ||
+        (guestExitRP150 != null && guestExitFocused)
+    val highlightedRP195=if(auxiliaryFocused) null else navFocusedRP195 ?: current
+    val targetRP195=highlightedRP195?.let { navBoundsRP195[it] }
     val iconTargetRP198=highlightedRP195==Screen.NOTIFICATIONS || highlightedRP195==Screen.SETTINGS
     val targetXRP195=(targetRP195?.first ?: navOriginRP195)-navOriginRP195
     val targetWRP195=if(iconTargetRP198) 0f else targetRP195?.second ?: 0f
     // RP200: icon destinations must not animate a sliding pill across the last nav gap.
     // Keep the icon\'s own focus fill; jump the shared indicator directly to its final position.
-    val navIconInstantRP200=highlightedRP195==Screen.NOTIFICATIONS || highlightedRP195==Screen.SETTINGS || current==Screen.NOTIFICATIONS
+    val navIconInstantRP200=auxiliaryFocused || highlightedRP195==Screen.NOTIFICATIONS || highlightedRP195==Screen.SETTINGS || current==Screen.NOTIFICATIONS
     val navMotionRP200:androidx.compose.animation.core.AnimationSpec<Float> = if(navIconInstantRP200) androidx.compose.animation.core.snap() else tween(175,easing=LinearOutSlowInEasing)
     val pillXRP195=animateFloatAsState(targetXRP195,navMotionRP200,label="navPillXRP195")
     val pillWRP195=animateFloatAsState(targetWRP195,navMotionRP200,label="navPillWidthRP195")
@@ -544,16 +549,16 @@ fun Sidebar(screen: Screen,profileName: String,onNavigate: (Screen) -> Unit,noti
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
         Row(Modifier.width(116.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
         Image(painterResource(R.drawable.brunio_icon),"BruniO",Modifier.size(33.dp).clip(RoundedCornerShape(9.dp)))
-        var profileFocused by remember { mutableStateOf(false) }
         var profileMenu by remember { mutableStateOf(false) }
         val profileAnchor=remember { FocusRequester() }
         Box {
         Row(Modifier.focusRequester(profileAnchor).onFocusChanged { profileFocused=it.isFocused }.tvClick { profileMenu=true }.clickable { profileMenu=true }
-            .background(GlassActionBrushRP108(profileFocused),androidx.compose.foundation.shape.CircleShape)
-            .border(1.dp,Accent.copy(alpha=if(profileFocused) 1f else .16f),androidx.compose.foundation.shape.CircleShape).padding(4.dp),
+            .background(GlassActionBrushRP108(false),androidx.compose.foundation.shape.CircleShape)
+            .background(if(profileFocused) Color(0xFFF5F5F5) else Color.Transparent,androidx.compose.foundation.shape.CircleShape)
+            .border(1.dp,if(profileFocused) Color(0xFFF5F5F5) else Accent.copy(alpha=.16f),androidx.compose.foundation.shape.CircleShape).padding(4.dp),
             verticalAlignment=Alignment.CenterVertically) {
             if(profile!=null) ProfileAvatar(profile,Modifier.size(34.dp).clip(androidx.compose.foundation.shape.CircleShape))
-            else Box(Modifier.size(34.dp),contentAlignment=Alignment.Center) { Text(profileName.take(1),color=Color.White) }
+            else Box(Modifier.size(34.dp),contentAlignment=Alignment.Center) { Text(profileName.take(1),color=if(profileFocused) Color(0xFF151515) else Color.White) }
         }
         if(profileMenu) androidx.compose.ui.window.Popup(
             alignment=Alignment.TopStart,offset=androidx.compose.ui.unit.IntOffset(0,with(LocalDensity.current) { 58.dp.roundToPx() }),
@@ -587,7 +592,7 @@ fun Sidebar(screen: Screen,profileName: String,onNavigate: (Screen) -> Unit,noti
                 val x=pillXRP195.value
                 val w=pillWRP195.value
                 if(w>1f) drawRoundRect(
-                    color=Color(0xFFF3F3F3),
+                    color=Color(0xFFF5F5F5),
                     topLeft=Offset(x,(size.height-38.dp.toPx())/2f),
                     size=Size(w,38.dp.toPx()),
                     cornerRadius=androidx.compose.ui.geometry.CornerRadius(19.dp.toPx())
@@ -609,7 +614,7 @@ fun Sidebar(screen: Screen,profileName: String,onNavigate: (Screen) -> Unit,noti
                     else NavigationTab(
                         label,selected=highlightedRP195==destination,onFocused=focusChange,modifier=loc,onClick=activate,sharedHighlightRP195=true)
                 }
-                if(guestExitRP150!=null) item(key="guest-exit-rp150") {FocusButton(tr("Salir invitado","Exit guest"),onClick=guestExitRP150)}
+                if(guestExitRP150!=null) item(key="guest-exit-rp150") {FocusButton(tr("Salir invitado","Exit guest"),onFocused={guestExitFocused=it},onClick=guestExitRP150)}
             }
         }
         Row(Modifier.width(if(assistantOpenRP150!=null) 164.dp else 120.dp),horizontalArrangement=Arrangement.spacedBy(9.dp,Alignment.End),verticalAlignment=Alignment.CenterVertically) {
@@ -624,7 +629,7 @@ fun Sidebar(screen: Screen,profileName: String,onNavigate: (Screen) -> Unit,noti
                 .onGloballyPositioned {navBoundsRP195[Screen.NOTIFICATIONS]=it.positionInRoot().x to it.size.width.toFloat()},
             selectedRP198=highlightedRP195==Screen.NOTIFICATIONS,
             onFocused={if(it) navFocusedRP195=Screen.NOTIFICATIONS}) {navigateHeader(Screen.NOTIFICATIONS)}
-            if(!kids && assistantOpenRP150!=null) AssistantOrbRP155(onClick=assistantOpenRP150)
+            if(!kids && assistantOpenRP150!=null) AssistantOrbRP155(onFocused={assistantFocused=it},onClick=assistantOpenRP150)
             if(!kids && guestExitRP150==null) SettingsNavigationButtonRP106(current==Screen.SETTINGS,
                 (if(current==Screen.SETTINGS) Modifier.focusRequester(headerTarget) else Modifier)
                     .onGloballyPositioned {navBoundsRP195[Screen.SETTINGS]=it.positionInRoot().x to it.size.width.toFloat()},

@@ -1797,7 +1797,6 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
     }
     var sportsTargetRP44 by remember(request.playbackId) {mutableStateOf<BrowserChannelRP34?>(null)}
     var playerMenu by remember(request.playbackId) { mutableStateOf<String?>(if(state.livePanelPlaybackRP83==request.playbackId) "channels" else null) }
-    LaunchedEffect(firstFrame,playerMenu,statsOpenRP95) {if(firstFrame && playerMenu==null && !statsOpenRP95) {withFrameNanos {};runCatching {if(controlsVisible) restoreControlRP163() else surfaceFocus.requestFocus()} }}
     var resizeMode by remember { mutableStateOf(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT) }
     var maximized by remember { mutableStateOf(true) }
     var speed by remember(request.playbackId) { mutableStateOf(1f) }
@@ -2519,17 +2518,28 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         }
     }
 
-    // Explicit timer also covers controls holding focus on TV remotes.
-    LaunchedEffect(player, controlInteraction, showEpisodes, showQueue, showPartyActions, showAccessRequests, state.sourceSelection, playerMenu, paused, ended, playbackError, mini, statsOpenRP95) {
-        if (!statsOpenRP95 && !mini && playbackError==null && !paused && !ended && playerMenu == null && !quickReactions && !showEpisodes && !showQueue && !showPartyActions && !showAccessRequests && state.sourceSelection == null) {
-            delay(3000)
-            controlsVisible = false
-            runCatching { surfaceFocus.requestFocus() }
+    val mobilePlayer=LocalMobileBrunioRP133.current
+    val showNextEpisodePreview=!mini && state.appForeground && !request.live && request.item.type=="series" && request.momentEndMs<=0 && state.watchParty==null && !randomMode && queueNext==null && !previewDismissedRP167 && !paused && playerMenu==null && !showEpisodes && !showQueue && !showPartyActions && !showAccessRequests && !quickReactions && state.sourceSelection==null && playbackError==null && upcoming!=null && com.miflix.native2.data.NextPreviewPolicyRP167.visible(positionMs,durationMs,segments.outro?.startMs ?: -1,ended) && !statsOpenRP95
+    val tvNextEpisodePreview=showNextEpisodePreview && !mobilePlayer
+    var nextEpisodePreviewFocused by remember(tvNextEpisodePreview,request.playbackId) {mutableStateOf(false)}
+    LaunchedEffect(firstFrame,playerMenu,statsOpenRP95,tvNextEpisodePreview) {
+        if(firstFrame && playerMenu==null && !statsOpenRP95 && !tvNextEpisodePreview) {
+            withFrameNanos { }
+            runCatching {if(controlsVisible) restoreControlRP163() else surfaceFocus.requestFocus()}
         }
     }
 
-    LaunchedEffect(firstFrame,controlsVisible, showEpisodes, showQueue, showPartyActions, showAccessRequests, playerMenu, state.sourceSelection, pauseSynopsis, pauseInfoDismissed, ended, playbackError, mini, statsOpenRP95) {
-        if(!statsOpenRP95 && firstFrame && !mini && playbackError==null && controlsVisible && (!pauseSynopsis || pauseInfoDismissed) && !ended && !showEpisodes && !showQueue && !showPartyActions && !showAccessRequests && playerMenu == null && !quickReactions && state.sourceSelection == null) {
+    // Explicit timer also covers controls holding focus on TV remotes.
+    LaunchedEffect(player, controlInteraction, showEpisodes, showQueue, showPartyActions, showAccessRequests, state.sourceSelection, playerMenu, paused, ended, playbackError, mini, statsOpenRP95, tvNextEpisodePreview) {
+        if (!statsOpenRP95 && !mini && playbackError==null && !paused && !ended && playerMenu == null && !quickReactions && !showEpisodes && !showQueue && !showPartyActions && !showAccessRequests && state.sourceSelection == null) {
+            delay(3000)
+            controlsVisible = false
+            if(!tvNextEpisodePreview) runCatching { surfaceFocus.requestFocus() }
+        }
+    }
+
+    LaunchedEffect(firstFrame,controlsVisible, showEpisodes, showQueue, showPartyActions, showAccessRequests, playerMenu, state.sourceSelection, pauseSynopsis, pauseInfoDismissed, ended, playbackError, mini, statsOpenRP95, tvNextEpisodePreview) {
+        if(!tvNextEpisodePreview && !statsOpenRP95 && firstFrame && !mini && playbackError==null && controlsVisible && (!pauseSynopsis || pauseInfoDismissed) && !ended && !showEpisodes && !showQueue && !showPartyActions && !showAccessRequests && playerMenu == null && !quickReactions && state.sourceSelection == null) {
             withFrameNanos { }; runCatching { restoreControlRP163() }
         }
     }
@@ -2601,7 +2611,12 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                 }
             }
             true
-        } else if (event.type == KeyEventType.KeyDown && !showEpisodes && !showQueue && !showPartyActions && !showAccessRequests && playerMenu == null && !quickReactions && state.sourceSelection == null) {
+        } else if (tvNextEpisodePreview && nextEpisodePreviewFocused && code in listOf(
+            android.view.KeyEvent.KEYCODE_DPAD_CENTER,android.view.KeyEvent.KEYCODE_ENTER,android.view.KeyEvent.KEYCODE_NUMPAD_ENTER,
+            android.view.KeyEvent.KEYCODE_DPAD_UP,android.view.KeyEvent.KEYCODE_DPAD_DOWN,
+            android.view.KeyEvent.KEYCODE_DPAD_LEFT,android.view.KeyEvent.KEYCODE_DPAD_RIGHT
+        )) false
+        else if (event.type == KeyEventType.KeyDown && !showEpisodes && !showQueue && !showPartyActions && !showAccessRequests && playerMenu == null && !quickReactions && state.sourceSelection == null) {
             val wasHidden = !controlsVisible
             controlsVisible = true
             controlInteraction++
@@ -2930,11 +2945,12 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                 }
             }
         }
-        if(!mini && state.appForeground && !request.live && request.item.type=="series" && request.momentEndMs<=0 && state.watchParty==null && !randomMode && queueNext==null && !previewDismissedRP167 && !paused && playerMenu==null && !showEpisodes && !showQueue && !showPartyActions && !showAccessRequests && !quickReactions && state.sourceSelection==null && playbackError==null && upcoming!=null && com.miflix.native2.data.NextPreviewPolicyRP167.visible(positionMs,durationMs,segments.outro?.startMs ?: -1,ended)) {
+        if(showNextEpisodePreview) {
             NextEpisodePreviewRP167(upcoming!!,request.item.backdrop ?: request.item.poster,com.miflix.native2.data.NextPreviewPolicyRP167.secondsRemaining(positionMs,durationMs),state.autoplayNext,
                 modifier=Modifier.align(Alignment.BottomEnd).padding(start=if(LocalMobileBrunioRP133.current) 12.dp else 30.dp,end=if(LocalMobileBrunioRP133.current) 12.dp else 30.dp,bottom=if(controlsVisible) 150.dp else 36.dp),
                 play={cancelAutoplay=true;previewDismissedRP167=true;state.launch {state.socialAction {state.playNext(request,upcoming!!)}}},
-                episodes={episodesResumeAfterClose=player.isPlaying;player.pause();showEpisodes=true},dismiss={previewDismissedRP167=true})
+                episodes={episodesResumeAfterClose=player.isPlaying;player.pause();showEpisodes=true},dismiss={previewDismissedRP167=true},
+                onFocusChanged={nextEpisodePreviewFocused=it})
         }
         if(!state.easyModeRP79 && rateAtEnd) RatingDialog(state,request.item) { rateAtEnd=false; state.launch { recommendations=state.recommendationsFor(request.item) } }
         if(state.easyModeRP79 && ended && state.playbackLoading==null) PlayerMenuDialog(onDismissRequest={cancelAutoplay=true;onClose()}) {
@@ -2980,11 +2996,18 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                         }
                     }
                     if(queueNext==null && !randomMode) upcoming?.let { next ->
+                        val nextFocus=remember { FocusRequester() }
+                        if(!mobilePlayer) LaunchedEffect(next.season,next.episode) {
+                            repeat(4) {
+                                withFrameNanos { }
+                                if(nextFocus.requestFocus()) return@LaunchedEffect
+                            }
+                        }
                         val hidden=state.hideEpisodeSpoilersRP20(request.item,next)
                         Text("${tr("Siguiente","Next")}: S${next.season} E${next.episode} · ${if(hidden) tr("No visto","Not watched") else next.title}",color=Muted)
                         Text(if(hidden) tr("Sinopsis oculta para evitar spoilers","Synopsis hidden to avoid spoilers") else next.overview,color=Color.White,fontSize=15.sp,lineHeight=20.sp,maxLines=4)
                         FlowRow(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                            FocusButton(if(state.autoplayNext && !cancelAutoplay) "${tr("Siguiente episodio","Next episode")} · ${countdown}s" else tr("Siguiente episodio","Next episode"),primary=true) { cancelAutoplay=true; state.launch { state.playNext(request,next) } }
+                            FocusButton(if(state.autoplayNext && !cancelAutoplay) "${tr("Siguiente episodio","Next episode")} · ${countdown}s" else tr("Siguiente episodio","Next episode"),modifier=Modifier.focusRequester(nextFocus),primary=true) { cancelAutoplay=true; state.launch { state.playNext(request,next) } }
                             FocusButton(tr("Cancelar reproducción automática","Cancel autoplay")) { cancelAutoplay=true }
                         }
                     }

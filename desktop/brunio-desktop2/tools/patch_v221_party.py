@@ -31,7 +31,8 @@ def apply(root):
                     .align(Alignment.TopEnd)
                     .padding(end = 26.dp, top = 76.dp),
             ) {
-                androidx.compose.material3.Text("Party · BruniO")
+                val room = com.nuvio.app.features.brunio.BrunioPartyService.state.collectAsStateWithLifecycle().value
+                androidx.compose.material3.Text(if (room.roomCode.isNotBlank()) "Live Chat" else "Party · BruniO")
             }
         }
     }
@@ -59,11 +60,11 @@ def apply(root):
     once(panel,
          """    ) {
         Column(modifier = Modifier.fillMaxSize().padding(22.dp)) {
-            PlayerPanelHeader(title = "Watch Party · BruniO")""",
+            PlayerPanelHeader(title = if (showChat) "Live Chat · BruniO" else "Watch Party · BruniO")""",
          """    ) {
         BrunioReadableSurface {
         Column(modifier = Modifier.fillMaxSize().padding(22.dp)) {
-            PlayerPanelHeader(title = "Watch Party · BruniO")""")
+            PlayerPanelHeader(title = if (showChat) "Live Chat · BruniO" else "Watch Party · BruniO")""")
     source = panel.read_text(encoding="utf-8")
     tail = """            }
         }

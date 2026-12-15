@@ -107,13 +107,14 @@ def apply(root: Path) -> None:
     val brunioPartyState by BrunioPartyService.state.collectAsState()
     LaunchedEffect(brunioPartyState.roomCode, partyKey) {
         if (BrunioCloud.enabled && brunioPartyState.roomCode.isNotBlank()) {
+            var lastSeek = 0L
             while (isActive) {
                 val room = BrunioPartyService.state.value
                 val controller = playerController
                 if (controller != null) {
                     val localCloud = Regex("tmdb:(?:movie|series):[0-9]+")
                         .find(parentMetaId)?.value ?: parentMetaId
-                    if (room.host) {
+                    if (room.host && !playbackSnapshot.isLoading) {
                         runCatching {
                             BrunioPartyService.publishPlayerState(
                                 currentPartyMedia(), !shouldPlay, playbackSnapshot.positionMs,
@@ -123,15 +124,20 @@ def apply(root: Path) -> None:
                         runCatching { BrunioPartyService.refresh() }
                         val remote = BrunioPartyService.state.value
                         val pb = remote.playback
-                        if (pb != null && remote.media?.metaId == localCloud &&
+                        if (!room.host && pb != null && remote.media?.metaId == localCloud &&
                             remote.media.season == activeSeasonNumber &&
                             remote.media.episode == activeEpisodeNumber
                         ) {
                             val elapsed = if (pb.paused) 0L else
                                 (Clock.System.now().toEpochMilliseconds() - pb.at).coerceIn(0L, 5000L)
-                            val expected = pb.positionMs + elapsed
-                            if (abs(playbackSnapshot.positionMs - expected) > 1800L) {
-                                controller.seekTo(expected.coerceAtLeast(0L))
+                            val now = Clock.System.now().toEpochMilliseconds()
+                            val duration = playbackSnapshot.durationMs
+                            if (!playbackSnapshot.isLoading && duration > 0L && now - lastSeek >= 8000L) {
+                                val expected = (pb.positionMs + elapsed).coerceIn(0L, (duration - 1000L).coerceAtLeast(0L))
+                                if (abs(playbackSnapshot.positionMs - expected) > 2500L) {
+                                    lastSeek = now
+                                    controller.seekTo(expected)
+                                }
                             }
                             if (shouldPlay == pb.paused) {
                                 shouldPlay = !pb.paused
@@ -160,3 +166,40 @@ def apply(root: Path) -> None:
             } else PartyRepository.playback.value
                 ?.takeIf { it.mediaKey == null || it.mediaKey == media.key }
                 ?.let { PartySync.expectedPositionMs(it, PartyRepository.nowMs()) }''')
+
+    once(main,
+         '''        fun openPartyMedia(media: PartyMedia) {
+            if (navController.currentRoute is PlayerRoute) navController.popBackStack()''',
+         '''        fun openBrunioPartyMedia(media: PartyMedia, chooseSource: Boolean) {
+            if (navController.currentRoute is PlayerRoute) navController.popBackStack()''')
+    once(main,
+         '''                resumePositionMs = resumePositionMs,
+                resumeProgressFraction = null,
+                manualSelection = true,
+                startFromBeginning = resumePositionMs == null,
+            )
+        }
+
+        val onPlay: ContentPlayAction''',
+         '''                resumePositionMs = resumePositionMs,
+                resumeProgressFraction = null,
+                manualSelection = chooseSource,
+                startFromBeginning = resumePositionMs == null,
+            )
+        }
+
+        fun openPartyMedia(media: PartyMedia) = openBrunioPartyMedia(media, true)
+
+        val desktopRoom by BrunioPartyService.state.collectAsStateWithLifecycle()
+        var handledFollowId by remember(desktopRoom.roomCode) { mutableStateOf(desktopRoom.followId) }
+        LaunchedEffect(ownsAppRuntime, desktopRoom.roomCode, desktopRoom.followId) {
+            if (!ownsAppRuntime || !BrunioCloud.enabled || desktopRoom.host ||
+                desktopRoom.roomCode.isBlank() || desktopRoom.followId <= handledFollowId
+            ) return@LaunchedEffect
+            handledFollowId = desktopRoom.followId
+            if (navController.currentRoute is PlayerRoute) {
+                desktopRoom.media?.let { openBrunioPartyMedia(it, false) }
+            }
+        }
+
+        val onPlay: ContentPlayAction''')

@@ -6,6 +6,8 @@ import com.nuvio.app.features.profiles.ProfileRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -28,6 +30,7 @@ internal data class BrunioPartyView(
     val media: PartyMedia? = null,
     val playback: PartyPlayback? = null,
     val error: String? = null,
+    val followId: Long = 0,
 )
 
 /**
@@ -42,6 +45,9 @@ internal object BrunioPartyService {
     private var gatewayProfile: String? = null
     private var selfActor: String? = null
     private var roomHostId: String? = null
+    private val refreshLock = Mutex()
+    private val publishLock = Mutex()
+    private var roomGeneration = 0L
     private var roomSnapshot: JsonObject = JsonObject(emptyMap())
 
     private fun service(): BrunioRp1Gateway {
@@ -92,17 +98,27 @@ internal object BrunioPartyService {
     }
 
     suspend fun refresh() {
+        if (!refreshLock.tryLock()) return
+        try {
+            refreshRoom()
+        } finally {
+            refreshLock.unlock()
+        }
+    }
+
+    private suspend fun refreshRoom() {
+        val generation = roomGeneration
         val current = _state.value
         val code = current.roomCode
         if (code.isEmpty()) return
         val client = service()
         val rooms = client.readRoom(code) as? JsonArray ?: JsonArray(emptyList())
+        if (generation != roomGeneration || _state.value.roomCode != code) return
         val room = rooms.firstOrNull() as? JsonObject ?: run {
             reset()
             return
         }
         val host = field(room, "host_user_id")
-        roomHostId = host
         val members = (client.members(code) as? JsonArray).orEmpty()
             .mapNotNull { (it as? JsonObject)?.let { row -> field(row, "user_id") } }
         val requests = if (selfActor == host) {
@@ -121,15 +137,21 @@ internal object BrunioPartyService {
                 BrunioPartyMessage(id, field(row, "user_id"), field(row, "kind"), field(row, "body"))
             }
         val mediaState = room["state"] as? JsonObject
-        roomSnapshot = mediaState ?: JsonObject(emptyMap())
+        if (generation != roomGeneration || _state.value.roomCode != code) return
+        roomHostId = host
+        val latest = _state.value
         val roomPlayback = mediaState?.let { BrunioPartyWire.readBrunioState(it) }
-        _state.value = current.copy(
+        val acceptPlayback = (roomPlayback?.playback?.at ?: 0L) >= (latest.playback?.at ?: 0L)
+        if (acceptPlayback) roomSnapshot = mediaState ?: JsonObject(emptyMap())
+        _state.value = latest.copy(
             host = selfActor != null && host == selfActor,
             members = members,
             requests = requests,
-            messages = (current.messages + updates).distinctBy { it.id }.takeLast(100),
-            media = roomPlayback?.media,
-            playback = roomPlayback?.playback,
+            messages = (latest.messages + updates).distinctBy { it.id }.takeLast(100),
+            media = if (acceptPlayback) roomPlayback?.media else latest.media,
+            playback = if (acceptPlayback) roomPlayback?.playback else latest.playback,
+            followId = if (acceptPlayback) (mediaState?.get("desktopFollowId") as? JsonPrimitive)
+                ?.longOrNull ?: 0L else latest.followId,
             error = null,
         )
     }
@@ -138,28 +160,37 @@ internal object BrunioPartyService {
      * Host-authoritative playback bridge. No stream URL or credentials leave the
      * desktop. Other BruniO clients resolve their own source for the same TMDB ID.
      */
-    suspend fun publishPlayerState(media: PartyMedia, paused: Boolean, positionMs: Long) {
+    suspend fun publishPlayerState(
+        media: PartyMedia, paused: Boolean, positionMs: Long, bringGuests: Boolean = false,
+    ) = publishLock.withLock {
+        val generation = roomGeneration
         val snapshot = _state.value
-        if (snapshot.roomCode.isEmpty() || !snapshot.host) return
+        if (snapshot.roomCode.isEmpty() || !snapshot.host) return@withLock
         val kind = if (media.metaType == "series" || media.type == "series") "series" else "movie"
         val numeric = Regex("tmdb:(?:movie|series):([0-9]+)")
             .find(media.metaId)?.groupValues?.getOrNull(1)
             ?: media.metaId.toLongOrNull()?.toString()
-            ?: return
+            ?: return@withLock
         val cloudMedia = media.copy(metaId = "tmdb:$kind:$numeric", metaType = kind, type = kind)
-        val now = Clock.System.now().toEpochMilliseconds()
+        val previous = snapshot.media
+        val changed = previous != null && (previous.metaId != cloudMedia.metaId ||
+            previous.season != cloudMedia.season || previous.episode != cloudMedia.episode)
+        if (changed && !bringGuests) return@withLock
+        val now = maxOf(Clock.System.now().toEpochMilliseconds(), (snapshot.playback?.at ?: 0L) + 1L)
+        val followId = if (bringGuests) now else snapshot.followId
         val playback = PartyPlayback(
             seq = now, paused = paused, positionMs = positionMs.coerceAtLeast(0L),
             at = now, mediaKey = cloudMedia.key,
         )
         val state = JsonObject(
             BrunioPartyWire.writeBrunioState(roomSnapshot, cloudMedia, playback, now) +
-                ("title" to JsonPrimitive(cloudMedia.title.take(256)))
+                mapOf("title" to JsonPrimitive(cloudMedia.title.take(256)), "desktopFollowId" to JsonPrimitive(followId))
         )
         val (time, expiry) = brunioPartyClock()
         service().hostUpdate(snapshot.roomCode, state, time, expiry)
+        if (generation != roomGeneration || _state.value.roomCode != snapshot.roomCode) return@withLock
         roomSnapshot = state
-        _state.value = _state.value.copy(media = cloudMedia, playback = playback)
+        _state.value = _state.value.copy(media = cloudMedia, playback = playback, followId = followId)
     }
 
     /** Guest requests a change through RP1 rather than editing the room. */
@@ -195,6 +226,7 @@ internal object BrunioPartyService {
     }
 
     fun reset() {
+        roomGeneration++
         gateway = null
         gatewayProfile = null
         selfActor = null

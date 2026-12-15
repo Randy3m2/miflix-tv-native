@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -56,7 +59,8 @@ internal fun BrunioPlayerPartyPanel(
     val party by BrunioPartyService.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var code by remember { mutableStateOf("") }
-    var message by remember { mutableStateOf("") }
+    var message by remember(party.roomCode) { mutableStateOf("") }
+    var showChat by remember(visible,party.roomCode) { mutableStateOf(party.roomCode.isNotEmpty()) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
 
@@ -93,9 +97,36 @@ internal fun BrunioPlayerPartyPanel(
         modal = modal,
     ) {
         Column(modifier = Modifier.fillMaxSize().padding(22.dp)) {
-            PlayerPanelHeader(title = "Watch Party · BruniO") {
+            PlayerPanelHeader(title = if (showChat) "Live Chat · BruniO" else "Watch Party · BruniO") {
                 PlayerDialogButton(label = "Close", onClick = onDismiss)
             }
+            if (party.roomCode.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { showChat = true }, enabled = !showChat) { Text("Live Chat") }
+                    OutlinedButton(onClick = { showChat = false }, enabled = showChat) { Text("Controles") }
+                }
+            }
+            if (showChat && party.roomCode.isNotEmpty()) {
+                val messages = party.messages.filter { it.kind == "chat" }
+                val scroll = rememberLazyListState()
+                LaunchedEffect(messages.lastOrNull()?.id) {
+                    if (messages.isNotEmpty()) scroll.scrollToItem(messages.lastIndex)
+                }
+                LazyColumn(state = scroll, modifier = Modifier.weight(1f).fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(messages, key = { it.id }) { event ->
+                        Text(event.sender.take(8) + ": " + event.body)
+                    }
+                }
+                if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
+                OutlinedTextField(value = message, onValueChange = { message = it.take(400) },
+                    label = { Text("Mensaje") }, modifier = Modifier.fillMaxWidth(),
+                    enabled = !busy, singleLine = true)
+                Button(onClick = { action {
+                    BrunioPartyService.message("chat", message.trim())
+                    message = ""
+                } }, enabled = !busy && message.isNotBlank()) { Text("Enviar") }
+            } else
             Column(
                 modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())
                     .padding(top = 20.dp),
@@ -148,6 +179,13 @@ internal fun BrunioPlayerPartyPanel(
                         ) { Text("Cambiar mi fuente / Source picker") }
                         Text("Tu cambio de fuente no cambia la fuente de los demás.",
                             style = MaterialTheme.typography.bodySmall)
+                        if (party.host) {
+                            Button(onClick = { action {
+                                BrunioPartyService.publishPlayerState(media, !playing, positionMs, bringGuests = true)
+                            } }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                                Text("Traer al grupo a este título")
+                            }
+                        }
                         Text("Control de reproducción",
                             style = MaterialTheme.typography.titleMedium)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -197,24 +235,6 @@ internal fun BrunioPlayerPartyPanel(
                                 }
                             }
                         }
-                        Text("Chat", style = MaterialTheme.typography.titleMedium)
-                        party.messages.takeLast(35).forEach { event ->
-                            Text(event.sender.take(8) + ": " + event.body)
-                        }
-                        OutlinedTextField(
-                            value = message,
-                            onValueChange = { message = it.take(400) },
-                            label = { Text("Mensaje") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                        )
-                        Button(
-                            onClick = { action {
-                                BrunioPartyService.message("chat", message)
-                                message = ""
-                            } },
-                            enabled = !busy && message.isNotBlank(),
-                        ) { Text("Enviar") }
                         OutlinedButton(
                             onClick = { action { BrunioPartyService.leave() } },
                             enabled = !busy,

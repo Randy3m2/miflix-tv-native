@@ -32,6 +32,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -1646,9 +1647,14 @@ class AppState(context: Context) {
                     var complete=true
                     val streams=withTimeoutOrNull(20_000L) {
                         fetchPlaybackSources(item,imdb,season,episode,onProviderFailure={complete=false}) { batch ->
-                            session.batches.value=session.batches.value+batch
+                            session.batches.update { it+batch }
                         }
-                    } ?: throw java.io.IOException(tr("La búsqueda de enlaces agotó el tiempo.","Source lookup timed out."))
+                    }
+                    if(streams==null) {
+                        val available=sortPlaybackRowsRP92(session.batches.value,item)
+                        if(available.isEmpty()) throw java.io.IOException(tr("La búsqueda de enlaces agotó el tiempo.","Source lookup timed out."))
+                        return@async available
+                    }
                     if(complete && streams.isNotEmpty() && sourceLookups[key]===session && key==playbackCacheKey(item,imdb,season,episode))
                         playbackLinkCache.put(key,streams)
                     streams

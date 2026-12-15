@@ -621,6 +621,14 @@ internal object UpdateNotes {
             "RP255: Playback uses valid links already found if source lookup times out."
     )
     private val previousTvNautaChanges=if(mobileReleaseRP135) emptyList() else listOf(
+        "RP256: Reutiliza los enlaces de Play Manually mientras permanezcas en la misma ficha de TV." to
+            "RP256: Reuses Play Manually results while you remain on the same details screen."
+    )
+    private val previousLookupChanges=if(mobileReleaseRP135) emptyList() else listOf(
+        "RP255: Si la búsqueda de enlaces agota el tiempo, el reproductor usa los enlaces válidos que ya llegaron." to
+            "RP255: Playback uses valid links already found if source lookup times out."
+    )
+    private val previousTvNautaChanges=if(mobileReleaseRP135) emptyList() else listOf(
         "RP254: Actualiza los canales de Nauta incluidos por defecto." to
             "RP254: Updates the bundled Nauta channel lineup."
     )

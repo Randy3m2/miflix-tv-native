@@ -33,6 +33,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -476,6 +477,7 @@ class AppState(context: Context) {
         invalidatePlaybackWork()
     }
     private fun invalidatePlaybackWork() {
+        detailsSourceResults.clear()
         discardPreparedVideoRP91()
         sourceWarmupJobRP90?.cancel();sourceWarmupJobRP90=null;sourceWarmupKeyRP90=null
         latestPlaybackRP87.cancel()
@@ -1399,6 +1401,7 @@ class AppState(context: Context) {
         val batches=MutableStateFlow<List<StreamChoice>>(emptyList())
         lateinit var result:Deferred<List<StreamChoice>>
     }
+    private val detailsSourceResults=mutableMapOf<PlaybackCacheKey,List<StreamChoice>>()
     private val sourceLookups=linkedMapOf<PlaybackCacheKey,SourceLookup>()
 
     private fun cancelSourceLookups() {
@@ -1610,6 +1613,7 @@ class AppState(context: Context) {
         discardPreparedVideoRP91()
     }
     internal fun leaveDetailsWarmupRP90(cloudId:String) {
+        detailsSourceResults.clear()
         if(screen!=Screen.PLAYER || playerRequest?.let {preparedMatchRP91(it)}==null) discardPreparedVideoRP91()
         if(screen!=Screen.DETAILS && screen!=Screen.PLAYER && selected?.cloudId==cloudId && playbackLoading?.item?.cloudId==cloudId) invalidatePlaybackWork()
     }
@@ -3684,6 +3688,19 @@ class AppState(context: Context) {
         fun current()=sourceSelection?.takeIf {it.workGeneration==ticket.generation && it.workSequence==ticket.sequence && valid()}
         val progressive=appContext.packageName!="com.brunio.mobile" && !easyModeRP79
         val initial=SourceSelection(item,imdb,season,episode,emptyList(),resumeMs,ticket.generation,ticket.sequence,loading=true)
+        val detailsKey=if(screen==Screen.DETAILS && selected?.cloudId==item.cloudId)
+            playbackCacheKey(item,imdb,season,episode) else null
+        val previous=detailsKey?.let(detailsSourceResults::get)
+        if(!previous.isNullOrEmpty()) {
+            busyMessage=null
+            error=null
+            sourceSelection=initial.copy(streams=previous,loading=false)
+            return@run
+        }
+        fun rememberResults(links: List<StreamChoice>) {
+            if(detailsKey!=null && links.isNotEmpty() && screen==Screen.DETAILS && selected?.cloudId==item.cloudId &&
+                detailsKey==playbackCacheKey(item,imdb,season,episode)) detailsSourceResults[detailsKey]=links
+        }
         sourceSelection=initial.takeIf {progressive}
         busyMessage=if(progressive) null else tr("Buscando todos los enlaces…","Finding all playback links…")
         error=null
@@ -3702,12 +3719,18 @@ class AppState(context: Context) {
             if(links.isEmpty()) {
                 sourceSelection=null
                 error=tr("No hay enlaces que cumplan los filtros. Revisa Size Limit en Settings.","No links match your filters. Check Size Limit in Settings.")
-            } else if(progressive) publish(links,false)
-            else sourceSelection=initial.copy(streams=links,loading=false)
+            } else {
+                if(progressive) publish(links,false)
+                else sourceSelection=initial.copy(streams=links,loading=false)
+                rememberResults(sourceSelection?.streams.orEmpty())
+            }
         } catch(e:CancellationException) {throw e} catch(e:Exception) {
             if(valid() && (!progressive || current()!=null)) {
                 if(results.isEmpty()) {sourceSelection=null;error=e.message}
-                else publish(emptyList(),false)
+                else {
+                    publish(emptyList(),false)
+                    rememberResults(sourceSelection?.streams.orEmpty())
+                }
             }
         } finally {
             if(valid() && !progressive) busyMessage=null
@@ -3731,6 +3754,7 @@ class AppState(context: Context) {
             val key=playbackCacheKey(selection.item,selection.imdb,selection.season,selection.episode)
             sourceLookups.remove(key)?.result?.cancel()
             playbackLinkCache.remove(key)
+            detailsSourceResults.remove(key)
             nativeSources.invalidate()
         }
         if(playbackWork.current(ticket))

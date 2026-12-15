@@ -33,7 +33,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -3688,7 +3687,7 @@ class AppState(context: Context) {
         fun current()=sourceSelection?.takeIf {it.workGeneration==ticket.generation && it.workSequence==ticket.sequence && valid()}
         val progressive=appContext.packageName!="com.brunio.mobile" && !easyModeRP79
         val initial=SourceSelection(item,imdb,season,episode,emptyList(),resumeMs,ticket.generation,ticket.sequence,loading=true)
-        val detailsKey=if(screen==Screen.DETAILS && selected?.cloudId==item.cloudId)
+        val detailsKey=if(progressive && screen==Screen.DETAILS && selected?.cloudId==item.cloudId)
             playbackCacheKey(item,imdb,season,episode) else null
         val previous=detailsKey?.let(detailsSourceResults::get)
         if(!previous.isNullOrEmpty()) {

@@ -379,6 +379,8 @@ def main() -> None:
     patch_v221_multiview(output)
     from patch_v220_floating_pip import apply as patch_v220_floating_pip
     patch_v220_floating_pip(output)
+    from patch_language_preferences import apply as patch_language_preferences
+    patch_language_preferences(output)
     from install_tv_assets_rp206 import install as install_tv_assets
     tv_assets = install_tv_assets(output)
     from install_v220_assets import install as install_v220_assets

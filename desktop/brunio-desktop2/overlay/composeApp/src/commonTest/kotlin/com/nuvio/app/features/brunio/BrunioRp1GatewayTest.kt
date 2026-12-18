@@ -77,6 +77,22 @@ class BrunioRp1GatewayTest {
     }
 
     @Test
+    fun moderationIsScopedToOneRoomAndOneGuest() = runBlocking {
+        val remote = Fake()
+        val gateway = BrunioRp1Gateway("profile", remote)
+        val guest = "ed219848-178b-4248-9ac1-131e7698bac5"
+        gateway.moderateMember("123456", guest, "chat", true)
+        val call = remote.calls.last()
+        assertEquals("rpc/brunio_rp1_moderate_member", call.path)
+        assertEquals(JsonPrimitive(guest), call.jsonBody?.get("p_guest"))
+        assertEquals(JsonPrimitive("123456"), call.jsonBody?.get("p_room"))
+        assertEquals(JsonPrimitive(true), call.jsonBody?.get("p_enabled"))
+        assertFailsWith<IllegalArgumentException> {
+            gateway.moderateMember("123456", guest, "remove", true)
+        }
+    }
+
+    @Test
     fun refusesUnapprovedEventTypesAndBadRoomCodes() = runBlocking {
         val remote = Fake()
         val gateway = BrunioRp1Gateway("profile", remote)

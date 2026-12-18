@@ -64,6 +64,8 @@ internal fun BrunioPlayerPartyPanel(
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
     var codeCopied by remember(party.roomCode) { mutableStateOf(false) }
+    var removeGuest by remember(party.roomCode) { mutableStateOf<String?>(null) }
+    val ownControls = party.selfMemberId?.let { party.memberControls[it] }
     var code by remember { mutableStateOf("") }
     var message by remember(party.roomCode) { mutableStateOf("") }
     var showChat by remember(visible,party.roomCode) { mutableStateOf(party.roomCode.isNotEmpty()) }
@@ -135,6 +137,7 @@ internal fun BrunioPlayerPartyPanel(
                 val messages = party.messages.filter { it.kind == "chat" }
                 val scroll = rememberLazyListState()
                 if (messages.isEmpty()) Text("Todavía no hay mensajes.")
+                if (ownControls?.muteChat == true) Text("El anfitrión silenció tu chat en esta sala.")
                 LaunchedEffect(messages.lastOrNull()?.id) {
                     if (messages.isNotEmpty()) scroll.scrollToItem(messages.lastIndex)
                 }
@@ -147,11 +150,11 @@ internal fun BrunioPlayerPartyPanel(
                 if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
                 OutlinedTextField(value = message, onValueChange = { message = it.take(400) },
                     label = { Text("Mensaje") }, modifier = Modifier.fillMaxWidth(),
-                    enabled = !busy, singleLine = true)
+                    enabled = !busy && ownControls?.muteChat != true, singleLine = true)
                 Button(onClick = { action {
                     BrunioPartyService.message("chat", message.trim())
                     message = ""
-                } }, enabled = !busy && message.isNotBlank()) { Text("Enviar") }
+                } }, enabled = !busy && message.isNotBlank() && ownControls?.muteChat != true) { Text("Enviar") }
             } else
             Column(
                 modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())
@@ -199,7 +202,35 @@ internal fun BrunioPlayerPartyPanel(
                             Column(Modifier.fillMaxWidth()) {
                                 Text(party.displayName(id) + self, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(role, style = MaterialTheme.typography.bodySmall)
+                                val controls = party.memberControls[id]
+                                if (party.host && id != party.hostMemberId && id != party.selfMemberId && controls != null) {
+                                    OutlinedButton(onClick = { action {
+                                        BrunioPartyService.moderateMember(id, "playback", !controls.allowPlayback)
+                                    } }, enabled = !busy) {
+                                        Text(if (controls.allowPlayback) "Quitar control de reproducción" else "Dar control de reproducción")
+                                    }
+                                    OutlinedButton(onClick = { action {
+                                        BrunioPartyService.moderateMember(id, "chat", !controls.muteChat)
+                                    } }, enabled = !busy) {
+                                        Text(if (controls.muteChat) "Reactivar chat" else "Silenciar chat")
+                                    }
+                                    if (removeGuest == id) {
+                                        Text("¿Sacar de la sala a " + party.displayName(id) + "?")
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Button(onClick = { action {
+                                                BrunioPartyService.moderateMember(id, "remove")
+                                                removeGuest = null
+                                            } }, enabled = !busy) { Text("Confirmar") }
+                                            OutlinedButton(onClick = { removeGuest = null }) { Text("Cancelar") }
+                                        }
+                                    } else {
+                                        OutlinedButton(onClick = { removeGuest = id }, enabled = !busy) { Text("Sacar de la sala") }
+                                    }
+                                }
                             }
+                        }
+                        if (party.host && !party.moderationAvailable) {
+                            Text("Controles de invitados no disponibles en el servidor.", style = MaterialTheme.typography.bodySmall)
                         }
                         Button(
                             onClick = {
@@ -232,7 +263,7 @@ internal fun BrunioPlayerPartyPanel(
                                         media, !playing,
                                     )
                                 }
-                            }, enabled = !busy) {
+                            }, enabled = !busy && (party.host || ownControls?.allowPlayback != false)) {
                                 Text(if (party.host) {
                                     if (playing) "Pausar" else "Reproducir"
                                 } else {

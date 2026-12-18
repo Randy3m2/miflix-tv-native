@@ -12,6 +12,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
@@ -20,6 +21,7 @@ import kotlin.time.Clock
 
 internal data class BrunioPartyRequest(val roomCode: String, val userId: String, val nickname: String)
 internal data class BrunioPartyMessage(val id: Long, val sender: String, val kind: String, val body: String)
+internal data class BrunioPartyMemberControls(val allowPlayback: Boolean, val muteChat: Boolean)
 internal data class BrunioPartyView(
     val roomCode: String = "",
     val pendingCode: String = "",
@@ -35,6 +37,8 @@ internal data class BrunioPartyView(
     val selfMemberId: String? = null,
     val hostMemberId: String? = null,
     val memberNames: Map<String, String> = emptyMap(),
+    val memberControls: Map<String, BrunioPartyMemberControls> = emptyMap(),
+    val moderationAvailable: Boolean = false,
 ) {
     fun displayName(id: String): String = memberNames[id] ?: when (id) {
         selfMemberId -> "Tú"
@@ -141,6 +145,20 @@ internal object BrunioPartyService {
         } catch (_: Exception) {
             emptyMap()
         }
+        val rawControls = try {
+            client.roomMemberControls(code) as? JsonArray
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null  // Old server: leave the room usable, without moderation buttons.
+        }
+        val controls = rawControls.orEmpty().mapNotNull { entry ->
+            val row = entry as? JsonObject ?: return@mapNotNull null
+            val id = field(row, "user_id")
+            val allowed = (row["allow_playback"] as? JsonPrimitive)?.booleanOrNull ?: return@mapNotNull null
+            val muted = (row["mute_chat"] as? JsonPrimitive)?.booleanOrNull ?: return@mapNotNull null
+            if (id in visibleMemberIds) id to BrunioPartyMemberControls(allowed, muted) else null
+        }.toMap()
         val requests = if (selfActor == host) {
             (client.accessRequests() as? JsonArray).orEmpty()
                 .mapNotNull { it as? JsonObject }
@@ -170,6 +188,8 @@ internal object BrunioPartyService {
             hostMemberId = host,
             memberNames = (latest.memberNames + fetchedNames).filterKeys { it in visibleMemberIds },
             requests = requests,
+            memberControls = controls,
+            moderationAvailable = rawControls != null,
             messages = (latest.messages + updates).distinctBy { it.id }.takeLast(100),
             media = if (acceptPlayback) roomPlayback?.media else latest.media,
             playback = if (acceptPlayback) roomPlayback?.playback else latest.playback,
@@ -224,6 +244,26 @@ internal object BrunioPartyService {
         service().requestPlayback(
             snapshot.roomCode, cloud, media.season ?: 0, media.episode ?: 0, playing,
         )
+    }
+
+    suspend fun moderateMember(userId: String, action: String, enabled: Boolean? = null) {
+        val room = state.value
+        check(room.host && room.roomCode.isNotEmpty() && room.moderationAvailable)
+        check(userId in room.members && userId != room.hostMemberId && userId != room.selfMemberId)
+        service().moderateMember(room.roomCode, userId, action, enabled)
+        refreshLock.withLock { refreshRoom() }
+    }
+
+    suspend fun consumeGuestPlayback(media: PartyMedia): Boolean? {
+        val room = state.value
+        val remote = room.media ?: return null
+        if (!room.host || !room.moderationAvailable || room.roomCode.isBlank()) return null
+        val cloud = Regex("tmdb:(?:movie|series):[0-9]+").find(media.metaId)?.value ?: return null
+        if (remote.metaId != cloud || (remote.season ?: 0) != (media.season ?: 0) ||
+            (remote.episode ?: 0) != (media.episode ?: 0)) return null
+        val playing = service().takePlayback(room.roomCode)
+        val latest = state.value
+        return playing.takeIf { latest.host && latest.roomCode == room.roomCode && latest.media == remote }
     }
 
     suspend fun approve(userId: String, approve: Boolean) {

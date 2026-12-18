@@ -154,6 +154,39 @@ internal class BrunioRp1Gateway(
         }.toMap()
     }
 
+    suspend fun roomMemberControls(roomCode: String): JsonElement {
+        requireValidCode(roomCode)
+        actor()
+        return send("POST", "rpc/brunio_rp1_room_member_controls", buildJsonObject {
+            put("p_room", roomCode)
+        })
+    }
+
+    suspend fun moderateMember(
+        roomCode: String, guestId: String, action: String, enabled: Boolean? = null,
+    ): JsonElement {
+        requireValidCode(roomCode)
+        require(guestId.matches(Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")))
+        require((action == "remove" && enabled == null) ||
+            (action in setOf("playback", "chat") && enabled != null))
+        actor()
+        return send("POST", "rpc/brunio_rp1_moderate_member", buildJsonObject {
+            put("p_room", roomCode)
+            put("p_guest", guestId)
+            put("p_action", action)
+            put("p_enabled", enabled?.let { JsonPrimitive(it) } ?: JsonNull)
+        })
+    }
+
+    suspend fun takePlayback(roomCode: String): Boolean? {
+        requireValidCode(roomCode)
+        actor()
+        val response = send("POST", "rpc/rp1_miflix_take_playback", buildJsonObject {
+            put("code", roomCode)
+        })
+        return (response as? JsonPrimitive)?.booleanOrNull
+    }
+
     suspend fun hostUpdate(roomCode: String, state: JsonObject, nowIso: String, expiresAt: String): JsonElement {
         requireValidCode(roomCode)
         actor()

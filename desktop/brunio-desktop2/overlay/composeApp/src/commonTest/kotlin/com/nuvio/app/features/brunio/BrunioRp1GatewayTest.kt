@@ -58,6 +58,41 @@ class BrunioRp1GatewayTest {
     }
 
     @Test
+    fun rosterLookupOnlyReturnsNamesForValidRequestedMembers() = runBlocking {
+        val member = "ed219848-178b-4248-9ac1-131e7698bac5"
+        val unrelated = "39f2a4a3-161b-42df-b401-401ea6525e07"
+        val calls = mutableListOf<BrunioRp1Call>()
+        val gateway = BrunioRp1Gateway("profile") { call ->
+            calls += call
+            if (call.method == "POST") Json.parseToJsonElement("""{"actor":"$member"}""")
+            else Json.parseToJsonElement(
+                """[{"user_id":"$member","nickname":"Randy"},{"user_id":"$unrelated","nickname":"Other"}]"""
+            )
+        }
+        assertEquals(mapOf(member to "Randy"), gateway.memberNames(listOf(member, member, "invalid")))
+        assertEquals(
+            "rp1_miflix_social_profiles?user_id=in.($member)&select=user_id,nickname",
+            calls.last().path,
+        )
+    }
+
+    @Test
+    fun moderationIsScopedToOneRoomAndOneGuest(): Unit = runBlocking {
+        val remote = Fake()
+        val gateway = BrunioRp1Gateway("profile", remote)
+        val guest = "ed219848-178b-4248-9ac1-131e7698bac5"
+        gateway.moderateMember("123456", guest, "chat", true)
+        val call = remote.calls.last()
+        assertEquals("rpc/brunio_rp1_moderate_member", call.path)
+        assertEquals(JsonPrimitive(guest), call.jsonBody?.get("p_guest"))
+        assertEquals(JsonPrimitive("123456"), call.jsonBody?.get("p_room"))
+        assertEquals(JsonPrimitive(true), call.jsonBody?.get("p_enabled"))
+        assertFailsWith<IllegalArgumentException> {
+            gateway.moderateMember("123456", guest, "remove", true)
+        }
+    }
+
+    @Test
     fun refusesUnapprovedEventTypesAndBadRoomCodes() = runBlocking {
         val remote = Fake()
         val gateway = BrunioRp1Gateway("profile", remote)

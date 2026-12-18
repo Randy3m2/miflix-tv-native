@@ -1,5 +1,6 @@
 package com.nuvio.app.features.brunio
 
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -131,6 +132,59 @@ internal class BrunioRp1Gateway(
         requireValidCode(roomCode)
         actor()
         return send("GET", "rp1_miflix_party_members?room_code=eq.$roomCode&select=user_id")
+    }
+
+    /** Only resolve display names of actors already returned by the room roster. */
+    suspend fun memberNames(memberIds: List<String>): Map<String, String> {
+        val uuid = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+        val ids = memberIds.filter(uuid::matches).distinct().toSet()
+        if (ids.isEmpty()) return emptyMap()
+        actor()
+        return ids.chunked(50).flatMap { group ->
+            val filter = group.joinToString(",")
+            val rows = send(
+                "GET", "rp1_miflix_social_profiles?user_id=in.($filter)&select=user_id,nickname",
+            ) as? JsonArray ?: return@flatMap emptyList()
+            rows.mapNotNull { entry ->
+                val row = entry as? JsonObject ?: return@mapNotNull null
+                val id = (row["user_id"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
+                val name = (row["nickname"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+                if (id in group && name.isNotBlank()) id to name else null
+            }
+        }.toMap()
+    }
+
+    suspend fun roomMemberControls(roomCode: String): JsonElement {
+        requireValidCode(roomCode)
+        actor()
+        return send("POST", "rpc/brunio_rp1_room_member_controls", buildJsonObject {
+            put("p_room", roomCode)
+        })
+    }
+
+    suspend fun moderateMember(
+        roomCode: String, guestId: String, action: String, enabled: Boolean? = null,
+    ): JsonElement {
+        requireValidCode(roomCode)
+        require(guestId.matches(Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")))
+        require((action == "remove" && enabled == null) ||
+            (action in setOf("playback", "chat") && enabled != null))
+        actor()
+        return send("POST", "rpc/brunio_rp1_moderate_member", buildJsonObject {
+            put("p_room", roomCode)
+            put("p_guest", guestId)
+            put("p_action", action)
+            put("p_enabled", enabled?.let { JsonPrimitive(it) } ?: JsonNull)
+        })
+    }
+
+    suspend fun takePlayback(roomCode: String): Boolean? {
+        requireValidCode(roomCode)
+        actor()
+        val response = send("POST", "rpc/rp1_miflix_take_playback", buildJsonObject {
+            put("code", roomCode)
+        })
+        return (response as? JsonPrimitive)?.booleanOrNull
     }
 
     suspend fun hostUpdate(roomCode: String, state: JsonObject, nowIso: String, expiresAt: String): JsonElement {

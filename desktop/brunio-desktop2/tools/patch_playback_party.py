@@ -116,8 +116,14 @@ def apply(root: Path) -> None:
                         .find(parentMetaId)?.value ?: parentMetaId
                     if (room.host && !playbackSnapshot.isLoading) {
                         runCatching {
+                            val media = currentPartyMedia()
+                            val requested = runCatching { BrunioPartyService.consumeGuestPlayback(media) }.getOrNull()
+                            if (requested != null && requested != shouldPlay) {
+                                shouldPlay = requested
+                                if (requested) controller.play() else controller.pause()
+                            }
                             BrunioPartyService.publishPlayerState(
-                                currentPartyMedia(), !shouldPlay, playbackSnapshot.positionMs,
+                                media, !shouldPlay, playbackSnapshot.positionMs,
                             )
                         }
                     } else {

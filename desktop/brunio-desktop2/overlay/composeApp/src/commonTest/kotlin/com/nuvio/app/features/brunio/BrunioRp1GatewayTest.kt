@@ -77,7 +77,7 @@ class BrunioRp1GatewayTest {
     }
 
     @Test
-    fun moderationIsScopedToOneRoomAndOneGuest() = runBlocking {
+    fun moderationIsScopedToOneRoomAndOneGuest(): Unit = runBlocking {
         val remote = Fake()
         val gateway = BrunioRp1Gateway("profile", remote)
         val guest = "ed219848-178b-4248-9ac1-131e7698bac5"

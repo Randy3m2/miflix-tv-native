@@ -327,6 +327,8 @@ def main() -> None:
     patch_brunio_party(output)
     from patch_login import apply as patch_brunio_login
     patch_brunio_login(output)
+    from patch_windows_updater import apply as patch_windows_updater
+    patch_windows_updater(output)
     from patch_catalog import apply as patch_brunio_catalog
     patch_brunio_catalog(output)
     from patch_streams import apply as patch_brunio_streams

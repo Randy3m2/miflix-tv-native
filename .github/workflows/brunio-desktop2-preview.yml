@@ -135,28 +135,47 @@ jobs:
           $next = (Get-Item '_brunio_desktop2_build/composeApp/build/compose/release-msis/BruniO-Windows-x64-2.2.11.msi').FullName
           Invoke-WebRequest -Uri 'https://github.com/Randy3m2/miflix-tv-native/releases/download/desktop-v2.2.10/BruniO-Windows-x64-2.2.10.msi' -OutFile $prior
           if ((Get-FileHash -Algorithm SHA256 -LiteralPath $prior).Hash -ne '0E587D496B55D154C28A63225192272F40498E26047D1ED3D357E93266676602') { throw 'Published MSI SHA-256 mismatch' }
-          $installer = New-Object -ComObject WindowsInstaller.Installer
-          function Read-MsiProperty($path, $name) {
-            $method = [System.Reflection.BindingFlags]::InvokeMethod
-            $property = [System.Reflection.BindingFlags]::GetProperty
-            $db = $installer.GetType().InvokeMember('OpenDatabase', $method, $null, $installer, @($path, 0))
-            $sql = 'SELECT `Value` FROM `Property` WHERE `Property`=' + "'$name'"
-            $view = $db.GetType().InvokeMember('OpenView', $method, $null, $db, @($sql))
-            $null = $view.GetType().InvokeMember('Execute', $method, $null, $view, $null)
-            $record = $view.GetType().InvokeMember('Fetch', $method, $null, $view, $null)
-            if ($null -eq $record) { throw "Missing MSI property: $name" }
-            $value = $record.GetType().InvokeMember('StringData', $property, $null, $record, @(1))
-            $null = $view.GetType().InvokeMember('Close', $method, $null, $view, $null)
-            foreach ($obj in @($record,$view,$db)) { [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($obj) }
-            return $value
-          }
           Add-Type -TypeDefinition @'
+          using System;
           using System.Runtime.InteropServices;
+          using System.Text;
           public static class BruniOMsiState {
               [DllImport("msi.dll", CharSet = CharSet.Unicode)]
               public static extern int MsiQueryProductState(string product);
+              [DllImport("msi.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
+              private static extern uint MsiOpenDatabaseW(string path, IntPtr persist, out uint db);
+              [DllImport("msi.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
+              private static extern uint MsiDatabaseOpenViewW(uint db, string sql, out uint view);
+              [DllImport("msi.dll")] private static extern uint MsiViewExecute(uint view, uint record);
+              [DllImport("msi.dll")] private static extern uint MsiViewFetch(uint view, out uint record);
+              [DllImport("msi.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
+              private static extern uint MsiRecordGetStringW(uint record, uint field, StringBuilder text, ref uint length);
+              [DllImport("msi.dll")] private static extern uint MsiCloseHandle(uint handle);
+              private static void Check(uint result, string stage) {
+                  if (result != 0) throw new InvalidOperationException(stage + ": MSI error " + result);
+              }
+              public static string ReadProperty(string path, string name) {
+                  if (name != "ProductCode" && name != "ProductVersion" && name != "UpgradeCode")
+                      throw new ArgumentException("Unexpected MSI property", nameof(name));
+                  uint db = 0, view = 0, record = 0;
+                  try {
+                      Check(MsiOpenDatabaseW(path, IntPtr.Zero, out db), "Open read-only MSI");
+                      Check(MsiDatabaseOpenViewW(db, "SELECT `Value` FROM `Property` WHERE `Property`='" + name + "'", out view), "Open property view");
+                      Check(MsiViewExecute(view, 0), "Query property");
+                      Check(MsiViewFetch(view, out record), "Read " + name);
+                      uint length = 256;
+                      var text = new StringBuilder((int)length);
+                      Check(MsiRecordGetStringW(record, 1, text, ref length), "Read property value");
+                      return text.ToString();
+                  } finally {
+                      if (record != 0) MsiCloseHandle(record);
+                      if (view != 0) MsiCloseHandle(view);
+                      if (db != 0) MsiCloseHandle(db);
+                  }
+              }
           }
           '@
+          function Read-MsiProperty([string] $path, [string] $name) { return [BruniOMsiState]::ReadProperty($path, $name) }
           if ((Read-MsiProperty $prior 'ProductVersion') -ne '2.2.10' -or (Read-MsiProperty $next 'ProductVersion') -ne '2.2.11') { throw 'Unexpected MSI product version' }
           if ((Read-MsiProperty $prior 'UpgradeCode') -ne (Read-MsiProperty $next 'UpgradeCode')) { throw 'MSI upgrade family changed' }
           $oldCode = Read-MsiProperty $prior 'ProductCode'

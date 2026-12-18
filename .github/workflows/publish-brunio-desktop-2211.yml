@@ -1,0 +1,53 @@
+name: Publish verified BruniO Desktop 2.2.11 MSI
+
+on:
+  push:
+    branches: [codex/release-windows-2-2-11]
+    paths:
+      - '.github/workflows/publish-brunio-desktop-2211.yml'
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: publish-windows-2-2-11
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.repository == 'Randy3m2/miflix-tv-native'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE: 5902839d751c6dc1d31ab8ae93db3cd18389a32b
+      MERGED: 77b41c26d4a5b87e2352df4c5af0ff765b053cbe
+      RUN_ID: '50337904437'
+      ARTIFACT_ID: '17246455392'
+      ZIP_SHA: e3fe786dec5f0d662fb9262ff107eb1ebde2101a5fb5ddf4c331c3779c302d8a
+      MSI: BruniO-Windows-x64-2.2.11.msi
+      TAG: desktop-v2.2.11
+    steps:
+      - name: Verify and publish precisely the tested Windows MSI
+        shell: bash
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY"
+          test "$(gh api "$api/commits/$SOURCE" --jq '.commit.tree.sha')" = "$(gh api "$api/commits/$MERGED" --jq '.commit.tree.sha')"
+          gh api "$api/actions/runs/$RUN_ID" | jq -e --arg sha "$SOURCE" '.head_sha == $sha and .conclusion == "success"'
+          gh api "$api/actions/artifacts/$ARTIFACT_ID" | jq -e --arg sha "$SOURCE" --arg digest "sha256:$ZIP_SHA" --argjson run "$RUN_ID" '.expired == false and .name == "BruniO-Desktop-v2.2.11" and .digest == $digest and .workflow_run.head_sha == $sha and .workflow_run.id == $run'
+          gh api "$api/actions/artifacts/$ARTIFACT_ID/zip" > verified.zip
+          printf '%s  verified.zip\n' "$ZIP_SHA" | sha256sum --check --strict
+          test "$(unzip -Z1 verified.zip)" = "$MSI"
+          unzip -q verified.zip "$MSI"
+          test "$(stat -c%s "$MSI")" -gt 100000000
+          test "$(od -An -N8 -tx1 "$MSI" | tr -d ' \n')" = d0cf11e0a1b11ae1
+          hash="$(sha256sum "$MSI" | cut -d ' ' -f 1)"
+          # Atomically reserve a new, exact source tag. Never reuse an existing tag.
+          gh api --method POST "$api/git/refs" -f ref="refs/tags/$TAG" -f sha="$MERGED" >/dev/null
+          gh release create "$TAG" "$MSI" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --latest=false \
+            --title "BruniO Desktop 2.2.11 · Windows" \
+            --notes "Windows x64 MSI. Restores the Watch Party button in the player with room code, members, chat, and host moderation. Adds Settings > About > Check for updates for Windows. AutoPlay remains unchanged. Windows CI verified the installed upgrade from 2.2.10. MSI SHA-256: $hash."
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest=false
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,assets --jq '.isDraft == false and (.assets | length == 1) and .assets[0].name == "BruniO-Windows-x64-2.2.11.msi"' | grep -x true

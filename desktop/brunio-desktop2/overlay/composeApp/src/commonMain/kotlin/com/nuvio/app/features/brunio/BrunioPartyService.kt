@@ -3,6 +3,7 @@ package com.nuvio.app.features.brunio
 import com.nuvio.app.features.party.PartyMedia
 import com.nuvio.app.features.party.PartyPlayback
 import com.nuvio.app.features.profiles.ProfileRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,7 +32,16 @@ internal data class BrunioPartyView(
     val playback: PartyPlayback? = null,
     val error: String? = null,
     val followId: Long = 0,
-)
+    val selfMemberId: String? = null,
+    val hostMemberId: String? = null,
+    val memberNames: Map<String, String> = emptyMap(),
+) {
+    fun displayName(id: String): String = memberNames[id] ?: when (id) {
+        selfMemberId -> "Tú"
+        hostMemberId -> "Anfitrión"
+        else -> "Invitado"
+    }
+}
 
 /**
  * Actual BruniO RP1 join/approval/chat/read service.
@@ -121,6 +131,16 @@ internal object BrunioPartyService {
         val host = field(room, "host_user_id")
         val members = (client.members(code) as? JsonArray).orEmpty()
             .mapNotNull { (it as? JsonObject)?.let { row -> field(row, "user_id") } }
+            .filter { it.isNotBlank() }.distinct()
+        val visibleMemberIds = (listOf(host) + members).filter { it.isNotBlank() }.distinct()
+        val missingNames = visibleMemberIds.filterNot(current.memberNames::containsKey)
+        val fetchedNames = try {
+            client.memberNames(missingNames)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            emptyMap()
+        }
         val requests = if (selfActor == host) {
             (client.accessRequests() as? JsonArray).orEmpty()
                 .mapNotNull { it as? JsonObject }
@@ -145,7 +165,10 @@ internal object BrunioPartyService {
         if (acceptPlayback) roomSnapshot = mediaState ?: JsonObject(emptyMap())
         _state.value = latest.copy(
             host = selfActor != null && host == selfActor,
-            members = members,
+            members = visibleMemberIds,
+            selfMemberId = selfActor,
+            hostMemberId = host,
+            memberNames = (latest.memberNames + fetchedNames).filterKeys { it in visibleMemberIds },
             requests = requests,
             messages = (latest.messages + updates).distinctBy { it.id }.takeLast(100),
             media = if (acceptPlayback) roomPlayback?.media else latest.media,

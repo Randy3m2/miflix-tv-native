@@ -24,6 +24,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -33,6 +36,7 @@ import com.nuvio.app.features.party.PartyMedia
 import com.nuvio.app.features.player.PlayerDialogButton
 import com.nuvio.app.features.player.PlayerPanelHeader
 import com.nuvio.app.features.player.PlayerSidePanel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -58,6 +62,8 @@ internal fun BrunioPlayerPartyPanel(
     val session by AuthRepository.state.collectAsStateWithLifecycle()
     val party by BrunioPartyService.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
+    var codeCopied by remember(party.roomCode) { mutableStateOf(false) }
     var code by remember { mutableStateOf("") }
     var message by remember(party.roomCode) { mutableStateOf("") }
     var showChat by remember(visible,party.roomCode) { mutableStateOf(party.roomCode.isNotEmpty()) }
@@ -71,7 +77,9 @@ internal fun BrunioPlayerPartyPanel(
             error = ""
             try {
                 block()
-            } catch (e: Exception) {
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
                 error = "No se pudo completar la operación de Party. Revisa tu conexión."
             } finally {
                 busy = false
@@ -82,11 +90,15 @@ internal fun BrunioPlayerPartyPanel(
     LaunchedEffect(visible, party.roomCode, party.pendingCode) {
         if (!visible) return@LaunchedEffect
         while (isActive && (party.roomCode.isNotEmpty() || party.pendingCode.isNotEmpty())) {
-            delay(3500)
-            runCatching {
+            try {
                 if (party.roomCode.isNotEmpty()) BrunioPartyService.refresh()
                 else BrunioPartyService.joinRoom(party.pendingCode)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // A temporary refresh failure does not discard the active room.
             }
+            delay(3500)
         }
     }
 
@@ -101,6 +113,19 @@ internal fun BrunioPlayerPartyPanel(
                 PlayerDialogButton(label = "Close", onClick = onDismiss)
             }
             if (party.roomCode.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Sala " + party.roomCode, style = MaterialTheme.typography.titleLarge)
+                        Text("${party.members.size} participantes", style = MaterialTheme.typography.bodySmall)
+                    }
+                    OutlinedButton(onClick = {
+                        clipboard.setText(AnnotatedString(party.roomCode))
+                        codeCopied = true
+                    }) { Text(if (codeCopied) "Copiado" else "Copiar") }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { showChat = true }, enabled = !showChat) { Text("Live Chat") }
                     OutlinedButton(onClick = { showChat = false }, enabled = showChat) { Text("Controles") }
@@ -109,13 +134,14 @@ internal fun BrunioPlayerPartyPanel(
             if (showChat && party.roomCode.isNotEmpty()) {
                 val messages = party.messages.filter { it.kind == "chat" }
                 val scroll = rememberLazyListState()
+                if (messages.isEmpty()) Text("Todavía no hay mensajes.")
                 LaunchedEffect(messages.lastOrNull()?.id) {
                     if (messages.isNotEmpty()) scroll.scrollToItem(messages.lastIndex)
                 }
                 LazyColumn(state = scroll, modifier = Modifier.weight(1f).fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(messages, key = { it.id }) { event ->
-                        Text(event.sender.take(8) + ": " + event.body)
+                        Text(party.displayName(event.sender) + ": " + event.body)
                     }
                 }
                 if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
@@ -166,10 +192,15 @@ internal fun BrunioPlayerPartyPanel(
                         ) { Text("Crear sala con este contenido") }
                     }
                     else -> {
-                        Text("Sala " + party.roomCode,
-                            style = MaterialTheme.typography.headlineSmall)
-                        Text(if (party.host) "Anfitrión" else "Invitado")
-                        Text("Participantes: " + party.members.size)
+                        Text("Integrantes", style = MaterialTheme.typography.titleMedium)
+                        party.members.forEach { id ->
+                            val role = if (id == party.hostMemberId) "Anfitrión" else "Invitado"
+                            val self = if (id == party.selfMemberId && party.displayName(id) != "Tú") " (Tú)" else ""
+                            Column(Modifier.fillMaxWidth()) {
+                                Text(party.displayName(id) + self, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(role, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
                         Button(
                             onClick = {
                                 onDismiss()

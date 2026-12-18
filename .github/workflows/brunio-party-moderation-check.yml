@@ -1,0 +1,35 @@
+name: BruniO Party moderation PostgreSQL tests
+
+on:
+  pull_request:
+    paths:
+      - 'optional_sql/brunio_windows_party_member_controls.sql'
+      - 'verification/WindowsPartyModerationTest.sql'
+      - '.github/workflows/brunio-party-moderation-check.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  moderation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture-only
+          POSTGRES_DB: brunio_fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d brunio_fixture"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exercise host and separate guests against an isolated fixture
+        env:
+          PGPASSWORD: fixture-only
+        run: psql -h 127.0.0.1 -U postgres -d brunio_fixture -v ON_ERROR_STOP=1 -f verification/WindowsPartyModerationTest.sql

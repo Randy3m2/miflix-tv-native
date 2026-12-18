@@ -23,11 +23,11 @@ def apply(root):
     var showBrunioMultiViewPicker by remember { mutableStateOf(false) }
     val systemBackRegistration""")
 
-    # The native panel is drawn after the in-player WebView controls so it
-    # receives pointer events, just like the native series episode selector.
+    # Keep Multiview's native pane independent of the Watch Party WebView toolbar.
     once(ui,
          """        RenderPlayerModals(displayedPositionMs = displayedPositionMs)
-        if (BrunioCloud.enabled && isDesktop && !isInPip && !showPartyPanel) {""",
+    }
+}""",
          """        RenderPlayerModals(displayedPositionMs = displayedPositionMs)
         if (BrunioCloud.enabled && isDesktop && !isInPip &&
             parentMetaId.startsWith("live:") && !showBrunioMultiViewPicker
@@ -49,7 +49,8 @@ def apply(root):
                 onDismiss = { showBrunioMultiViewPicker = false },
             )
         }
-        if (BrunioCloud.enabled && isDesktop && !isInPip && !showPartyPanel) {""")
+    }
+}""")
 
     once(ui, "import androidx.compose.ui.Modifier",
          "import androidx.compose.ui.Alignment\nimport androidx.compose.ui.Modifier")

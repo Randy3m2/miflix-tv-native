@@ -295,7 +295,7 @@ internal fun MobileDetailsRP133(state:AppState) {
                         AsyncImage(ep.still,ep.title,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
                         if(state.episodeWatched(item,ep)) Box(Modifier.align(Alignment.TopEnd).padding(8.dp).background(MobileTintRP133,RoundedCornerShape(20.dp)).padding(4.dp)) {MobileIconRP133("check",Modifier.size(18.dp))}
                     }
-                    Text("${ep.absoluteEpisodeRP102.takeIf {it>0} ?: ep.episode}. ${ep.title}",color=Color.White,fontSize=14.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=7.dp),maxLines=2)
+                    Text("${ep.absoluteEpisodeRP102.takeIf {it>0} ?: ep.displayEpisode}. ${ep.title}",color=Color.White,fontSize=14.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=7.dp),maxLines=2)
                     Text(ep.overview,color=Muted,fontSize=12.sp,maxLines=3,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(top=4.dp))
                 }}
             }}

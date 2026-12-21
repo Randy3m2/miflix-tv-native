@@ -7,6 +7,8 @@ import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.tmdb.TmdbSettingsRepository
 import io.ktor.http.encodeURLParameter
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -71,7 +73,7 @@ internal object BrunioTmdb {
      */
     suspend fun episodes(tmdbId: Int): List<MetaVideo> {
         require(tmdbId > 0)
-        val show = json.parseToJsonElement(fetchRaw("tv/$tmdbId")) as? JsonObject
+        val show = json.parseToJsonElement(fetchRaw("tv/$tmdbId", mapOf("append_to_response" to "external_ids"))) as? JsonObject
             ?: return emptyList()
         val seasons = (show["seasons"] as? JsonArray).orEmpty()
             .mapNotNull { row ->
@@ -79,7 +81,7 @@ internal object BrunioTmdb {
                 val number = (item["season_number"] as? JsonPrimitive)?.intOrNull
                 number?.takeIf { it > 0 }
             }.distinct().sorted().take(30)
-        return coroutineScope {
+        val rows = coroutineScope {
             val throttle = Semaphore(4)
             seasons.map { season ->
                 async {
@@ -108,6 +110,68 @@ internal object BrunioTmdb {
                 }
             }.awaitAll().flatten()
         }
+        val original = rows.mapNotNull { BrunioEpisodeNumbering.canonical(it.id) }
+        val anime = show.string("original_language") == "ja" &&
+            (show["genres"] as? JsonArray).orEmpty().any {
+                (it as? JsonObject)?.number("id") == 16
+            }
+        val positions = BrunioEpisodeNumbering.presentation(tmdbId, seasons, original)
+            ?: (if (anime && seasons == listOf(1) && original == (1..rows.size).map {
+                    BrunioEpisodeNumbering.Position(1, it)
+                }) airingGroups(tmdbId, rows.size) else null)
+            ?: return rows
+        BrunioEpisodeNumbering.register(tmdbId, positions, (show["external_ids"] as? JsonObject)?.string("imdb_id"))
+        return rows.map { video ->
+            val position = BrunioEpisodeNumbering.canonical(video.id)?.let(positions::get)
+            if (position == null) video else video.copy(
+                season = position.season, episode = position.episode,
+            )
+        }
+    }
+
+    private fun JsonObject.number(name: String): Int? = (get(name) as? JsonPrimitive)?.intOrNull
+
+    private suspend fun airingGroups(tmdbId: Int, episodeCount: Int): Map<BrunioEpisodeNumbering.Position, BrunioEpisodeNumbering.Position>? =
+        withTimeoutOrNull(3500L) {
+            try {
+                val index = json.parseToJsonElement(fetchRaw("tv/$tmdbId/episode_groups")) as? JsonObject
+                    ?: return@withTimeoutOrNull null
+                val ids = (index["results"] as? JsonArray).orEmpty().mapNotNull { row ->
+                    val info = row as? JsonObject ?: return@mapNotNull null
+                    info.string("id")?.takeIf {
+                        info.number("type") == 1 && (info.number("group_count") ?: 0) in 2..40 &&
+                        (info.number("episode_count") ?: 0) >= episodeCount && it.matches(Regex("[0-9a-fA-F]{24}"))
+                    }
+                }.distinct().take(4)
+                ids.mapNotNull { id ->
+                    val group = json.parseToJsonElement(fetchRaw("tv/episode_group/$id")) as? JsonObject
+                        ?: return@mapNotNull null
+                    decodeAiringGroup(group, episodeCount)
+                }.distinct().singleOrNull()
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+    private fun decodeAiringGroup(
+        group: JsonObject, episodeCount: Int,
+    ): Map<BrunioEpisodeNumbering.Position, BrunioEpisodeNumbering.Position>? {
+        if (group.number("type") != 1) return null
+        val entries = (group["groups"] as? JsonArray)?.map { it as? JsonObject ?: return null } ?: return null
+        val orders = entries.map { it.number("order") ?: return null }
+        if (entries.size !in 2..45 || orders.distinct().size != orders.size) return null
+        val seasons = entries.sortedBy { it.number("order") }.mapNotNull { entry ->
+            val episodes = (entry["episodes"] as? JsonArray)?.map { it as? JsonObject ?: return null } ?: return null
+            if (episodes.isEmpty()) return null
+            if (episodes.all { it.number("season_number") == 0 }) return@mapNotNull null
+            if (episodes.any { it.number("season_number") != 1 }) return null
+            val order = episodes.map { it.number("order") ?: return null }
+            if (order.distinct().size != order.size) return null
+            episodes.sortedBy { it.number("order") }.map { it.number("episode_number") ?: return null }
+        }
+        return BrunioEpisodeNumbering.fromAiredSeasons(episodeCount, seasons)
     }
 
     fun sections(label: String, source: List<MetaPreview>): List<HomeCatalogSection> =

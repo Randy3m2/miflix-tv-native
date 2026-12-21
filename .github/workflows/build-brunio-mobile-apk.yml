@@ -2,6 +2,12 @@ name: Build BruniO Mobile APK
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app/src/**'
+      - 'mobile/build.gradle'
+      - '.github/workflows/build-brunio-mobile-apk.yml'
   push:
     branches: [main]
     paths:
@@ -17,6 +23,7 @@ concurrency:
 
 jobs:
   build:
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     env:
       MIFLIX_TMDB_TOKEN: ${{ secrets.MIFLIX_TMDB_TOKEN }}
@@ -93,16 +100,18 @@ jobs:
             update.json
 
       - name: Publish versioned release
+        if: ${{ github.ref == 'refs/heads/main' }}
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_VERSION: ${{ steps.prepare.outputs.version }}
           RELEASE_APK: ${{ steps.prepare.outputs.apk }}
         run: |
           TAG="mobile-v${RELEASE_VERSION}"
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "${GITHUB_SHA}" --title "BruniO Mobile ${RELEASE_VERSION}" --notes "Current version: ${RELEASE_VERSION}. Android phone interface, touch player, Live TV, sports, SplitScreen and profiles."
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "${GITHUB_SHA}" --title "BruniO Mobile ${RELEASE_VERSION}" --notes "Current version: ${RELEASE_VERSION}. Anime season ordering and episode source matching."
           gh release upload "$TAG" "${RELEASE_APK}" update.json --clobber
 
       - name: Update permanent latest channel
+        if: ${{ github.ref == 'refs/heads/main' }}
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_VERSION: ${{ steps.prepare.outputs.version }}

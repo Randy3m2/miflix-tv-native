@@ -46,6 +46,7 @@ internal object BrunioPartyWire {
             type = type,
             metaId = cloudId,
             metaType = type,
+            videoId = if (season != null && episode != null) "$cloudId:s${season}e$episode" else cloudId,
             season = season,
             episode = episode,
             title = source["title"]?.jsonPrimitive?.contentOrNull.orEmpty(),

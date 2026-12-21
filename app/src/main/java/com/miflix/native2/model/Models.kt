@@ -71,7 +71,9 @@ data class EpisodeSummary(
     val rating: Double,
     val airDate: String,
     val absoluteEpisodeRP102: Int = 0,
-    val runtimeMinutesRP150: Int = 0
+    val runtimeMinutesRP150: Int = 0,
+    val displaySeason: Int = season,
+    val displayEpisode: Int = episode
 )
 
 data class StreamChoice(

@@ -737,6 +737,46 @@ class TmdbRepository internal constructor(var token:String,private val fetchRP14
         }.awaitAll().flatten().distinctBy { it.cloudId }.take(limit)
     }
 
+    private val animeLayouts = java.util.concurrent.ConcurrentHashMap<Int, AnimeSeasonLayout>()
+    internal fun displayEpisode(showId: Int, season: Int, episode: Int): Pair<Int, Int> =
+        animeLayouts[showId]?.coordinate(season, episode) ?: (season to episode)
+
+    internal fun displaySeason(showId: Int, season: Int, episode: Int): Int =
+        if (AbsoluteEpisodeRP102.enabled(showId)) 1 else displayEpisode(showId, season, episode).first
+
+    internal fun usesAnimeLayout(showId: Int): Boolean = animeLayouts.containsKey(showId)
+
+    internal suspend fun browseSeason(item: MediaSummary, season: Int): List<EpisodeSummary> {
+        val layout = animeLayouts[item.id] ?: run {
+            // Populate the mapping if this screen was entered directly from a saved episode.
+            if (item.type == "series") details(item)
+            animeLayouts[item.id]
+        }
+        return if (layout == null) season(item.id, season)
+        else if (season !in 1..layout.counts.size) emptyList()
+        else season(item.id, 1).filter { it.displaySeason == season }
+    }
+
+    private suspend fun animeLayout(showId: Int, details: JSONObject): AnimeSeasonLayout? {
+        if (AbsoluteEpisodeRP102.enabled(showId)) return null
+        val seasons = details.optInt("number_of_seasons")
+        val episodes = details.optInt("number_of_episodes")
+        AnimeSeasonLayout.known(showId, seasons, episodes)?.let { return it }
+        val genres = details.optJSONArray("genres")
+        val animation = (0 until (genres?.length() ?: 0)).any { genres?.optJSONObject(it)?.optInt("id") == 16 }
+        if (seasons != 1 || episodes !in 2..1000 || !animation || details.optString("original_language") != "ja") return null
+        // A provider error or an ambiguous alternative must leave the canonical catalog intact.
+        return try {
+            kotlinx.coroutines.withTimeoutOrNull(3500L) {
+                val index = get("/tv/$showId/episode_groups")
+                val groups = AnimeSeasonLayout.groupIds(index, episodes).map { id ->
+                    AnimeSeasonLayout.fromAiredGroups(get("/tv/episode_group/$id"), episodes)
+                }.filterNotNull().distinct()
+                groups.singleOrNull()
+            }
+        } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+    }
+
     private val detailCache=linkedMapOf<String,Pair<Long,MediaDetails>>()
     suspend fun details(item: MediaSummary): MediaDetails {
         val detailKey="$language:${item.cloudId}"
@@ -787,6 +827,10 @@ class TmdbRepository internal constructor(var token:String,private val fetchRP14
         val logoRows=(0 until (logos?.length() ?: 0)).mapNotNull {logos?.optJSONObject(it)}
         val logo=logoRows.sortedBy {if(it.optString("iso_639_1")==language.substringBefore('-')) 0 else 1}.firstOrNull()?.optString("file_path")?.let {image(it,"w500")}
 
+        val displayLayout = if (kind == "tv") animeLayout(item.id, j) else null
+        if (displayLayout != null) animeLayouts[item.id] = displayLayout
+        else if (kind == "tv") animeLayouts.remove(item.id)
+
         return MediaDetails(
             summary = item,
             imdbId = imdb?.takeIf { it.isNotBlank() },
@@ -796,7 +840,7 @@ class TmdbRepository internal constructor(var token:String,private val fetchRP14
             cinematographers = j.optJSONObject("credits")?.optJSONArray("crew")?.let {a -> (0 until a.length()).map {a.getJSONObject(it)}.filter {it.optString("job")=="Director of Photography"}.map {it.optString("name")}.distinct()} ?: emptyList(),
             directors = j.optJSONObject("credits")?.optJSONArray("crew")?.let {a -> (0 until a.length()).map {a.getJSONObject(it)}.filter {it.optString("job")=="Director"}.map {it.optString("name")}.distinct()} ?: emptyList(),
             genres = genres,
-            seasonCount = if(kind=="tv" && AbsoluteEpisodeRP102.enabled(item.id)) 1 else j.optInt("number_of_seasons", 0),
+            seasonCount = displayLayout?.counts?.size ?: if(kind=="tv" && AbsoluteEpisodeRP102.enabled(item.id)) 1 else j.optInt("number_of_seasons", 0),
             releaseInfo = release.take(4).ifBlank { item.year },
             releaseDate = release,
             originCountry = origin,
@@ -811,7 +855,9 @@ class TmdbRepository internal constructor(var token:String,private val fetchRP14
     private val absoluteLockRP102=Mutex()
     private val absoluteCacheRP102=linkedMapOf<String,Pair<Long,List<EpisodeSummary>>>()
     suspend fun season(showId:Int,season:Int):List<EpisodeSummary> =
-        if(AbsoluteEpisodeRP102.enabled(showId) && season>0) completeAnimeRP102(showId) else rawSeasonRP102(showId,season)
+        if(AbsoluteEpisodeRP102.enabled(showId) && season>0) completeAnimeRP102(showId) else rawSeasonRP102(showId,season).let { rows ->
+            animeLayouts[showId]?.let { layout -> rows.map(layout::decorate) } ?: rows
+        }
 
     private suspend fun completeAnimeRP102(showId:Int):List<EpisodeSummary> = absoluteLockRP102.withLock {
         val locale=language

@@ -1108,7 +1108,10 @@ fun DetailsScreen(state: AppState, onBack: () -> Unit) {
                     val playLabel=when {
                         state.selectedUpcoming -> if(item.cloudId in state.favorites) tr("✓ Te avisaremos","✓ Reminder set") else tr("Avisarme","Notify me")
                         item.type=="movie" && (saved?.percent ?: 0.0) in 1.0..95.0 -> tr("Reanudar","Resume")+" · "+formatPosition(saved?.position ?: 0)
-                        item.type=="series" && canResume -> tr("Continuar","Continue")+" · S${saved?.season} E${saved?.episode}"
+                        item.type=="series" && canResume -> {
+                            val display=saved?.let {state.tmdb.displayEpisode(item.id,it.season,it.episode)}
+                            tr("Continuar","Continue")+" · S${display?.first} E${display?.second}"
+                        }
                         else -> tr("Reproducir","Play")
                     }
                     Column(verticalArrangement=Arrangement.spacedBy(5.dp)) {
@@ -2521,25 +2524,45 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
     val mobilePlayer=LocalMobileBrunioRP133.current
     val showNextEpisodePreview=!mini && state.appForeground && !request.live && request.item.type=="series" && request.momentEndMs<=0 && state.watchParty==null && !randomMode && queueNext==null && !previewDismissedRP167 && !paused && playerMenu==null && !showEpisodes && !showQueue && !showPartyActions && !showAccessRequests && !quickReactions && state.sourceSelection==null && playbackError==null && upcoming!=null && com.miflix.native2.data.NextPreviewPolicyRP167.visible(positionMs,durationMs,segments.outro?.startMs ?: -1,ended) && !statsOpenRP95
     val tvNextEpisodePreview=showNextEpisodePreview && !mobilePlayer
+    val skipSegmentsVisibleRP257=!state.easyModeRP79 && request.momentEndMs<=0 && !ended && !showEpisodes && !showQueue && !showPartyActions && !showAccessRequests && playerMenu==null && !quickReactions && state.sourceSelection==null && state.partyRole != PartyRole.GUEST && durationMs > 0
+    val introSegmentRP257=segments.intro?.takeIf { it.endMs <= durationMs && positionMs >= it.startMs && positionMs < it.endMs }
+    val creditsSegmentRP257=segments.outro?.takeIf { it.startMs < durationMs && positionMs >= it.startMs && positionMs < it.endMs }
+    val postSceneRP151=segments.postCredits?.takeIf {it.startMs in 1 until durationMs && it.endMs<=durationMs}
+    val tvCreditsNextRP257=!mobilePlayer && !mini && state.appForeground && request.item.type=="series" && !request.live &&
+        playbackError==null && !statsOpenRP95 && skipSegmentsVisibleRP257 && creditsSegmentRP257!=null &&
+        (introSegmentRP257==null || introDismissed) && !(postSceneRP151!=null && positionMs<postSceneRP151.startMs)
+    val tvEndActionRP257=tvNextEpisodePreview || tvCreditsNextRP257
+    val creditsFocusRP257=remember(request.playbackId) { FocusRequester() }
+    var creditsFocusedRP257 by remember(request.playbackId) { mutableStateOf(false) }
+    val previewVisibleRP257 by rememberUpdatedState(tvNextEpisodePreview)
+    // An appearance owns initial focus once. The preview wins if both actions appear together.
+    LaunchedEffect(request.playbackId,tvCreditsNextRP257) {
+        if(tvCreditsNextRP257 && !previewVisibleRP257) {
+            repeat(4) {
+                withFrameNanos { }
+                if(previewVisibleRP257 || runCatching { creditsFocusRP257.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+            }
+        }
+    }
     var nextEpisodePreviewFocused by remember(tvNextEpisodePreview,request.playbackId) {mutableStateOf(false)}
-    LaunchedEffect(firstFrame,playerMenu,statsOpenRP95,tvNextEpisodePreview) {
-        if(firstFrame && playerMenu==null && !statsOpenRP95 && !tvNextEpisodePreview) {
+    LaunchedEffect(firstFrame,playerMenu,statsOpenRP95,tvEndActionRP257) {
+        if(firstFrame && playerMenu==null && !statsOpenRP95 && !tvEndActionRP257) {
             withFrameNanos { }
             runCatching {if(controlsVisible) restoreControlRP163() else surfaceFocus.requestFocus()}
         }
     }
 
     // Explicit timer also covers controls holding focus on TV remotes.
-    LaunchedEffect(player, controlInteraction, showEpisodes, showQueue, showPartyActions, showAccessRequests, state.sourceSelection, playerMenu, paused, ended, playbackError, mini, statsOpenRP95, tvNextEpisodePreview) {
+    LaunchedEffect(player, controlInteraction, showEpisodes, showQueue, showPartyActions, showAccessRequests, state.sourceSelection, playerMenu, paused, ended, playbackError, mini, statsOpenRP95, tvEndActionRP257) {
         if (!statsOpenRP95 && !mini && playbackError==null && !paused && !ended && playerMenu == null && !quickReactions && !showEpisodes && !showQueue && !showPartyActions && !showAccessRequests && state.sourceSelection == null) {
             delay(3000)
             controlsVisible = false
-            if(!tvNextEpisodePreview) runCatching { surfaceFocus.requestFocus() }
+            if(!tvEndActionRP257) runCatching { surfaceFocus.requestFocus() }
         }
     }
 
-    LaunchedEffect(firstFrame,controlsVisible, showEpisodes, showQueue, showPartyActions, showAccessRequests, playerMenu, state.sourceSelection, pauseSynopsis, pauseInfoDismissed, ended, playbackError, mini, statsOpenRP95, tvNextEpisodePreview) {
-        if(!tvNextEpisodePreview && !statsOpenRP95 && firstFrame && !mini && playbackError==null && controlsVisible && (!pauseSynopsis || pauseInfoDismissed) && !ended && !showEpisodes && !showQueue && !showPartyActions && !showAccessRequests && playerMenu == null && !quickReactions && state.sourceSelection == null) {
+    LaunchedEffect(firstFrame,controlsVisible, showEpisodes, showQueue, showPartyActions, showAccessRequests, playerMenu, state.sourceSelection, pauseSynopsis, pauseInfoDismissed, ended, playbackError, mini, statsOpenRP95, tvEndActionRP257) {
+        if(!tvEndActionRP257 && !statsOpenRP95 && firstFrame && !mini && playbackError==null && controlsVisible && (!pauseSynopsis || pauseInfoDismissed) && !ended && !showEpisodes && !showQueue && !showPartyActions && !showAccessRequests && playerMenu == null && !quickReactions && state.sourceSelection == null) {
             withFrameNanos { }; runCatching { restoreControlRP163() }
         }
     }
@@ -2611,7 +2634,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                 }
             }
             true
-        } else if (tvNextEpisodePreview && nextEpisodePreviewFocused && code in listOf(
+        } else if (((tvNextEpisodePreview && nextEpisodePreviewFocused) || (tvCreditsNextRP257 && creditsFocusedRP257)) && code in listOf(
             android.view.KeyEvent.KEYCODE_DPAD_CENTER,android.view.KeyEvent.KEYCODE_ENTER,android.view.KeyEvent.KEYCODE_NUMPAD_ENTER,
             android.view.KeyEvent.KEYCODE_DPAD_UP,android.view.KeyEvent.KEYCODE_DPAD_DOWN,
             android.view.KeyEvent.KEYCODE_DPAD_LEFT,android.view.KeyEvent.KEYCODE_DPAD_RIGHT
@@ -2879,7 +2902,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                 Column(Modifier.align(Alignment.CenterStart).padding(60.dp).widthIn(max=680.dp)) {
                     Text(tr("Estás viendo","You're watching"),color=Muted,fontSize=18.sp, lineHeight=22.sp)
                     Text(request.item.title,color=Color.White,fontSize=38.sp, lineHeight=45.sp,fontWeight=FontWeight.Bold)
-                    if(request.item.type == "series") Text("S${request.season} E${request.episode} · ${episodeInfo?.title.orEmpty()}",color=Color.White,fontSize=22.sp, lineHeight=26.sp)
+                    if(request.item.type == "series") Text("S${episodeInfo?.displaySeason ?: request.season} E${episodeInfo?.displayEpisode ?: request.episode} · ${episodeInfo?.title.orEmpty()}",color=Color.White,fontSize=22.sp, lineHeight=26.sp)
                     Spacer(Modifier.height(14.dp))
                     Text(episodeInfo?.overview?.takeIf { it.isNotBlank() } ?: request.item.overview,color=Color(0xFFE0E0E0),fontSize=19.sp, lineHeight=23.sp,maxLines=5)
                 }
@@ -2901,19 +2924,19 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                 Text(if(request.live || durationMs <= 0) remainingText else "${tr("Finaliza","Ends")} · "+com.miflix.native2.player.PlaybackClockRP63.format(clockNow+((durationMs-positionMs).coerceAtLeast(0)/speed.coerceAtLeast(0.1f)).toLong()),color=Color(0xFFE0E0E0),fontSize=19.sp, lineHeight=23.sp)
             }
         }
-        val postSceneRP151=segments.postCredits?.takeIf {it.startMs in 1 until durationMs && it.endMs<=durationMs}
         if(!request.live && !postNoticeDismissedRP151 && postSceneRP151!=null && positionMs<postSceneRP151.startMs && (positionMs>=durationMs-300_000L || segments.outro?.let {positionMs>=it.startMs}==true) && !mini && playerMenu==null && !showPartyActions && !showEpisodes) {
             Row(Modifier.align(Alignment.TopEnd).padding(24.dp).background(Color(0xf0191725),RoundedCornerShape(18.dp)).padding(14.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {
                 Column {Text(tr("No te vayas todavía","Stay for one more scene"),color=Color.White,fontSize=18.sp);Text(tr("Hay una escena después de los créditos","There is a post-credits scene"),color=Accent,fontSize=13.sp)}
                 FocusButton(tr("Entendido","Got it")) {postNoticeDismissedRP151=true}
             }
         }
-        if(!state.easyModeRP79 && request.momentEndMs<=0 && !ended && !showEpisodes && !showQueue && !showPartyActions && !showAccessRequests && playerMenu==null && !quickReactions && state.sourceSelection==null && state.partyRole != PartyRole.GUEST && durationMs > 0) {
-            val intro = segments.intro?.takeIf { it.endMs <= durationMs && positionMs >= it.startMs && positionMs < it.endMs }
-            val credits = segments.outro?.takeIf { it.startMs < durationMs && positionMs >= it.startMs && positionMs < it.endMs }
+        if(skipSegmentsVisibleRP257) {
+            val intro = introSegmentRP257
+            val credits = creditsSegmentRP257
             if(intro != null || credits != null) Box(Modifier.align(Alignment.BottomEnd).padding(end=30.dp,bottom=100.dp)) {
                 if(intro != null && !introDismissed) SkipIntroDialog(com.miflix.native2.data.SkipFillPolicyRP191.fraction(positionMs,intro.startMs,intro.endMs),{ introDismissed=true;player.seekTo(intro.endMs) }) { introDismissed=true }
-                else if(credits != null) SegmentSkipButtonRP191(if(postSceneRP151!=null && positionMs<postSceneRP151.startMs) tr("Ir a escena poscréditos","Go to post-credits scene") else tr("Saltar créditos","Skip Credits"),com.miflix.native2.data.SkipFillPolicyRP191.fraction(positionMs,credits.startMs,credits.endMs.coerceAtMost(durationMs))) {
+                else if(credits != null) SegmentSkipButtonRP191(if(postSceneRP151!=null && positionMs<postSceneRP151.startMs) tr("Ir a escena poscréditos","Go to post-credits scene") else tr("Saltar créditos","Skip Credits"),com.miflix.native2.data.SkipFillPolicyRP191.fraction(positionMs,credits.startMs,credits.endMs.coerceAtMost(durationMs)),
+                    modifier=if(tvCreditsNextRP257) Modifier.focusRequester(creditsFocusRP257).onFocusChanged { creditsFocusedRP257=it.isFocused } else Modifier) {
                     val skipTo = credits.endMs.coerceAtMost(durationMs)
                     val post = postSceneRP151?.startMs?.takeIf { it > positionMs }
                     if (post != null) {
@@ -2959,7 +2982,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             Column(Modifier.width(580.dp).background(Color(0xFA101010),RoundedCornerShape(24.dp)).padding(30.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
                 Text(tr("Terminaste este episodio","Episode finished").takeIf {request.item.type=="series"} ?: tr("Terminó la reproducción","Playback ended"),color=Color.White,fontSize=30.sp)
                 upcoming?.let {next ->
-                    Text("${tr("Siguiente","Next")}: S${next.season} · E${next.episode}",color=Muted,fontSize=22.sp)
+                    Text("${tr("Siguiente","Next")}: S${next.displaySeason} · E${next.displayEpisode}",color=Muted,fontSize=22.sp)
                     FocusButton(tr("Siguiente episodio","Next episode")+if(state.autoplayNext && !cancelAutoplay) " · ${countdown}s" else "",
                         modifier=Modifier.fillMaxWidth().heightIn(min=64.dp).focusRequester(endFocusRP89),primary=true) {
                         cancelAutoplay=true;state.launch {state.socialAction {state.playNext(request,next)}}
@@ -3004,7 +3027,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                             }
                         }
                         val hidden=state.hideEpisodeSpoilersRP20(request.item,next)
-                        Text("${tr("Siguiente","Next")}: S${next.season} E${next.episode} · ${if(hidden) tr("No visto","Not watched") else next.title}",color=Muted)
+                        Text("${tr("Siguiente","Next")}: S${next.displaySeason} E${next.displayEpisode} · ${if(hidden) tr("No visto","Not watched") else next.title}",color=Muted)
                         Text(if(hidden) tr("Sinopsis oculta para evitar spoilers","Synopsis hidden to avoid spoilers") else next.overview,color=Color.White,fontSize=15.sp,lineHeight=20.sp,maxLines=4)
                         FlowRow(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                             FocusButton(if(state.autoplayNext && !cancelAutoplay) "${tr("Siguiente episodio","Next episode")} · ${countdown}s" else tr("Siguiente episodio","Next episode"),modifier=Modifier.focusRequester(nextFocus),primary=true) { cancelAutoplay=true; state.launch { state.playNext(request,next) } }
@@ -3148,7 +3171,7 @@ private fun EpisodeListRow(ep: EpisodeSummary, active: Boolean, hidden: Boolean,
         EpisodeArtwork(ep,hidden,Modifier.width(150.dp).height(84.dp).clip(RoundedCornerShape(8.dp)))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text("${if(ep.absoluteEpisodeRP102>0) "E${ep.absoluteEpisodeRP102}" else "S${ep.season} E${ep.episode}"} · ${if(hidden) tr("No visto","Not watched") else ep.title}", color = if (focused) Color.White else Color.White, fontSize = 14.sp, lineHeight=17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text("${if(ep.absoluteEpisodeRP102>0) "E${ep.absoluteEpisodeRP102}" else "S${ep.displaySeason} E${ep.displayEpisode}"} · ${if(hidden) tr("No visto","Not watched") else ep.title}", color = if (focused) Color.White else Color.White, fontSize = 14.sp, lineHeight=17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             Text(if(hidden) tr("Sinopsis oculta para evitar spoilers","Synopsis hidden to avoid spoilers") else ep.overview, color = if (focused) Color.White.copy(alpha=.8f) else Muted, fontSize = 11.sp, lineHeight=13.sp, maxLines = 2)
         }
         if (active) Text(tr("ACTUAL","NOW"), color = if (focused) Color.White else Color.White, fontSize = 10.sp, lineHeight=12.sp, fontWeight = FontWeight.Black)
@@ -3216,7 +3239,7 @@ internal fun EpisodeCard(ep: EpisodeSummary, hidden: Boolean, onLongClick: () ->
             if(watchedRP85) Text(tr("✓ Visto","✓ Watched"),color=Color.White,fontSize=if(largeRP85) 18.sp else 13.sp,
                 modifier=Modifier.align(Alignment.TopEnd).padding(10.dp).background(Color(0xD9000000),RoundedCornerShape(20.dp)).padding(horizontal=12.dp,vertical=7.dp))
             Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                Text(if(ep.absoluteEpisodeRP102>0) "E${ep.absoluteEpisodeRP102}" else "S${ep.season} · E${ep.episode}",color=Color(0xFFE1E1E1),fontSize=11.sp)
+                Text(if(ep.absoluteEpisodeRP102>0) "E${ep.absoluteEpisodeRP102}" else "S${ep.displaySeason} · E${ep.displayEpisode}",color=Color(0xFFE1E1E1),fontSize=11.sp)
                 Text(if(hidden) tr("No visto","Not watched") else ep.title,color=Color.White,fontSize=if(largeRP85) 22.sp else 17.sp,lineHeight=if(largeRP85) 27.sp else 20.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 Text(if(hidden) tr("Mantén pulsado para ver las opciones","Hold for episode options") else ep.overview.ifBlank {tr("Sin sinopsis disponible","Synopsis unavailable")},
                     color=Color(0xFFE7E7E7),fontSize=if(largeRP85) 16.sp else 12.sp,lineHeight=if(largeRP85) 21.sp else 16.sp,maxLines=3,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)

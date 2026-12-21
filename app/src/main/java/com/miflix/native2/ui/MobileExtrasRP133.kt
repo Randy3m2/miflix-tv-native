@@ -99,7 +99,7 @@ internal fun MobileEpisodesRP133(state:AppState,request:PlayerRequest,close:()->
         }
         LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             items(state.episodes,key={"${it.season}:${it.episode}"}) {ep->
-                MobileButtonRP133("${if(state.episodeWatched(request.item,ep)) "✓ " else ""}E${ep.absoluteEpisodeRP102.takeIf {it>0} ?: ep.episode} · ${ep.title}",modifier=Modifier.fillMaxWidth(),selected=ep.season==request.season && ep.episode==request.episode) {
+                MobileButtonRP133("${if(state.episodeWatched(request.item,ep)) "✓ " else ""}E${ep.absoluteEpisodeRP102.takeIf {it>0} ?: ep.displayEpisode} · ${ep.title}",modifier=Modifier.fillMaxWidth(),selected=ep.season==request.season && ep.episode==request.episode) {
                     close();state.launch {state.switchPlayerEpisode(ep)}
                 }
             }

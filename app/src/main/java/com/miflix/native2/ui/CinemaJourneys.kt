@@ -95,7 +95,7 @@ private fun JourneyEpisodes(state:AppState,entry:JourneyEntry,exit:()->Unit,back
     var loading by remember {mutableStateOf(true)};var message by remember {mutableStateOf("")}
     LaunchedEffect(entry.cloud,season,retry) {
         loading=true;message=""
-        try {val detail=state.tmdb.details(entry.summary());seasons=detail.seasonCount.coerceAtLeast(1);rows=state.tmdb.season(entry.id,season)}
+        try {val detail=state.tmdb.details(entry.summary());seasons=detail.seasonCount.coerceAtLeast(1);rows=state.tmdb.browseSeason(entry.summary(),season)}
         catch(e:CancellationException) {throw e} catch(_:Exception) {message=tr("No se pudieron cargar episodios.","Could not load episodes.")}
         loading=false
     }
@@ -107,7 +107,7 @@ private fun JourneyEpisodes(state:AppState,entry:JourneyEntry,exit:()->Unit,back
             val watched=state.episodeWatched(entry.summary(),ep)
             Row(Modifier.fillMaxWidth().background(Panel,RoundedCornerShape(16.dp)).padding(10.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                 AsyncImage(ep.still,null,Modifier.width(94.dp).height(58.dp),contentScale=ContentScale.Crop)
-                FocusButton((if(watched) "✓ " else "○ ")+"S${ep.season} E${ep.episode} · ${ep.title}",modifier=Modifier.weight(1f)) {
+                FocusButton((if(watched) "✓ " else "○ ")+"S${ep.displaySeason} E${ep.displayEpisode} · ${ep.title}",modifier=Modifier.weight(1f)) {
                 val today=java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.US).format(java.util.Date())
                 if(ep.airDate.isBlank() || ep.airDate>today) state.error=tr("Este episodio todavía no está disponible.","This episode is not available yet.") else {
                 exit();state.launch {val media=state.tmdb.byCloudId(entry.cloud) ?: entry.summary();state.open(media);if(state.selected?.cloudId==entry.cloud) state.playEpisode(ep)}

@@ -373,6 +373,8 @@ def main() -> None:
     patch_v221_party(output)
     from patch_v221_player_sources import apply as patch_v221_player_sources
     patch_v221_player_sources(output)
+    from patch_anime_numbering import apply as patch_anime_numbering
+    patch_anime_numbering(output)
     from patch_v220_multiview import apply as patch_v220_multiview
     patch_v220_multiview(output)
     from patch_v221_multiview import apply as patch_v221_multiview

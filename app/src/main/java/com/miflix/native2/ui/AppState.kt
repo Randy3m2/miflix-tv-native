@@ -597,12 +597,12 @@ class AppState(context: Context) {
         val imdb=d.imdbId ?: throw IllegalStateException(tr("IMDb no disponible","IMDb unavailable"))
         var started: PlayerRequest?=null
         playResolved(item,imdb,entry.season,entry.episode,resumeOverride=0,onStarted={ newRequest ->
-            if(owner==queueKey()) { started=newRequest;selected=item;details=d;currentSeason=if(com.miflix.native2.data.AbsoluteEpisodeRP102.enabled(item.id) && item.type=="series") 1 else entry.season;removeQueued(entry.id) }
+            if(owner==queueKey()) { started=newRequest;selected=item;details=d;currentSeason=tmdb.displaySeason(item.id,entry.season,entry.episode);removeQueued(entry.id) }
         })
         val active=started ?: return
         if(partyRole==PartyRole.HOST) hostPartyUpdate(active,0L,true)
         if(item.type=="series") {
-            val rows=runCatching { tmdb.season(item.id,entry.season) }.getOrDefault(emptyList())
+            val rows=runCatching { tmdb.browseSeason(item,tmdb.displaySeason(item.id,entry.season,entry.episode)) }.getOrDefault(emptyList())
             if(owner==queueKey() && playerRequest?.playbackId==active.playbackId) { episodes.clear();episodes.addAll(rows) }
         }
         } finally { queueStarting=false }
@@ -742,12 +742,14 @@ class AppState(context: Context) {
     suspend fun nextEpisode(req: PlayerRequest): EpisodeSummary? {
         if(req.live || req.item.type != "series") return null
         val today = java.text.SimpleDateFormat("yyyy-MM-dd",Locale.US).format(java.util.Date())
+        tmdb.details(req.item) // Resolve any presentation-only anime season layout.
         val current = tmdb.season(req.item.id,req.season)
         if(com.miflix.native2.data.AbsoluteEpisodeRP102.enabled(req.item.id)) {
             val index=current.indexOfFirst {it.season==req.season && it.episode==req.episode}
             return if(index<0) null else current.drop(index+1).firstOrNull {it.airDate.isNotBlank() && it.airDate<=today}
         }
         current.firstOrNull { it.episode > req.episode && it.airDate.isNotBlank() && it.airDate <= today }?.let { return it }
+        if (tmdb.usesAnimeLayout(req.item.id)) return null // All canonical episodes were in current.
         val count = tmdb.details(req.item).seasonCount
         if(req.season < count) return tmdb.season(req.item.id,req.season+1).firstOrNull { it.airDate.isNotBlank() && it.airDate <= today }
         return null
@@ -762,9 +764,10 @@ class AppState(context: Context) {
         val detail=tmdb.details(req.item)
         if(!valid()) return
         val imdb=detail.imdbId ?: return
-        val rows=tmdb.season(req.item.id,ep.season)
+        val browsingSeason=tmdb.displaySeason(req.item.id,ep.season,ep.episode)
+        val rows=tmdb.browseSeason(req.item,browsingSeason)
         if(!valid()) return
-        selected=req.item;details=detail;currentSeason=if(com.miflix.native2.data.AbsoluteEpisodeRP102.enabled(req.item.id)) 1 else ep.season
+        selected=req.item;details=detail;currentSeason=browsingSeason
         episodes.clear();episodes.addAll(rows)
         playResolved(req.item,imdb,ep.season,ep.episode,resumeOverride=0)
     }
@@ -1688,6 +1691,14 @@ class AppState(context: Context) {
             // DBZ is ALWAYS S1:absolute at the provider boundary; never query saga seasons first.
             return fetchCanonicalSourcesRP102(item,imdb,target.first,target.second,onProviderFailure,onBatch)
         }
+        if (item.type == "series") {
+            // Playback IDs are TMDB-canonical. Many IMDb providers use the aired-season order.
+            val canonical = season to episode
+            val display = tmdb.displayEpisode(item.id, season, episode)
+            if (display != canonical) return com.miflix.native2.data.withAnimeEpisodeFallback(canonical, display) { target ->
+                fetchCanonicalSourcesRP102(item,imdb,target.first,target.second,onProviderFailure,onBatch)
+            }
+        }
         val normal=fetchCanonicalSourcesRP102(item,imdb,season,episode,onProviderFailure,onBatch)
         if(normal.isNotEmpty() || item.type!="series" || !com.miflix.native2.data.AbsoluteEpisodeRP102.enabled(item.id)) return normal
         val absolute=tmdb.absoluteNumberRP102(item.id,season,episode) ?: return normal
@@ -2154,9 +2165,10 @@ class AppState(context: Context) {
             if(playerRequest?.playbackId!=next.playbackId || selected?.cloudId!=next.item.cloudId) return@runCatching
             details=info
             if(next.item.type=="series") {
-                val rows=tmdb.season(next.item.id,next.season.coerceAtLeast(1))
+                val browsingSeason=tmdb.displaySeason(next.item.id,next.season.coerceAtLeast(1),next.episode)
+                val rows=tmdb.browseSeason(next.item,browsingSeason)
                 if(playerRequest?.playbackId==next.playbackId && selected?.cloudId==next.item.cloudId) {
-                    currentSeason=if(com.miflix.native2.data.AbsoluteEpisodeRP102.enabled(next.item.id)) 1 else next.season.coerceAtLeast(1);episodes.replaceWith(rows)
+                    currentSeason=browsingSeason;episodes.replaceWith(rows)
                 }
             }
         }}
@@ -3331,7 +3343,7 @@ class AppState(context: Context) {
             details=loaded
             val today=java.text.SimpleDateFormat("yyyy-MM-dd",Locale.US).format(java.util.Date())
             if(loaded.releaseDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))  ) selectedUpcoming=loaded.releaseDate>today
-            if(item.type=="series" && loaded.seasonCount>0) loadSeason(if(easyModeRP79) (progress[item.cloudId]?.season ?: 1).coerceIn(1,loaded.seasonCount) else 1)
+            if(item.type=="series" && loaded.seasonCount>0) loadSeason(if(easyModeRP79) progress[item.cloudId]?.let { tmdb.displaySeason(item.id,it.season,it.episode) }?.coerceIn(1,loaded.seasonCount) ?: 1 else 1)
         } catch(e: CancellationException) { throw e } catch(e: Exception) { if(ticket==detailsEpoch) error=e.message }
     }
 
@@ -3349,7 +3361,7 @@ class AppState(context: Context) {
         currentSeason = season
         episodes.clear()
         try {
-            val rows = tmdb.season(item.id, season)
+            val rows = tmdb.browseSeason(item, season)
             if(selected?.cloudId == item.cloudId && currentSeason == season) episodes.replaceWith(rows)
         } catch(e: CancellationException) { throw e }
         catch(e: Exception) { if(selected?.cloudId == item.cloudId && currentSeason == season) error=e.message }
@@ -3582,7 +3594,7 @@ class AppState(context: Context) {
                 for(number in 1..detail.seasonCount) {
                     val seasonKey="${tmdb.language}:${candidate.id}:$number"
                     val episodes=tirsoSeasonsRP182[seasonKey]?.takeIf {System.currentTimeMillis()-it.first<6*60*60*1000L}?.second
-                        ?: tmdb.season(candidate.id,number).sortedBy {it.absoluteEpisodeRP102.takeIf {n->n>0} ?: it.episode}.also {rows ->
+                        ?: tmdb.browseSeason(candidate,number).sortedBy {it.absoluteEpisodeRP102.takeIf {n->n>0} ?: it.episode}.also {rows ->
                             if(tirsoSeasonsRP182.size>=64) tirsoSeasonsRP182.remove(tirsoSeasonsRP182.keys.first())
                             tirsoSeasonsRP182[seasonKey]=System.currentTimeMillis() to rows
                         }
@@ -3596,9 +3608,12 @@ class AppState(context: Context) {
             val account=session?.userId
             val nativeEnabled=account!=null && nativeStore.enabled(account)
             val sources=if(nativeEnabled && nativeOnlyRP75) resolvePlaybackSources(candidate,imdb,season,episode).take(1)
-                else (if(easyModeRP79) easyStreamsRP79 else streamRepo).firstSourceRP182(
-                    imdb,candidate.type,coordinates.first,coordinates.second,candidate.year,streamSizeBytes,candidate.title)
-                    .ifEmpty {if(nativeEnabled) resolvePlaybackSources(candidate,imdb,season,episode).take(1) else emptyList()}
+                else com.miflix.native2.data.withAnimeEpisodeFallback(
+                    coordinates,tmdb.displayEpisode(candidate.id,coordinates.first,coordinates.second)
+                ) { target ->
+                    (if(easyModeRP79) easyStreamsRP79 else streamRepo).firstSourceRP182(
+                        imdb,candidate.type,target.first,target.second,candidate.year,streamSizeBytes,candidate.title)
+                }.ifEmpty {if(nativeEnabled) resolvePlaybackSources(candidate,imdb,season,episode).take(1) else emptyList()}
             if(sources.isEmpty()) {tirsoVerifiedRP180.remove(key);return false}
             if(tirsoVerifiedRP180.size>=48) tirsoVerifiedRP180.remove(tirsoVerifiedRP180.keys.first())
             tirsoVerifiedRP180[key]=TirsoTargetRP181(candidate,detail,season,episode,title,sources,System.currentTimeMillis())
@@ -4062,8 +4077,15 @@ class AppState(context: Context) {
         val rows=playbackSubtitleJobs[subtitleKey(req.item,req.season,req.episode)]?.await().orEmpty()
         if(rows.isNotEmpty()) return rows
         val imdb=details?.takeIf { selected?.cloudId==req.item.cloudId }?.imdbId ?: tmdb.details(req.item).imdbId ?: return emptyList()
-        val target=providerEpisodeRP107(req.item,req.season,req.episode)
-        return subtitleRepo.resolve(imdb,req.item.type,target.first,target.second,req.stream,preferredLanguage=subtitleLanguage)
+        return lookupEpisodeSubtitles(req.item,imdb,req.season,req.episode,req.stream,subtitleLanguage)
+    }
+    private suspend fun lookupEpisodeSubtitles(item: MediaSummary, imdb: String, season: Int, episode: Int,
+        stream: StreamChoice?, preferredLanguage: String): List<SubtitleChoice> {
+        val canonical=providerEpisodeRP107(item,season,episode)
+        val display=tmdb.displayEpisode(item.id,canonical.first,canonical.second)
+        return com.miflix.native2.data.withAnimeEpisodeFallback(canonical,display) { target ->
+            subtitleRepo.resolve(imdb,item.type,target.first,target.second,stream,preferredLanguage=preferredLanguage)
+        }
     }
 
     private suspend fun playResolved(item: MediaSummary, imdb: String, season: Int, episode: Int, resumeOverride: Long? = null, selectedStream: StreamChoice? = null, fallbackStreams: List<StreamChoice> = emptyList(), onStarted: ((PlayerRequest) -> Unit)? = null) = latestPlaybackRP87.run {
@@ -4128,8 +4150,7 @@ class AppState(context: Context) {
         // Subtitle services must not gate opening the video. Keep late results for the CC menu.
         val subsJob = playbackSubtitleJobs.getOrPut(subtitleKey) { appScope.async {
             if(easyModeRP79) emptyList() else runCatching {
-                val target=providerEpisodeRP107(item,season,episode)
-                subtitleRepo.resolve(imdb,item.type,target.first,target.second,null,preferredLanguage=preferredSubtitleRP78)
+                lookupEpisodeSubtitles(item,imdb,season,episode,null,preferredSubtitleRP78)
             }.getOrDefault(emptyList())
         } }
         runCatching {
@@ -4187,7 +4208,7 @@ class AppState(context: Context) {
         val account=session;val profile=activeProfile.id
         fun valid()=session?.userId==account?.userId && activeProfile.id==profile
         val today=java.time.LocalDate.now().toString()
-        val rows=tmdb.season(item.id,season).filter {(com.miflix.native2.data.AbsoluteEpisodeRP102.enabled(item.id) || it.season==season) && it.episode>0 && it.airDate.isNotBlank() && it.airDate<=today}
+        val rows=tmdb.browseSeason(item,season).filter { it.episode>0 && it.airDate.isNotBlank() && it.airDate<=today}
         if(!valid()) return
         require(rows.isNotEmpty()) {tr("Esta temporada no tiene episodios estrenados.","This season has no released episodes.")}
         profileSyncMutex.lock()
@@ -4419,10 +4440,11 @@ class AppState(context: Context) {
             if(!valid()) return
             val detail=tmdb.details(item)
             if(!valid()) return
-            val eps=if(item.type=="series") tmdb.season(item.id,remote.season.coerceAtLeast(1)) else emptyList()
+            val browsingSeason=tmdb.displaySeason(item.id,remote.season.coerceAtLeast(1),remote.episode)
+            val eps=if(item.type=="series") tmdb.browseSeason(item,browsingSeason) else emptyList()
             if(!valid()) return
             selected=item; details=detail
-            if(item.type=="series") { currentSeason=if(com.miflix.native2.data.AbsoluteEpisodeRP102.enabled(item.id)) 1 else remote.season.coerceAtLeast(1); episodes.clear(); episodes.addAll(eps) }
+            if(item.type=="series") { currentSeason=browsingSeason; episodes.clear(); episodes.addAll(eps) }
             val imdb=detail.imdbId ?: return
             playResolved(item,imdb,remote.season,remote.episode,remote.positionMs)
         } finally { if(switchingPartyEpoch==epoch) switchingPartyEpoch=null }

@@ -32,7 +32,7 @@ import com.miflix.native2.model.EpisodeSummary
   Row(horizontalArrangement=Arrangement.spacedBy(14.dp)) {
    AsyncImage(next.still ?: poster,null,Modifier.width(if(mobile) 105.dp else 150.dp).height(92.dp).clip(RoundedCornerShape(10.dp)),contentScale=ContentScale.Crop)
    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-    Text("S${next.season} · E${next.episode}  ${next.title}",color=Color.White,fontSize=18.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
+    Text("S${next.displaySeason} · E${next.displayEpisode}  ${next.title}",color=Color.White,fontSize=18.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
     Text(next.overview.ifBlank {tr("El siguiente episodio está listo.","Your next episode is ready.")},color=Muted,fontSize=13.sp,maxLines=3,overflow=TextOverflow.Ellipsis)
    }
   }
@@ -45,7 +45,7 @@ import com.miflix.native2.model.EpisodeSummary
    LaunchedEffect(next.season,next.episode) {
     repeat(4) {
      withFrameNanos { }
-     if(playNextFocus.requestFocus()) return@LaunchedEffect
+     if(runCatching { playNextFocus.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
     }
    }
    Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {FocusButton(tr("Ver siguiente","Play next"),modifier=Modifier.focusRequester(playNextFocus),primary=true,onClick=play);FocusButton(tr("Episodios","Episodes"),onClick=episodes);FocusButton(tr("Ocultar","Hide"),onClick=dismiss)}

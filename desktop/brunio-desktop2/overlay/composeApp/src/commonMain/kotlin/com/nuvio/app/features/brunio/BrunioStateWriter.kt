@@ -74,8 +74,9 @@ internal object BrunioStateWriter {
         val (user, profile) = context(profileIndex)
         val parent = Regex("tmdb:(?:movie|series):[0-9]+").find(entry.parentMetaId)
             ?.value ?: return@withLock
-        val season = entry.seasonNumber?.takeIf { it > 0 }
-        val episode = entry.episodeNumber?.takeIf { it > 0 }
+        val canonical = BrunioEpisodeNumbering.canonical(entry.videoId)
+        val season = canonical?.season ?: entry.seasonNumber?.takeIf { it > 0 }
+        val episode = canonical?.episode ?: entry.episodeNumber?.takeIf { it > 0 }
         val episodeKey = if (season != null && episode != null)
             "$parent:s${season}e$episode" else parent
         val position = entry.lastPositionMs.coerceAtLeast(0L) / 1000.0
@@ -123,8 +124,9 @@ internal object BrunioStateWriter {
         entries.forEach { item ->
             val parent = Regex("tmdb:(?:movie|series):[0-9]+").find(item.parentMetaId)?.value
                 ?: return@forEach
-            val season = item.seasonNumber?.takeIf { it > 0 }
-            val episode = item.episodeNumber?.takeIf { it > 0 }
+            val canonical = BrunioEpisodeNumbering.canonical(item.videoId)
+            val season = canonical?.season ?: item.seasonNumber?.takeIf { it > 0 }
+            val episode = canonical?.episode ?: item.episodeNumber?.takeIf { it > 0 }
             if (season != null && episode != null) {
                 progress.remove("$parent:s${season}e$episode")
                 if (progress[parent]?.let { (it as? JsonObject)?.get("season") as? JsonPrimitive }

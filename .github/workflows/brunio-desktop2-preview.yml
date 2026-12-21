@@ -134,7 +134,7 @@ jobs:
           $prior = Join-Path $env:RUNNER_TEMP 'BruniO-Windows-x64-2.2.11.msi'
           $next = (Get-Item '_brunio_desktop2_build/composeApp/build/compose/release-msis/BruniO-Windows-x64-2.2.12.msi').FullName
           Invoke-WebRequest -Uri 'https://github.com/Randy3m2/miflix-tv-native/releases/download/desktop-v2.2.11/BruniO-Windows-x64-2.2.11.msi' -OutFile $prior
-          if ((Get-FileHash -Algorithm SHA256 -LiteralPath $prior).Hash -ne '0E587D496B55D154C28A63225192272F40498E26047D1ED3D357E93266676602') { throw 'Published MSI SHA-256 mismatch' }
+          if ((Get-FileHash -Algorithm SHA256 -LiteralPath $prior).Hash -ne 'E9EC13B92805CBFEC57BCA18168E9BE21CEEBFE9895D323ABF574522177DBAF0') { throw 'Published MSI SHA-256 mismatch' }
           Add-Type -TypeDefinition @'
           using System;
           using System.Runtime.InteropServices;

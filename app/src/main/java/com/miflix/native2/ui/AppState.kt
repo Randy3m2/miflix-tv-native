@@ -16,6 +16,7 @@ import kotlinx.coroutines.CancellationException
 import com.miflix.native2.data.LocalStore
 import com.miflix.native2.data.PairingRepository
 import com.miflix.native2.data.StreamRepository
+import com.miflix.native2.data.SourceLookupResultRP258
 import com.miflix.native2.data.SubtitleRepository
 import com.miflix.native2.data.SupabaseRepository
 import com.miflix.native2.data.TmdbRepository
@@ -476,7 +477,6 @@ class AppState(context: Context) {
         invalidatePlaybackWork()
     }
     private fun invalidatePlaybackWork() {
-        detailsSourceResults.clear()
         discardPreparedVideoRP91()
         sourceWarmupJobRP90?.cancel();sourceWarmupJobRP90=null;sourceWarmupKeyRP90=null
         latestPlaybackRP87.cancel()
@@ -1401,9 +1401,8 @@ class AppState(context: Context) {
     private var sourceWarmupKeyRP90:PlaybackCacheKey?=null
     private class SourceLookup {
         val batches=MutableStateFlow<List<StreamChoice>>(emptyList())
-        lateinit var result:Deferred<List<StreamChoice>>
+        lateinit var result:Deferred<SourceLookupResultRP258<StreamChoice>>
     }
-    private val detailsSourceResults=mutableMapOf<PlaybackCacheKey,List<StreamChoice>>()
     private val sourceLookups=linkedMapOf<PlaybackCacheKey,SourceLookup>()
 
     private fun cancelSourceLookups() {
@@ -1615,7 +1614,6 @@ class AppState(context: Context) {
         discardPreparedVideoRP91()
     }
     internal fun leaveDetailsWarmupRP90(cloudId:String) {
-        detailsSourceResults.clear()
         if(screen!=Screen.PLAYER || playerRequest?.let {preparedMatchRP91(it)}==null) discardPreparedVideoRP91()
         if(screen!=Screen.DETAILS && screen!=Screen.PLAYER && selected?.cloudId==cloudId && playbackLoading?.item?.cloudId==cloudId) invalidatePlaybackWork()
     }
@@ -1623,10 +1621,10 @@ class AppState(context: Context) {
     private fun playbackCacheKey(item: MediaSummary,imdb: String,season: Int,episode: Int)=PlaybackCacheKey(
         session?.userId,activeProfile.id,item.cloudId,imdb,season,episode,item.year,item.title,
         streamRepo.manifests().toList(),nativeSourceEnabled,nativeRevision,nativeOnlyRP75,nativeSpanishOnlyRP77,nativeSizeAscendingRP77,streamSizeBytes,audioLanguage,secondaryAudioLanguageRP62,easyModeRP79)
-    private suspend fun resolvePlaybackSources(item: MediaSummary,imdb: String,season: Int,episode: Int,onBatch:(suspend (List<StreamChoice>)->Unit)?=null):List<StreamChoice> {
+    private suspend fun resolvePlaybackSources(item: MediaSummary,imdb: String,season: Int,episode: Int,onBatch:(suspend (List<StreamChoice>)->Unit)?=null, onIncomplete:(()->Unit)?=null):List<StreamChoice> {
         val key=playbackCacheKey(item,imdb,season,episode)
         if(sourceWarmupKeyRP90!=null && sourceWarmupKeyRP90!=key) sourceWarmupJobRP90?.cancel()
-        return resolveCachedSourcesRP90(item,imdb,season,episode,onBatch)
+        return resolveCachedSourcesRP90(item,imdb,season,episode,onBatch,onIncomplete)
     }
     private suspend fun sortPlaybackRowsRP92(rows:List<StreamChoice>,item:MediaSummary?=null):List<StreamChoice> {
         val audio=audioLanguage;val secondary=secondaryAudioLanguageRP62;val order=sourceProviderOrderRP2()
@@ -1637,7 +1635,7 @@ class AppState(context: Context) {
         }
     }
     private suspend fun resolveCachedSourcesRP90(item: MediaSummary,imdb: String,season: Int,episode: Int,
-        onBatch:(suspend (List<StreamChoice>)->Unit)?=null):List<StreamChoice> {
+        onBatch:(suspend (List<StreamChoice>)->Unit)?=null,onIncomplete:(()->Unit)?=null):List<StreamChoice> {
         val key=playbackCacheKey(item,imdb,season,episode)
         if(appContext.packageName=="com.brunio.mobile" || easyModeRP79) return playbackCacheMutex.withLock {
             playbackLinkCache.get(key)?.let {return@withLock sortPlaybackRowsRP92(it)}
@@ -1651,7 +1649,7 @@ class AppState(context: Context) {
             session.result=appScope.async(start=kotlinx.coroutines.CoroutineStart.LAZY) {
                 try {
                     var complete=true
-                    val streams=withTimeoutOrNull(20_000L) {
+                    val streams=withTimeoutOrNull(SourceLookupResultRP258.TV_DEADLINE_MS) {
                         fetchPlaybackSources(item,imdb,season,episode,onProviderFailure={complete=false}) { batch ->
                             session.batches.update { it+batch }
                         }
@@ -1659,11 +1657,12 @@ class AppState(context: Context) {
                     if(streams==null) {
                         val available=sortPlaybackRowsRP92(session.batches.value,item)
                         if(available.isEmpty()) throw java.io.IOException(tr("La búsqueda de enlaces agotó el tiempo.","Source lookup timed out."))
-                        return@async available
+                        return@async SourceLookupResultRP258(available,complete=false)
                     }
-                    if(complete && streams.isNotEmpty() && sourceLookups[key]===session && key==playbackCacheKey(item,imdb,season,episode))
-                        playbackLinkCache.put(key,streams)
-                    streams
+                    val outcome=SourceLookupResultRP258(streams,complete)
+                    if(sourceLookups[key]===session && key==playbackCacheKey(item,imdb,season,episode))
+                        outcome.cacheIfComplete(playbackLinkCache,key)
+                    outcome
                 } finally {
                     if(sourceLookups[key]===session) sourceLookups.remove(key)
                 }
@@ -1671,11 +1670,16 @@ class AppState(context: Context) {
             session
         }
         lookup.result.start()
-        if(onBatch==null) return lookup.result.await()
+        suspend fun outcomeRows():List<StreamChoice> {
+            val outcome=lookup.result.await()
+            if(!outcome.complete) onIncomplete?.invoke()
+            return outcome.rows
+        }
+        if(onBatch==null) return outcomeRows()
         return coroutineScope {
             val updates=launch {lookup.batches.collect {if(it.isNotEmpty()) onBatch(it)}}
             try {
-                lookup.result.await()
+                outcomeRows()
             } finally {
                 updates.cancel()
             }
@@ -3702,19 +3706,8 @@ class AppState(context: Context) {
         fun current()=sourceSelection?.takeIf {it.workGeneration==ticket.generation && it.workSequence==ticket.sequence && valid()}
         val progressive=appContext.packageName!="com.brunio.mobile" && !easyModeRP79
         val initial=SourceSelection(item,imdb,season,episode,emptyList(),resumeMs,ticket.generation,ticket.sequence,loading=true)
-        val detailsKey=if(progressive && screen==Screen.DETAILS && selected?.cloudId==item.cloudId)
-            playbackCacheKey(item,imdb,season,episode) else null
-        val previous=detailsKey?.let(detailsSourceResults::get)
-        if(!previous.isNullOrEmpty()) {
-            busyMessage=null
-            error=null
-            sourceSelection=initial.copy(streams=previous,loading=false)
-            return@run
-        }
-        fun rememberResults(links: List<StreamChoice>) {
-            if(detailsKey!=null && links.isNotEmpty() && screen==Screen.DETAILS && selected?.cloudId==item.cloudId &&
-                detailsKey==playbackCacheKey(item,imdb,season,episode)) detailsSourceResults[detailsKey]=links
-        }
+        // Only the bounded shared cache may reuse completed lookups. A partial result
+        // remains visible in this picker but must not suppress a later provider retry.
         sourceSelection=initial.takeIf {progressive}
         busyMessage=if(progressive) null else tr("Buscando todos los enlaces…","Finding all playback links…")
         error=null
@@ -3728,22 +3721,22 @@ class AppState(context: Context) {
             val onBatch: (suspend (List<StreamChoice>) -> Unit)? = if(progressive) {
                 { rows -> publish(rows,true) }
             } else null
-            val links=resolvePlaybackSources(item,imdb,season,episode,onBatch)
+            var incomplete=false
+            val links=resolvePlaybackSources(item,imdb,season,episode,onBatch,onIncomplete={incomplete=true})
             if(!valid() || (progressive && current()==null)) return@run
             if(links.isEmpty()) {
                 sourceSelection=null
-                error=tr("No hay enlaces que cumplan los filtros. Revisa Size Limit en Settings.","No links match your filters. Check Size Limit in Settings.")
+                error=if(incomplete) tr("Algunas fuentes no respondieron. Actualiza los enlaces e inténtalo de nuevo.","Some sources did not respond. Refresh links and try again.")
+                    else tr("No hay enlaces que cumplan los filtros. Revisa Size Limit en Settings.","No links match your filters. Check Size Limit in Settings.")
             } else {
-                if(progressive) publish(links,false)
+                if(progressive) sourceSelection=current()?.copy(streams=links,loading=false,incomplete=incomplete)
                 else sourceSelection=initial.copy(streams=links,loading=false)
-                rememberResults(sourceSelection?.streams.orEmpty())
             }
         } catch(e:CancellationException) {throw e} catch(e:Exception) {
             if(valid() && (!progressive || current()!=null)) {
                 if(results.isEmpty()) {sourceSelection=null;error=e.message}
                 else {
-                    publish(emptyList(),false)
-                    rememberResults(sourceSelection?.streams.orEmpty())
+                    sourceSelection=current()?.copy(streams=results.values.toList(),loading=false,incomplete=true)
                 }
             }
         } finally {
@@ -3768,7 +3761,6 @@ class AppState(context: Context) {
             val key=playbackCacheKey(selection.item,selection.imdb,selection.season,selection.episode)
             sourceLookups.remove(key)?.result?.cancel()
             playbackLinkCache.remove(key)
-            detailsSourceResults.remove(key)
             nativeSources.invalidate()
         }
         if(playbackWork.current(ticket))
@@ -5008,7 +5000,8 @@ data class SourceSelection(
     val resumeMs: Long? = null,
     val workGeneration: Long = -1,
     val workSequence: Long = -1,
-    val loading: Boolean = false
+    val loading: Boolean = false,
+    val incomplete: Boolean = false
 )
 
 internal fun partyTargetPosition(room: com.miflix.native2.model.WatchParty, now: Long = System.currentTimeMillis()): Long =

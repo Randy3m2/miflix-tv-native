@@ -3332,6 +3332,7 @@ fun SourcePickerOverlay(state: AppState, selection: SourceSelection) {
                     items(addonNames,key={it}) {name ->FocusButton(name,primary=addonFilter==name) {addonFilter=name}}
                 }
                 if(selection.loading) Text(tr("Buscando enlaces…","Looking for links…"),color=Muted,fontSize=14.sp)
+                else if(selection.incomplete) Text(tr("Algunas fuentes no respondieron. Actualiza los enlaces para volver a consultarlas.","Some sources did not respond. Refresh links to query them again."),color=Muted,fontSize=14.sp)
                 else if(visibleStreams.isEmpty()) Text(tr("Este add-on no devolvió enlaces para este título.","This add-on returned no links for this title."),color=Muted,fontSize=14.sp)
                 Spacer(Modifier.height(10.dp))
                 LazyColumn(Modifier.weight(1f),state=linkScroll,verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 30.dp)) {

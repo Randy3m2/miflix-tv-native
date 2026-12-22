@@ -3276,7 +3276,11 @@ private fun formatPosition(ms: Long): String {
 @Composable
 fun SourcePickerOverlay(state: AppState, selection: SourceSelection) {
     var addonFilter by remember(selection.item.cloudId,selection.season,selection.episode) {mutableStateOf("")}
-    val groups=com.miflix.native2.data.SourcePickerGroupingRP259.groups(state.orderedSourceAddonsRP2(),selection.streams)
+    val groups=com.miflix.native2.data.SourcePickerGroupingRP259.groups(state.orderedSourceAddonsRP2(),selection.streams).toMutableList()
+    val nativeId = com.miflix.native2.data.TvSourceLookup.NATIVE
+    if (nativeId in selection.providerReports && groups.none { it.id == nativeId }) {
+        groups.add(com.miflix.native2.data.SourcePickerGroupingRP259.Group(nativeId, "BruniO Native"))
+    }
     val filteredStreams=com.miflix.native2.data.SourcePickerGroupingRP259.filtered(selection.streams,addonFilter)
     val pages=remember(selection.workGeneration,selection.workSequence) {mutableStateMapOf<String,Int>()}
     val sizes=state.sourcePageSizesRP12()
@@ -3336,9 +3340,9 @@ fun SourcePickerOverlay(state: AppState, selection: SourceSelection) {
                     item {FocusButton("All",primary=addonFilter.isBlank()) {addonFilter=""}}
                     items(groups,key={it.id}) {group ->FocusButton(group.label,primary=addonFilter==group.id) {addonFilter=group.id}}
                 }
-                if(selection.loading) Text(tr("Buscando enlaces…","Looking for links…"),color=Muted,fontSize=14.sp)
-                else if(selection.incomplete) Text(tr("Algunas fuentes no respondieron. Actualiza los enlaces para volver a consultarlas.","Some sources did not respond. Refresh links to query them again."),color=Muted,fontSize=14.sp)
-                else if(visibleStreams.isEmpty()) Text(tr("Este add-on no devolvió enlaces para este título.","This add-on returned no links for this title."),color=Muted,fontSize=14.sp)
+                val status = sourceProviderStatus(selection, addonFilter, groups, visibleStreams.size)
+                if (status.isNotBlank()) Text(status, color=Muted, fontSize=14.sp, lineHeight=18.sp,
+                    maxLines=3, overflow=TextOverflow.Ellipsis)
                 Spacer(Modifier.height(10.dp))
                 LazyColumn(Modifier.weight(1f),state=linkScroll,verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 30.dp)) {
                     items(visibleStreams.size,key={index -> com.miflix.native2.data.SourcePaginationRP12.key(visibleStreams[index])}) { index ->

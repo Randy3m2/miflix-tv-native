@@ -2,6 +2,9 @@ package com.miflix.native2.data
 
 import com.miflix.native2.model.StreamChoice
 import com.miflix.native2.model.SubtitleChoice
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -81,37 +84,68 @@ class StreamRepository internal constructor(initialManifestUrl:String,
         manifestUrls.remove(value.trim().replace("|","%7C"))
     }
 
+    // TV records every provider independently and ranks the combined rows only once.
+    internal suspend fun resolveForTv(
+        lookup: TvSourceLookup, imdbId: String, type: String, season: Int, episode: Int,
+        movieYear: String?, maxBytes: Long, movieTitle: String?
+    ): List<StreamChoice> = coroutineScope {
+        val manifests = manifestUrls.toList()
+        check(manifests.isNotEmpty()) { "No stream add-on is configured" }
+        manifests.mapIndexed { index, manifest ->
+            async {
+                val key = SourcePickerGroupingRP259.installedKey(AddonPriorityRP2.id(manifest))
+                lookup.provider(key) { timeout ->
+                    readBatch(manifest, index, imdbId, type, season, episode, movieYear,
+                        maxBytes, movieTitle, timeout, checkManifest = false, requireStreams = true)
+                }
+            }
+        }.awaitAll().flatten()
+    }
+
+    private suspend fun readBatch(
+        manifest: String, index: Int, imdbId: String, type: String, season: Int, episode: Int,
+        movieYear: String?, maxBytes: Long, movieTitle: String?, timeout: Int,
+        checkManifest: Boolean, requireStreams: Boolean = false
+    ): ProviderBatch = withContext(Dispatchers.Default) {
+        val raw = resolveOne(manifest, index, imdbId, type, season, episode, timeoutMs = timeout,
+            checkManifest = checkManifest, requireStreams = requireStreams)
+        val allowed = StreamFilters.matcher(type, movieYear, maxBytes, movieTitle)
+        val context = currentCoroutineContext()
+        val accepted = raw.filterIndexed { i, row ->
+            if (i % 32 == 0) context.ensureActive()
+            allowed(row)
+        }
+        val unknownSize = if (maxBytes > 0)
+            raw.count { StreamOrdering.bytes(it) <= 0 && !StreamFilters.allowsUnknownSize(it) } else 0
+        val torrents = torrentCounts[manifest] ?: 0
+        statuses[manifest] = "Returned: ${raw.size} · Available: ${accepted.size}" +
+            (if (unknownSize > 0) " · Hidden (unknown size): $unknownSize" else "") +
+            (if (torrents > 0) " · Torrents ignored: $torrents" else "")
+        ProviderBatch(accepted, raw.size, torrents)
+    }
+
     suspend fun resolve(imdbId: String, type: String, season: Int = 0, episode: Int = 0, movieYear: String? = null, maxBytes: Long = 0, movieTitle: String? = null, preferredAudio: String = "", onProviderFailure: (() -> Unit)? = null, onBatch: (suspend (List<StreamChoice>) -> Unit)? = null): List<StreamChoice> = coroutineScope {
         val manifests = manifestUrls.toList()
         if (manifests.isEmpty()) throw IllegalStateException("No stream add-on is configured")
         val rows = manifests.mapIndexed { index,manifest ->
             async {
-                val batch:List<StreamChoice>? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                    try {
-                        val raw=resolveOne(manifest,index,imdbId,type,season,episode,
-                            timeoutMs=if(onBatch==null) 8000 else 15000,checkManifest=onBatch==null)
-                        val accepted=raw.filter {StreamFilters.allowed(it,type,movieYear,maxBytes,movieTitle)}
-                        val unknownSize=if(maxBytes>0) raw.count {StreamOrdering.bytes(it)<=0 && !StreamFilters.allowsUnknownSize(it)} else 0
-                        statuses[manifest]="Returned: ${raw.size} · Available: ${accepted.size}"+
-                            (if(unknownSize>0) " · Hidden (unknown size): $unknownSize" else "")+
-                            (if((torrentCounts[manifest] ?: 0)>0) " · Torrents ignored: ${torrentCounts[manifest]}" else "")
-                        accepted
-                    } catch(e:kotlinx.coroutines.CancellationException) {throw e} catch(e:Exception) {
-                        val configured=statuses[manifest]=="Configuration required"
-                        statuses[manifest]=if(configured) "Configuration required" else
-                            if(e is AddonHttpFailureRP12) "HTTP ${e.status}" else if(e is HttpFailure) "HTTP ${e.status}" else "Request failed"
-                        null
-                    }
+                val batch = try {
+                    readBatch(manifest, index, imdbId, type, season, episode, movieYear, maxBytes,
+                        movieTitle, if (onBatch == null) 8000 else 15000, checkManifest = onBatch == null).rows
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    val configured = statuses[manifest] == "Configuration required"
+                    statuses[manifest] = if (configured) "Configuration required" else
+                        if (e is AddonHttpFailureRP12) "HTTP ${e.status}" else if (e is HttpFailure) "HTTP ${e.status}" else "Request failed"
+                    null
                 }
-                if(batch==null) onProviderFailure?.invoke()
-                else if(batch.isNotEmpty()) onBatch?.invoke(batch)
+                if (batch == null) onProviderFailure?.invoke()
+                else if (batch.isNotEmpty()) onBatch?.invoke(batch)
                 batch.orEmpty()
             }
         }.awaitAll().flatten()
-
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            StreamOrdering.sorted(rows,preferredAudio)
-        }
+        withContext(Dispatchers.Default) { StreamOrdering.sorted(rows, preferredAudio) }
     }
 
     /** Availability probe: two providers at a time, stop at the first accepted direct source. */
@@ -142,7 +176,7 @@ class StreamRepository internal constructor(initialManifestUrl:String,
     }
 
     private suspend fun resolveOne(manifest: String, index:Int, imdbId: String, type: String, season: Int, episode: Int,
-        maxAccepted:Int=Int.MAX_VALUE,timeoutMs:Int=8000,checkManifest:Boolean=true,accept:(StreamChoice)->Boolean={true}): List<StreamChoice> = coroutineScope {
+        maxAccepted:Int=Int.MAX_VALUE,timeoutMs:Int=8000,checkManifest:Boolean=true,requireStreams:Boolean=false,accept:(StreamChoice)->Boolean={true}): List<StreamChoice> = coroutineScope {
         val base = manifest.removeSuffix("/manifest.json")
         val stremioType = if (type == "series") "series" else "movie"
         val mediaId = if (stremioType == "series") "$imdbId:$season:$episode" else imdbId
@@ -155,7 +189,8 @@ class StreamRepository internal constructor(initialManifestUrl:String,
         if(manifestInfo?.await()?.streams==false) return@coroutineScope emptyList()
         val addonName = label(manifest,index)
         val addonId = AddonPriorityRP2.id(manifest)
-        val a = json.optJSONArray("streams") ?: return@coroutineScope emptyList()
+        val a = if (requireStreams) json.getJSONArray("streams")
+            else json.optJSONArray("streams") ?: return@coroutineScope emptyList()
         val context=kotlinx.coroutines.currentCoroutineContext()
         torrentCounts[manifest]=if(maxAccepted!=Int.MAX_VALUE) 0 else (0 until a.length()).count {i ->
             if(i%32==0) context.ensureActive()

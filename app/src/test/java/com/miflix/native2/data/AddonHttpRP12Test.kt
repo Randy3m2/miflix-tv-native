@@ -25,7 +25,8 @@ class AddonHttpRP12Test {
             val started=System.nanoTime()
             val failure=runCatching {AddonHttpRP12.text(server.url("/slow"),250)}.exceptionOrNull()
             val elapsedMs=TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-started)
-            assertNotNull(failure)
+            assertTrue(failure is AddonTransportFailure)
+            assertEquals(SourceProviderReport.State.TIMEOUT, (failure as AddonTransportFailure).reason)
             assertTrue("The slow endpoint was not reached",server.slowSeen.await(1,TimeUnit.SECONDS))
             assertTrue("Request did not honor its deadline: $elapsedMs ms",elapsedMs<2000)
         }

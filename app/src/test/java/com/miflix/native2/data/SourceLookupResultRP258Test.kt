@@ -7,18 +7,18 @@ import java.io.IOException
 
 class SourceLookupResultRP258Test {
     @Test fun incompleteRowsAreDisplayedButNeverCachedAsComplete() {
-        val cache = PlaybackLinkCache<String, List<String>>(4) { 100L }
+        val cache = PlaybackLinkCache<String, SourceLookupResultRP258<String>>(4) { 100L }
         val partial = SourceLookupResultRP258(listOf("fast"), complete = false)
         partial.cacheIfComplete(cache, "movie")
         assertEquals(listOf("fast"), partial.rows)
         assertNull(cache.get("movie"))
         SourceLookupResultRP258(listOf("fast", "slow"), complete = true)
             .cacheIfComplete(cache, "movie")
-        assertEquals(listOf("fast", "slow"), cache.get("movie"))
+        assertEquals(listOf("fast", "slow"), cache.get("movie")?.rows)
     }
 
     @Test fun emptyCompleteSearchIsNotCached() {
-        val cache = PlaybackLinkCache<String, List<String>>(4) { 100L }
+        val cache = PlaybackLinkCache<String, SourceLookupResultRP258<String>>(4) { 100L }
         SourceLookupResultRP258(emptyList<String>(), complete = true).cacheIfComplete(cache, "movie")
         assertNull(cache.get("movie"))
     }
@@ -31,7 +31,7 @@ class SourceLookupResultRP258Test {
             """{"streams":[{"name":"$label","title":"Test 1080p","url":"https://video.test/$label"}]}"""
         }
         repo.addManifest("https://slow.test/manifest.json")
-        val cache = PlaybackLinkCache<String, List<String>>(4) { 100L }
+        val cache = PlaybackLinkCache<String, SourceLookupResultRP258<String>>(4) { 100L }
         suspend fun lookup(): SourceLookupResultRP258<String> {
             var complete = true
             val rows = repo.resolve("tt1", "movie", onProviderFailure = { complete = false }) {}
@@ -48,6 +48,6 @@ class SourceLookupResultRP258Test {
         assertTrue(second.complete)
         assertEquals(setOf("fast", "slow"), second.rows.toSet())
         second.cacheIfComplete(cache, "movie")
-        assertEquals(setOf("fast", "slow"), cache.get("movie")!!.toSet())
+        assertEquals(setOf("fast", "slow"), cache.get("movie")!!.rows.toSet())
     }
 }

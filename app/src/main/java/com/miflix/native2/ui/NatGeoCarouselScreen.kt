@@ -168,7 +168,10 @@ internal fun ContentCarouselRow(
     val posterScroll = rememberLazyListState(initialFirstVisibleItemIndex=index+1)
 
     // A page can replace the trailing spacer without changing the selected index.
-    LaunchedEffect(shelfId,index,rowTitles.size,loadMore!=null) {
+    LaunchedEffect(shelfId,rowTitles.size,loadMore!=null) {
+        posterScroll.scrollToItem(index+1)
+    }
+    LaunchedEffect(index) {
         if(titles.isNotEmpty() && (posterScroll.firstVisibleItemIndex != index+1 || posterScroll.firstVisibleItemScrollOffset != 0)) {
             posterScroll.animateScrollToItem(index+1)
         }

@@ -1987,13 +1987,14 @@ class AppState(context: Context) {
     val favorites = mutableStateListOf<String>()
     var myListLoading by mutableStateOf(false)
     var myListMessage by mutableStateOf("")
-    private val myListTitles=mutableStateListOf<MediaSummary>()
+    private val myListBuffer=mutableStateListOf<MediaSummary>()
+    internal val myListTitles:List<MediaSummary> get()=myListRows(myListKey)
     private var myListOwner by mutableStateOf("")
     private var myListGeneration=0
     private val myListCache=mutableMapOf<String,MediaSummary>()
     internal val myListKey get()=favoriteOwnerRP164()
     internal fun myListRows(owner:String):List<MediaSummary> =
-        if(owner==myListOwner && owner==myListKey) myListTitles.toList() else emptyList()
+        if(owner==myListOwner && owner==myListKey) myListBuffer.toList() else emptyList()
 
     // Each screen supplies its own window. Ignore late responses from a previous profile.
     suspend fun loadMyListPage(owner:String,ids:List<String>) = coroutineScope {
@@ -2001,7 +2002,7 @@ class AppState(context: Context) {
         if(myListOwner!=owner) {
             myListOwner=owner
             myListCache.clear()
-            myListTitles.clear()
+            myListBuffer.clear()
         }
         val generation=++myListGeneration
         fun current()=generation==myListGeneration && owner==myListKey
@@ -2022,7 +2023,7 @@ class AppState(context: Context) {
                 } else null
             }
             val visible=if(kidsMode) tmdb.kidsFilter(ordered) else ordered
-            if(current() && visible!=myListTitles.toList()) myListTitles.replaceWith(visible)
+            if(current() && visible!=myListBuffer.toList()) myListBuffer.replaceWith(visible)
         }
         try {
             if(missing.isEmpty()) publish()
@@ -3425,6 +3426,7 @@ class AppState(context: Context) {
     internal val homePositionsRP165=mutableMapOf<String,HomePositionRP165>()
     var openCalendarWidgetRP164 by mutableStateOf(false)
     var favoritesSyncMessageRP164 by mutableStateOf("")
+    private var lastFavoritesOwnerRP261:String?=null
     private val favoriteSaveJobsRP164=mutableMapOf<String,kotlinx.coroutines.Job>()
     private fun favoriteOwnerRP164()="${session?.userId ?: "local"}:${activeProfile.id}"
     private fun pendingFavoritesRP164(owner:String):Map<String,Boolean> {
@@ -3438,7 +3440,8 @@ class AppState(context: Context) {
     private fun applyFavoritesRP164(owner:String,server:Collection<String>) {
         if(owner!=favoriteOwnerRP164()) return
         val merged=com.miflix.native2.data.FavoriteSyncRP164.merge(server,pendingFavoritesRP164(owner))
-        if(merged==favorites.toList() && playbackPrefs.contains("favorites_snapshot_rp164:$owner")) return
+        if(lastFavoritesOwnerRP261==owner && merged==favorites.toList()) return
+        lastFavoritesOwnerRP261=owner
         favorites.replaceWith(merged)
         playbackPrefs.edit().putString("favorites_snapshot_rp164:$owner",org.json.JSONArray(merged).toString()).apply()
         configureReleaseAlertsRP164()

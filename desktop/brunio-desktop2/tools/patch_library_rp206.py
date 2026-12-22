@@ -52,11 +52,3 @@ def apply(root: Path) -> None:
 
     fun ensureLoaded() {
 ''')
-    cloud = root / "composeApp/src/commonMain/kotlin/com/nuvio/app/features/brunio/BrunioCloud.kt"
-    once(cloud,
-         '''        LibraryRepository.applyBrunioSnapshot(BrunioMediaStateWire.favoriteItems(state))
-        WatchProgressRepository.applyBrunioSnapshot''',
-         '''        val favorites = BrunioMediaStateWire.favoriteItems(state)
-        LibraryRepository.applyBrunioSnapshot(favorites)
-        BrunioLibraryHydrator.refresh(index, favorites)
-        WatchProgressRepository.applyBrunioSnapshot''')

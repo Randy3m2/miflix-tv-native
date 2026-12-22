@@ -42,10 +42,16 @@ def apply(root: Path) -> None:
         if (!snapshot.hasPendingPush) return''',
          '''        if (BrunioCloud.enabled) {
             if (snapshot.hasPendingPush) {
+                val account = (AuthRepository.state.value as? AuthState.Authenticated)?.userId
+                val profile = BrunioCloud.profileId(snapshot.token.profileId)
                 syncScope.launch {
                     try {
-                        BrunioStateWriter.saveFavorites(snapshot.token.profileId, snapshot.items)
-                        localState.markPushCompleted(snapshot)?.let(::persist)
+                        if (isActiveOperation(snapshot.token) &&
+                            account == (AuthRepository.state.value as? AuthState.Authenticated)?.userId &&
+                            profile == BrunioCloud.profileId(snapshot.token.profileId)
+                        ) syncBrunioFavorites(snapshot.token.profileId, pendingOnly = true)
+                    } catch (error: CancellationException) {
+                        throw error
                     } catch (error: Throwable) {
                         log.e(error) { "Unable to sync BruniO favorites" }
                     }
@@ -54,6 +60,21 @@ def apply(root: Path) -> None:
             return
         }
         if (!snapshot.hasPendingPush) return''')
+
+    screen = app / "features/library/LibraryScreen.kt"
+    once(screen, "    ScreenActivityEffect(scrollToTopRequests) { screenActive ->",
+         '''    ScreenActivityEffect(ProfileRepository.activeProfileId, networkStatusUiState.condition == NetworkCondition.NoInternet) { screenActive ->
+        if (!screenActive || !com.nuvio.app.features.brunio.BrunioCloud.enabled ||
+            networkStatusUiState.condition == NetworkCondition.NoInternet
+        ) return@ScreenActivityEffect
+        val profile = ProfileRepository.activeProfileId
+        while (ProfileRepository.activeProfileId == profile) {
+            LibraryRepository.pullFromServer(profile)
+            kotlinx.coroutines.delay(45_000L)
+        }
+    }
+
+    ScreenActivityEffect(scrollToTopRequests) { screenActive ->''')
 
     progress = app / "features/watchprogress/WatchProgressRepository.kt"
     once(progress, "import com.nuvio.app.features.brunio.BrunioMediaStateWire\n",

@@ -49,6 +49,8 @@ internal object BrunioCloud {
 
     fun accountState(): JsonObject = accountSnapshot ?: JsonObject(emptyMap())
 
+    fun ownsProfiles(userId: String): Boolean = accountUserId == userId && profileProjection != null
+
     fun profileId(profileIndex: Int): String? =
         runCatching { profileProjection?.brunioId(profileIndex) }.getOrNull()
 
@@ -90,8 +92,7 @@ internal object BrunioCloud {
         } else {
             TmdbSettingsRepository.ensureLoaded()
         }
-        val state = loadProfileState(index)
-        LibraryRepository.applyBrunioSnapshot(BrunioMediaStateWire.favoriteItems(state))
+        val state = LibraryRepository.syncBrunioFavorites(index) ?: return
         WatchProgressRepository.applyBrunioSnapshot(BrunioMediaStateWire.progressEntries(state))
     }
 

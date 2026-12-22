@@ -1,0 +1,15 @@
+const assert=require("node:assert/strict"),{sample,billsFor,summarize,readData}=require("../dist/ledger.js");
+const month="2026-12",d=readData(JSON.stringify(sample(month)));
+const initial=billsFor(d,month,"DOP");assert.equal(initial.due,404000);assert.equal(initial.paid,855000);
+assert.equal(initial.done.length,3);assert.equal(billsFor(d,"2027-01","DOP").done.length,0);
+assert.equal(billsFor(d,month,"USD").bills.length,0);
+const gym=initial.pending.find(b=>b.note==="Gimnasio");
+d.entries.push({...gym,id:"gym-payment",date:"2026-12-21",bill_id:gym.id});
+const after=billsFor(d,month,"DOP");
+assert.equal(after.done.length,4);assert.equal(after.due,259000);
+assert.equal(summarize(d,month,"DOP").balance-after.due,1346000);
+d.entries.pop();assert.equal(billsFor(d,month,"DOP").due,404000);
+d.bills.push({...gym,id:"day31",starts:"2026-12-31",ends:"2028-03-31"});
+const last=p=>billsFor(d,p,"DOP").bills.find(b=>b.id==="day31")?.day;
+assert.equal(last("2027-02"),28);assert.equal(last("2028-02"),29);assert.equal(last("2028-03"),31);assert.equal(last("2028-04"),undefined);
+console.log("OK: pagos, meses cortos, fin de serie, saldo proyectado y reversión.");

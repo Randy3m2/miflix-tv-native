@@ -14,9 +14,9 @@ def apply(root):
          '''    suspend fun saveDesktopCollections(profileIndex: Int, payload: kotlinx.serialization.json.JsonElement) =
         writer.withLock {
             require(payload is JsonArray && payload.size <= 200)
-            val (user, profile) = context(profileIndex)
-            val remote = BrunioCloud.loadProfileState(profileIndex)
-            save(user, profile, JsonObject(remote + ("desktopCollections" to payload)))
+            updateProfile(profileIndex) { remote ->
+                JsonObject(remote + ("desktopCollections" to payload))
+            }
         }
 
     suspend fun saveProfiles(payloads: List<ProfilePushPayload>)''')
@@ -69,9 +69,9 @@ def apply(root):
          "import com.nuvio.app.features.collection.CollectionSyncService\n"
          "import com.nuvio.app.features.library.LibraryRepository")
     once(cloud,
-         '''        BrunioLibraryHydrator.refresh(index, favorites)
+         '''        val state = LibraryRepository.syncBrunioFavorites(index) ?: return
         WatchProgressRepository.applyBrunioSnapshot''',
-         '''        BrunioLibraryHydrator.refresh(index, favorites)
+         '''        val state = LibraryRepository.syncBrunioFavorites(index) ?: return
         CollectionRepository.initialize()
         CollectionSyncService.pullFromServer(index)
         CollectionSyncService.startObserving()

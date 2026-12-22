@@ -91,7 +91,9 @@ data class StreamChoice(
     // Local identity of the list entry when materialization replaces its playback URL.
     val sourceUrl: String = "",
     // Manifest host only; never stores configuration tokens or private URL paths.
-    val sourceAddonHost: String = ""
+    val sourceAddonHost: String = "",
+    // Local stable identity of an installed add-on, independent of its display label.
+    val sourceAddonId: String = ""
 )
 
 data class SubtitleChoice(

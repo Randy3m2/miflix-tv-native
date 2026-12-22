@@ -1755,7 +1755,7 @@ class AppState(context: Context) {
         addonLimitRevisionRP7++;invalidatePlaybackWork()
     }
     internal fun sourcePageSizesRP12():Map<String,Int> =
-        streamRepo.manifests().associate {streamRepo.addonLabel(it) to addonLimitRP7(it)}
+        streamRepo.manifests().associate {com.miflix.native2.data.SourcePickerGroupingRP259.installedKey(AddonPriorityRP2.id(it)) to addonLimitRP7(it)}
     private var addonOrderRevision by mutableIntStateOf(0)
     var addonOrderLoading by mutableStateOf(false)
         private set

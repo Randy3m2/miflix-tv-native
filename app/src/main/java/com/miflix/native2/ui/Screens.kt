@@ -3276,16 +3276,21 @@ private fun formatPosition(ms: Long): String {
 @Composable
 fun SourcePickerOverlay(state: AppState, selection: SourceSelection) {
     var addonFilter by remember(selection.item.cloudId,selection.season,selection.episode) {mutableStateOf("")}
-    val addonNames=(state.orderedSourceAddonsRP2().map {it.name}+selection.streams.map {it.addonName.ifBlank {"Add-on"}}).distinct()
-    val filteredStreams=selection.streams.filter {addonFilter.isBlank() || it.addonName.ifBlank {"Add-on"}==addonFilter}
+    val groups=com.miflix.native2.data.SourcePickerGroupingRP259.groups(state.orderedSourceAddonsRP2(),selection.streams)
+    val filteredStreams=com.miflix.native2.data.SourcePickerGroupingRP259.filtered(selection.streams,addonFilter)
     val pages=remember(selection.workGeneration,selection.workSequence) {mutableStateMapOf<String,Int>()}
     val sizes=state.sourcePageSizesRP12()
-    LaunchedEffect(addonNames) {if(addonFilter.isNotBlank() && addonFilter !in addonNames) addonFilter=""}
+    val groupKey=com.miflix.native2.data.SourcePickerGroupingRP259::rowKey
+    // Resolve display metadata independently, without blocking the initial list.
+    LaunchedEffect(selection.workGeneration,selection.workSequence) {
+        state.inspectAddonOrderRP2()
+    }
+    LaunchedEffect(groups) {if(addonFilter.isNotBlank() && groups.none {it.id==addonFilter}) addonFilter=""}
     val firstLink = remember(selection.workGeneration,selection.workSequence) { FocusRequester() }
     val activeRequest=state.playerRequest?.takeIf {it.item.cloudId==selection.item.cloudId &&
         it.season==selection.season && it.episode==selection.episode}
     val playingUrl=activeRequest?.stream?.let {it.sourceUrl.ifBlank {it.url}}
-    val visibleStreams=com.miflix.native2.data.SourcePaginationRP12.visible(filteredStreams,sizes,pages,playingUrl)
+    val visibleStreams=com.miflix.native2.data.SourcePaginationRP12.visible(filteredStreams,sizes,pages,playingUrl,groupBy=groupKey)
     val nextLink=remember {FocusRequester()}
     var nextKey by remember {mutableStateOf<String?>(null)}
     val currentIndex=visibleStreams.indexOfFirst {it.sourceUrl.ifBlank {it.url}==playingUrl}
@@ -3312,7 +3317,7 @@ fun SourcePickerOverlay(state: AppState, selection: SourceSelection) {
         Box(Modifier.fillMaxSize().background(Color.Transparent).padding(20.dp)) {
             Column {
                 Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                    Text("${tr("Enlaces de reproducción","Playback links")} · ${visibleStreams.size} / ${selection.streams.size}", color = Color.White, fontSize = 24.sp, lineHeight=29.sp,
+                    Text("${tr("Enlaces de reproducción","Playback links")} · ${visibleStreams.size} / ${filteredStreams.size}", color = Color.White, fontSize = 24.sp, lineHeight=29.sp,
                         fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                     FocusButton(tr("Actualizar enlaces","Refresh links")) { state.launch { state.refreshPlaybackLinks(selection) } }
@@ -3329,7 +3334,7 @@ fun SourcePickerOverlay(state: AppState, selection: SourceSelection) {
                 if(state.partyRole==PartyRole.GUEST) Text(tr("Este enlace se cambia solo para ti · sigues sincronizado con el host","This link changes only for you · You stay synced with the host"),color=Muted)
                 LazyRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(vertical=10.dp)) {
                     item {FocusButton("All",primary=addonFilter.isBlank()) {addonFilter=""}}
-                    items(addonNames,key={it}) {name ->FocusButton(name,primary=addonFilter==name) {addonFilter=name}}
+                    items(groups,key={it.id}) {group ->FocusButton(group.label,primary=addonFilter==group.id) {addonFilter=group.id}}
                 }
                 if(selection.loading) Text(tr("Buscando enlaces…","Looking for links…"),color=Muted,fontSize=14.sp)
                 else if(selection.incomplete) Text(tr("Algunas fuentes no respondieron. Actualiza los enlaces para volver a consultarlas.","Some sources did not respond. Refresh links to query them again."),color=Muted,fontSize=14.sp)
@@ -3350,10 +3355,10 @@ fun SourcePickerOverlay(state: AppState, selection: SourceSelection) {
                     if(visibleStreams.size<filteredStreams.size) item(key="load-more-sources") {
                         FocusButton(tr("Cargar más enlaces","Load more links"),modifier=Modifier.fillMaxWidth()) {
                             val before=visibleStreams.map {com.miflix.native2.data.SourcePaginationRP12.key(it)}.toSet()
-                            filteredStreams.map {com.miflix.native2.data.SourcePaginationRP12.name(it)}.distinct().forEach {name ->
+                            filteredStreams.map(groupKey).distinct().forEach {name ->
                                 pages[name]=(pages[name] ?: 1)+1
                             }
-                            nextKey=com.miflix.native2.data.SourcePaginationRP12.visible(filteredStreams,sizes,pages,playingUrl)
+                            nextKey=com.miflix.native2.data.SourcePaginationRP12.visible(filteredStreams,sizes,pages,playingUrl,groupBy=groupKey)
                                 .firstOrNull {com.miflix.native2.data.SourcePaginationRP12.key(it) !in before}
                                 ?.let {com.miflix.native2.data.SourcePaginationRP12.key(it)}
                         }

@@ -154,6 +154,7 @@ class StreamRepository internal constructor(initialManifestUrl:String,
         val json=JSONObject(fetch("$base/stream/$stremioType/$mediaId.json",timeoutMs))
         if(manifestInfo?.await()?.streams==false) return@coroutineScope emptyList()
         val addonName = label(manifest,index)
+        val addonId = AddonPriorityRP2.id(manifest)
         val a = json.optJSONArray("streams") ?: return@coroutineScope emptyList()
         val context=kotlinx.coroutines.currentCoroutineContext()
         torrentCounts[manifest]=if(maxAccepted!=Int.MAX_VALUE) 0 else (0 until a.length()).count {i ->
@@ -203,6 +204,7 @@ class StreamRepository internal constructor(initialManifestUrl:String,
                 addonName = addonName,
                 requestHeaders = headers,
                 sourceAddonHost = runCatching {URI(manifest).host.orEmpty().lowercase(java.util.Locale.ROOT)}.getOrDefault(""),
+                sourceAddonId = addonId,
                 audioLanguages = audioLanguages
             )
         }.filter(accept).take(maxAccepted).toList()

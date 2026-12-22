@@ -167,7 +167,8 @@ internal fun ContentCarouselRow(
     val tileFocus = entryFocus ?: localFocus
     val posterScroll = rememberLazyListState(initialFirstVisibleItemIndex=index+1)
 
-    LaunchedEffect(index) {
+    // A page can replace the trailing spacer without changing the selected index.
+    LaunchedEffect(shelfId,index,rowTitles.size,loadMore!=null) {
         if(titles.isNotEmpty() && (posterScroll.firstVisibleItemIndex != index+1 || posterScroll.firstVisibleItemScrollOffset != 0)) {
             posterScroll.animateScrollToItem(index+1)
         }
@@ -202,7 +203,8 @@ internal fun ContentCarouselRow(
         var lastMove by remember(shelfId) { mutableLongStateOf(0) }
         val open: () -> Unit = {
             if(selected!=null) onClick(selected)
-            else if(!loadingMore && !(waiting && titles.size>rowTitles.size)) {
+            else if(!loadingMore && waiting && titles.size>rowTitles.size) loadingSlot=-1
+            else if(!loadingMore) {
                 if(keepLoadCardUntilRight) loadingSlot=index
                 loadMore?.invoke()
             }

@@ -168,9 +168,12 @@ private fun EasyCardRP79(item:MediaSummary,modifier:Modifier=Modifier,onOpen:()-
 @Composable
 private fun EasyListRP79(state:AppState,owner:String) {
     var limit by rememberSaveable(owner) {mutableIntStateOf(15)}
+    MyListSyncRP261(state)
+    val profile=state.myListKey
     val ids=state.favorites.toList()
-    LaunchedEffect(owner,ids,limit) {state.myListLimit=limit;state.loadMyListPage("${state.session?.userId}:${state.activeProfile.id}",ids)}
-    val cached=state.myListTitles.associateBy {it.cloudId}
+    val requested=ids.take(limit)
+    LaunchedEffect(profile,requested) {state.loadMyListPage(profile,requested)}
+    val cached=state.myListRows(profile).associateBy {it.cloudId}
     Column(Modifier.fillMaxSize().padding(30.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
         Text(tr("Mi lista","My List"),color=Color.White,fontSize=30.sp,fontWeight=FontWeight.Bold)
         EasyGridRP79(ids.take(limit).mapNotNull {cached[it]},Modifier.weight(1f)) {item ->state.launch {state.open(item)}}

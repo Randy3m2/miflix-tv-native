@@ -210,8 +210,13 @@ class SupabaseRepository(private val url: String, private val key: String) {
         } finally {syncMutex.unlock()}
     }
     suspend fun favoritesRP164(session:CloudSession,profile:String):Set<String> {
-        val state=readRow(session,profile)?.optJSONObject("state") ?: JSONObject()
-        val a=state.optJSONArray("favorites") ?: JSONArray()
+        // A visible list polls membership only. Playback history can be much larger than this list.
+        val pid=URLEncoder.encode(profile,"UTF-8")
+        val request="$url/rest/v1/miflix_user_state?user_id=eq.${session.userId}&profile_id=eq.$pid&select=favorites:state-%3Efavorites"
+        val rows=JSONArray(Http.text(request,headers=headers(session)))
+        if(rows.length()==0) return emptySet()
+        val row=rows.getJSONObject(0)
+        val a=if(row.isNull("favorites")) JSONArray() else row.getJSONArray("favorites")
         return (0 until a.length()).map {a.optString(it)}.filter(FavoriteSyncRP164::valid).toSet()
     }
 

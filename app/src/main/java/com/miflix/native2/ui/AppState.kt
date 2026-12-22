@@ -1985,30 +1985,62 @@ class AppState(context: Context) {
     var activeProfile by mutableStateOf(Profile("default", "Main", primary = true))
     val profiles = mutableStateListOf<Profile>()
     val favorites = mutableStateListOf<String>()
-    var myListLimit by mutableStateOf(30)
     var myListLoading by mutableStateOf(false)
     var myListMessage by mutableStateOf("")
-    val myListTitles=mutableStateListOf<MediaSummary>()
-    private var myListOwner=""
+    private val myListTitles=mutableStateListOf<MediaSummary>()
+    private var myListOwner by mutableStateOf("")
     private var myListGeneration=0
     private val myListCache=mutableMapOf<String,MediaSummary>()
-    suspend fun loadMyListPage(owner: String,ids: List<String>,allTitles: Boolean=false) = coroutineScope {
-        if(myListOwner!=owner) { myListOwner=owner;myListLimit=30;myListCache.clear();myListTitles.clear() }
+    internal val myListKey get()=favoriteOwnerRP164()
+    internal fun myListRows(owner:String):List<MediaSummary> =
+        if(owner==myListOwner && owner==myListKey) myListTitles.toList() else emptyList()
+
+    // Each screen supplies its own window. Ignore late responses from a previous profile.
+    suspend fun loadMyListPage(owner:String,ids:List<String>) = coroutineScope {
+        if(owner!=myListKey) return@coroutineScope
+        if(myListOwner!=owner) {
+            myListOwner=owner
+            myListCache.clear()
+            myListTitles.clear()
+        }
         val generation=++myListGeneration
-        myListLoading=true;myListMessage=""
-        val desired=if(allTitles) ids else ids.take(myListLimit);val permits=Semaphore(4)
+        fun current()=generation==myListGeneration && owner==myListKey
+        myListLoading=true
+        myListMessage=""
+        val permits=Semaphore(4)
+        val desired=ids.distinct()
+        myListCache.keys.retainAll(favorites.toSet())
+        val missing=desired.filterNot {it in myListCache}
+        val failed=mutableSetOf<String>()
+        suspend fun publish() {
+            val ordered=desired.mapNotNull { id ->
+                myListCache[id] ?: if(id in failed && !kidsMode) {
+                    val parts=id.split(':')
+                    parts.getOrNull(2)?.toIntOrNull()?.let {number ->
+                        MediaSummary(number,parts[1],tr("Título pendiente de cargar","Title waiting to load")+" #$number","",null,null,0.0,"")
+                    }
+                } else null
+            }
+            val visible=if(kidsMode) tmdb.kidsFilter(ordered) else ordered
+            if(current() && visible!=myListTitles.toList()) myListTitles.replaceWith(visible)
+        }
         try {
-            val rows=desired.map { id -> async { myListCache[id] ?: permits.withPermit {
-                try { tmdb.byCloudId(id) } catch(e: CancellationException) { throw e } catch(_: Exception) { null }
-            } } }.awaitAll().filterNotNull()
-            if(myListOwner!=owner || generation!=myListGeneration || owner!="${session?.userId}:${activeProfile.id}") return@coroutineScope
-            rows.forEach { myListCache[it.cloudId]=it };myListCache.keys.retainAll(favorites.toSet())
-            val resolved=rows.associateBy { it.cloudId }
-            val ordered=desired.mapNotNull {id->resolved[id] ?: id.split(':').takeIf {it.size==3}?.let {parts->parts[2].toIntOrNull()?.let {number->MediaSummary(number,parts[1],tr("Título pendiente de cargar","Title waiting to load")+" #$number","",null,null,0.0,"")}}}
-            val visible=if(kidsMode) tmdb.kidsFilter(rows) else ordered
-            if(myListOwner!=owner || generation!=myListGeneration || owner!="${session?.userId}:${activeProfile.id}") return@coroutineScope
-            myListTitles.clear();myListTitles.addAll(visible)
-            if(rows.size<desired.size) myListMessage=tr("Algunos títulos no pudieron cargar.","Some titles could not load.")
+            if(missing.isEmpty()) publish()
+            // Large filtered lists can paint their first results before every poster is ready.
+            for(batch in missing.chunked(16)) {
+                val rows=batch.map { id -> async { permits.withPermit {
+                    try { tmdb.byCloudId(id)?.takeIf {it.cloudId==id} }
+                    catch(e:CancellationException) { throw e }
+                    catch(_:Exception) { null }
+                } } }.awaitAll()
+                if(!current()) return@coroutineScope
+                batch.zip(rows).forEach { (id,item) ->
+                    if(item==null) failed.add(id) else myListCache[id]=item
+                }
+                if(!kidsMode) publish()
+            }
+            if(kidsMode && missing.isNotEmpty() && current()) publish()
+            if(current() && failed.isNotEmpty()) myListMessage=tr("Algunos títulos no pudieron cargar.","Some titles could not load.")
         } finally { if(generation==myListGeneration) myListLoading=false }
     }
 
@@ -2702,8 +2734,11 @@ class AppState(context: Context) {
         local.saveProfileId(activeProfile.id)
         playbackPrefs.edit().putString("selected_profile_rp83:${s.userId}",activeProfile.id).apply()
 
-        val (fav, prog) = cloud.profileState(s, activeProfile.id)
-        applyFavoritesRP164(favoriteOwnerRP164(),fav)
+        val profile = activeProfile.id
+        val owner = "${s.userId}:$profile"
+        val (fav, prog) = cloud.profileState(s, profile)
+        if(owner!=favoriteOwnerRP164()) return
+        applyFavoritesRP164(owner,fav)
         progress.clear(); progress.putAll(prog)
         easyHomeOwnerRP79=""
         extrasLoaded=false;continueHomeReadyRP129=false
@@ -2737,8 +2772,10 @@ class AppState(context: Context) {
         local.saveProfileId(p.id)
         session?.let {playbackPrefs.edit().putString("selected_profile_rp83:${it.userId}",p.id).apply()}
         session?.let {
+            val owner = "${it.userId}:${p.id}"
             val (fav, prog) = cloud.profileState(it, p.id)
-            applyFavoritesRP164(favoriteOwnerRP164(),fav)
+            if(owner!=favoriteOwnerRP164()) return
+            applyFavoritesRP164(owner,fav)
             progress.clear(); progress.putAll(prog)
         }
         extrasLoaded=false;continueHomeReadyRP129=false
@@ -3388,7 +3425,7 @@ class AppState(context: Context) {
     internal val homePositionsRP165=mutableMapOf<String,HomePositionRP165>()
     var openCalendarWidgetRP164 by mutableStateOf(false)
     var favoritesSyncMessageRP164 by mutableStateOf("")
-    private var favoriteSaveJobRP164:kotlinx.coroutines.Job?=null
+    private val favoriteSaveJobsRP164=mutableMapOf<String,kotlinx.coroutines.Job>()
     private fun favoriteOwnerRP164()="${session?.userId ?: "local"}:${activeProfile.id}"
     private fun pendingFavoritesRP164(owner:String):Map<String,Boolean> {
         val j=runCatching {org.json.JSONObject(playbackPrefs.getString("favorites_pending_rp164:$owner","{}"))}.getOrDefault(org.json.JSONObject())
@@ -3401,7 +3438,8 @@ class AppState(context: Context) {
     private fun applyFavoritesRP164(owner:String,server:Collection<String>) {
         if(owner!=favoriteOwnerRP164()) return
         val merged=com.miflix.native2.data.FavoriteSyncRP164.merge(server,pendingFavoritesRP164(owner))
-        if(merged!=favorites.toList()) {favorites.clear();favorites.addAll(merged)}
+        if(merged==favorites.toList() && playbackPrefs.contains("favorites_snapshot_rp164:$owner")) return
+        favorites.replaceWith(merged)
         playbackPrefs.edit().putString("favorites_snapshot_rp164:$owner",org.json.JSONArray(merged).toString()).apply()
         configureReleaseAlertsRP164()
     }
@@ -3413,18 +3451,28 @@ class AppState(context: Context) {
         if(wanted) {favorites.remove(id);favorites.add(0,id)} else favorites.remove(id)
         playbackPrefs.edit().putString("favorites_snapshot_rp164:$owner",org.json.JSONArray(favorites.toList()).toString()).apply()
         configureReleaseAlertsRP164()
-        favoriteSaveJobRP164?.cancel()
-        favoriteSaveJobRP164=appScope.launch {
-            kotlinx.coroutines.delay(250)
-            if(owner!=favoriteOwnerRP164() || session==null) return@launch
-            try {flushFavoriteChangesRP164();favoritesSyncMessageRP164=""} catch(e:kotlinx.coroutines.CancellationException) {throw e} catch(_:Exception) {favoritesSyncMessageRP164=tr("Guardado en este dispositivo; sincronización pendiente. Pulsa Actualizar para reintentar.","Saved on this device; sync pending. Tap Refresh to retry.")}
+        val user=session?.userId ?: return
+        val profile=activeProfile.id
+        // Debounce only this profile's unsent edits. Do not cancel an in-flight merge.
+        favoriteSaveJobsRP164.remove(owner)?.cancel()
+        favoriteSaveJobsRP164[owner]=appScope.launch {
+            delay(250)
+            favoriteSaveJobsRP164.remove(owner)
+            try {
+                flushFavoriteChangesRP164(user,profile)
+                if(owner==myListKey) favoritesSyncMessageRP164=""
+            } catch(e:CancellationException) {throw e}
+            catch(_:Exception) {
+                if(owner==myListKey) favoritesSyncMessageRP164=tr("Guardado localmente. Pulsa Actualizar para sincronizar.","Saved locally. Tap Refresh to sync.")
+            }
         }
     }
-    private suspend fun flushFavoriteChangesRP164() {
+    private suspend fun flushFavoriteChangesRP164(user:String?=session?.userId, profile:String=activeProfile.id) {
         profileSyncMutex.lock()
         try {
-            val account=session ?: return
-            val profile=activeProfile.id;val owner="${account.userId}:$profile";val edits=pendingFavoritesRP164(owner)
+            val account=session?.takeIf {it.userId==user} ?: return
+            val owner="${account.userId}:$profile"
+            val edits=pendingFavoritesRP164(owner)
             if(edits.isEmpty()) return
             val server=cloud.favoriteChangesRP164(account,profile,edits)
             acknowledgeFavoritesRP164(owner,edits);applyFavoritesRP164(owner,server)
@@ -3434,14 +3482,14 @@ class AppState(context: Context) {
         val account=session ?: return
         val profile=activeProfile.id;val owner="${account.userId}:$profile"
         try {
-            flushFavoriteChangesRP164()
+            flushFavoriteChangesRP164(account.userId,profile)
             profileSyncMutex.lock()
             try {if(owner==favoriteOwnerRP164()) applyFavoritesRP164(owner,cloud.favoritesRP164(account,profile))} finally {profileSyncMutex.unlock()}
             if(owner==favoriteOwnerRP164()) favoritesSyncMessageRP164=""
         } catch(e:kotlinx.coroutines.CancellationException) {throw e} catch(_:Exception) {if(owner==favoriteOwnerRP164()) favoritesSyncMessageRP164=tr("No se pudo sincronizar. Tu lista local está conservada.","Could not sync. Your local list is preserved.")}
     }
     fun toggleFavorite(item: MediaSummary) {
-        myListCache[item.cloudId]=item
+        if(myListOwner==myListKey) myListCache[item.cloudId]=item
         editFavoriteRP164(item.cloudId,item.cloudId !in favorites)
         if(easyModeRP79) saveEasySnapshotRP79()
     }

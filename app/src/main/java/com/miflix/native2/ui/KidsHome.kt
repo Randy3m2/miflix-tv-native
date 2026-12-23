@@ -15,6 +15,10 @@ internal fun KidsHomeScreen(state: AppState) {
     LaunchedEffect(state.activeProfile.id,state.interfaceLanguage) {
         state.loadKidsHome();state.loadKidsContinue()
     }
+    // Deduplicate only the already age-approved candidates.
+    val pool=linkedMapOf("continue" to state.kidsContinue.toList(),
+        "movies" to state.kidsMovies.toList(),"series" to state.kidsSeries.toList())
+    val feed=com.miflix.native2.data.TvHomeCatalogRP262.allocate(pool,pool.keys.toList(),rowLimit=Int.MAX_VALUE)
     AppShell(state,Screen.HOME,{state.screen=it}) {
         LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(top=22.dp,bottom=40.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
             item {
@@ -28,15 +32,15 @@ internal fun KidsHomeScreen(state: AppState) {
                     }
                 }
             }
-            if(state.kidsContinue.isNotEmpty()) item(key="kids_continue") {
-                SpotlightRail(tr("Seguir viendo","Continue Watching"),state.kidsContinue,landscape=true,
+            if("continue" in feed) item(key="kids_continue") {
+                SpotlightRail(tr("Seguir viendo","Continue Watching"),feed.getValue("continue"),landscape=true,
                     progressFor={state.progress[it.cloudId]?.percent},onLongClick={state.titleActions(it,true)}) {state.launch {state.open(it)} }
             }
-            if(state.kidsMovies.isNotEmpty()) item(key="kids_movies") {
-                SpotlightRail(tr("Películas · Kids","Movies · Kids"),state.kidsMovies) {state.launch {state.open(it)} }
+            if("movies" in feed) item(key="kids_movies") {
+                SpotlightRail(tr("Películas · Kids","Movies · Kids"),feed.getValue("movies")) {state.launch {state.open(it)} }
             }
-            if(state.kidsSeries.isNotEmpty()) item(key="kids_series") {
-                SpotlightRail(tr("Series · Kids","Series · Kids"),state.kidsSeries) {state.launch {state.open(it)} }
+            if("series" in feed) item(key="kids_series") {
+                SpotlightRail(tr("Series · Kids","Series · Kids"),feed.getValue("series")) {state.launch {state.open(it)} }
             }
             item {
                 FocusButton(tr("Mi lista","My List"),modifier=Modifier.padding(horizontal=40.dp)) {state.screen=Screen.MY_LIST}

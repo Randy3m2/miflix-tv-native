@@ -9,9 +9,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
+import com.miflix.native2.data.TvHomeCatalogRP262
 
 internal data class HomeSection(val key:String,val content:@Composable ()->Unit)
-internal val HomeRows=listOf(
+private val legacyHomeRows=listOf(
     "continue" to "Continue Watching",
     "local_lists" to "My local lists",
     "explore-shortcuts" to "Explore",
@@ -48,6 +49,15 @@ internal val HomeRows=listOf(
     "simple-actions" to "Simple Home actions",
     "discovery-retry" to "Discovery retry"
 )
+internal val HomeRows=if(com.miflix.native2.BuildConfig.APPLICATION_ID.startsWith("com.brunio.mobile")) {
+    legacyHomeRows
+} else {
+    val names=legacyHomeRows.toMap()
+    TvHomeCatalogRP262.order(names.keys.toList()).map {key ->
+        key to (names[key] ?: TvHomeCatalogRP262.byKey.getValue(key).en)
+    }
+}
+
 @Composable
 internal fun HomeOrderDialog(state:AppState,close:()->Unit) {
     val default=HomeRows.map {it.first}
@@ -59,7 +69,7 @@ internal fun HomeOrderDialog(state:AppState,close:()->Unit) {
         items(order,key={it}) {key ->
             val index=order.indexOf(key)
             Row(Modifier.fillMaxWidth().background(Panel,RoundedCornerShape(16.dp)).padding(10.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                Text("${index+1}. "+(HomeRows.firstOrNull {it.first==key}?.second ?: key),color=Color.White,modifier=Modifier.weight(1f).padding(top=12.dp))
+                Text("${index+1}. "+(TvHomeCatalogRP262.byKey[key]?.let {tr(it.es,it.en)} ?: HomeRows.firstOrNull {it.first==key}?.second ?: key),color=Color.White,modifier=Modifier.weight(1f).padding(top=12.dp))
                 if(key=="continue") Text(tr("Siempre primero","Always first"),color=Muted,modifier=Modifier.padding(top=12.dp))
                 fun move(delta:Int) {val target=index+delta;if(index>0 && target in 1..order.lastIndex) {val copy=order.toMutableList();java.util.Collections.swap(copy,index,target);order=copy;state.saveHomeRowOrder(order)}}
                 if(index>1) FocusButton("↑",horizontalPadding=14.dp) {move(-1)}

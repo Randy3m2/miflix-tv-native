@@ -13,6 +13,9 @@ internal class HomePositionRP165 {
     var sectionKeys:List<String> = emptyList()
     var discoveryRows:List<MediaSummary> = emptyList()
     var discoveryMood=""
+    val tvShelfPages=mutableStateMapOf<String,List<MediaSummary>>()
+    val tvRefilled=mutableSetOf<String>()
+    var tvShelfDate=""
     fun rail(key:String)=rails.getOrPut(key) {LazyListState()}
 }
 internal val LocalHomePositionRP165=staticCompositionLocalOf<HomePositionRP165?> {null}

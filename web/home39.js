@@ -19,15 +19,21 @@ load=async function(reset){
  if(!isHome39()){home39.key='';home39.shelves=[];return homeLoad39(reset);}
  const key=homeKey39();if(!reset&&home39.busy)return;
  const ticket=++generation;home39.busy=true;loading=true;$('more').disabled=true;
- if(reset||key!==home39.key){home39.key=key;home39.shelves=[];home39.next=0;home39.more=true;items=[];render();}
+ const fresh=reset||key!==home39.key;
+ if(fresh){continue44.items=[];home39.key=key;home39.shelves=[];home39.next=0;home39.more=true;items=[];render();}
  $('status').textContent=cinemaWords('Preparando tu inicio…','Preparing your home…');
  try{
-  const [data,continued]=await Promise.all([requestHomeShelves41({action:'home',offset:home39.next,provider:activeProvider,type:filter,region:$('region').value,seed:homeSeed39()}),reset?loadContinue44().catch(()=>[]):Promise.resolve(continue44.items)]);
+  const [data,continued]=await Promise.all([requestHomeShelves41({action:'home',offset:home39.next,provider:activeProvider,type:filter,region:$('region').value,seed:homeSeed39()}),fresh?loadContinue44().catch(()=>[]):Promise.resolve(continue44.items)]);
   if(ticket!==generation||homeKey39()!==key||!isHome39())return;
   continue44.items=continued;
   if(!Array.isArray(data.shelves))throw Error(cinemaWords('Actualiza la función brunio-catalog para cargar el nuevo inicio.','Update brunio-catalog to load the new home.'));
   if(home39.next===0)homeFresh39(data,key);
-  const known=new Set(home39.shelves.map(s=>s.id));home39.shelves.push(...data.shelves.filter(s=>!known.has(s.id)&&s.items?.length));
+  const known=new Set(home39.shelves.map(s=>s.id));
+  for(const shelf of data.shelves){
+   if(known.has(shelf.id)||!shelf.items?.length)continue;
+   known.add(shelf.id);
+   home39.shelves.push({...shelf,homePage:home39.next});
+  }
   home39.next=data.nextOffset;home39.more=!!data.hasMore;
   items=[...new Map(home39.shelves.flatMap(s=>s.items).map(x=>[x.cloudId,x])).values()];hasMore=home39.more;
   $('status').textContent=data.partial?cinemaWords('Algunas filas no respondieron. Vuelve a cargar el inicio para reintentar.','Some rows did not respond. Reload home to retry.'):'';
@@ -37,13 +43,60 @@ load=async function(reset){
  }}
  finally{if(ticket===generation){home39.busy=false;loading=false;$('more').disabled=false;}}
 };
+// Raw shelves are retained so a resume change can release a title on the next render.
+function homeSelection39(shelves,continued){
+ const used=new Set(continued.map(item=>item.cloudId));
+ const pages=new Map(),visible=[];
+ let hero=null;
+ for(const shelf of shelves){
+  const page=shelf.homePage??0;
+  if(!pages.has(page))pages.set(page,[]);
+  pages.get(page).push({shelf,index:0,items:[]});
+ }
+ function take(row){
+  while(row.index<row.shelf.items.length){
+   const item=row.shelf.items[row.index++];
+   if(!item.cloudId||used.has(item.cloudId))continue;
+   used.add(item.cloudId);
+   return item;
+  }
+  return null;
+ }
+ // Finish each page first. Loading another page must not move already displayed cards.
+ for(const rows of pages.values()){
+  for(const row of rows.filter(r=>r.shelf.ranked)){
+   for(const [index,item] of row.shelf.items.entries()){
+    if(!item.cloudId||used.has(item.cloudId))continue;
+    used.add(item.cloudId);
+    row.items.push({...item,weeklyRank:item.weeklyRank||index+1});
+   }
+  }
+  const regular=rows.filter(r=>!r.shelf.ranked);
+  for(const row of regular){
+   if(hero)break;
+   hero=take(row);
+  }
+  // Take one new title per row in turn, keeping the order within each feed.
+  let added;
+  do{
+   added=false;
+   for(const row of regular){
+    const item=take(row);
+    if(item){row.items.push(item);added=true;}
+   }
+  }while(added);
+  for(const row of rows)if(row.items.length)visible.push({...row.shelf,items:row.items});
+ }
+ return {hero,shelves:visible};
+}
 const homeRender39=render;
 render=function(){
  continueShelf44.hidden=!isHome39()||!!activeProvider||!continue44.items.length;
- if(!isHome39()||home39.key!==homeKey39()){homeRender39();return;}
- closeCinemaHover();cinemaTabs.hidden=$('app').hidden;document.body.classList.add('cinema-browse');cinemaRenderHero(items[0]);
- cinemaRailCleanup.forEach(dispose=>dispose());cinemaRailCleanup=[];cinemaRails.replaceChildren();renderContinue44();cinemaRails.hidden=false;$('grid').hidden=true;cinemaHero.hidden=!items.length;
- for(const shelf of home39.shelves){
+ if(!isHome39()||home39.key!==homeKey39()){continueShelf44.hidden=true;homeRender39();return;}
+ const display=homeSelection39(home39.shelves,activeProvider?[]:continue44.items);
+ closeCinemaHover();cinemaTabs.hidden=$('app').hidden;document.body.classList.add('cinema-browse');cinemaRenderHero(display.hero);
+ cinemaRailCleanup.forEach(dispose=>dispose());cinemaRailCleanup=[];cinemaRails.replaceChildren();renderContinue44();cinemaRails.hidden=false;$('grid').hidden=true;cinemaHero.hidden=!display.hero;
+ for(const shelf of display.shelves){
   const section=el('section',undefined,'cinema-shelf'+(shelf.ranked?' home-top10':'')),heading=el('div',undefined,'cinema-shelf-heading'),rail=el('div',undefined,'cinema-rail'),wrap=el('div',undefined,'cinema-rail-wrap');
   heading.append(el('h2',shelf.title));if(shelf.ranked&&shelf.source!=='netflix'){const note=el('small',cinemaWords('Tendencias de TMDB','TMDB trends'),'home-ranking-note');heading.append(note);}
   shelf.items.forEach((item,index)=>{const node=card(item);if(shelf.ranked){node.classList.add('home-ranked-card');

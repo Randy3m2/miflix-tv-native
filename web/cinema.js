@@ -82,8 +82,10 @@ render=function(){closeCinemaHover();cinemaRailCleanup.forEach(dispose=>dispose(
  cinemaRails.replaceChildren();cinemaRails.hidden=!browse;$('grid').hidden=browse||['friends','calendar','live'].includes(view);
  cinemaHero.hidden=!browse;document.body.classList.toggle('cinema-browse',browse);
  if(!browse)return;
- const visible=items.filter(x=>filter==='all'||x.type===filter);cinemaRenderHero(visible[0]);
- const remaining=[...visible],groups=[];
+ const visible=items.filter(x=>filter==='all'||x.type===filter);
+ const [hero,...remaining]=new Map(visible.map(item=>[item.cloudId,item])).values();
+ cinemaRenderHero(hero);
+ const groups=[];
  // Partition loaded titles by their actual metadata, without additional network calls.
  const genres=catalogConfig?.genres?.[filter==='series'?'series':'movie']||[];
  for(const g of genres){const matches=remaining.filter(x=>x.genres?.includes(g.id));if(matches.length<4)continue;groups.push([g.name,matches]);const ids=new Set(matches.map(x=>x.cloudId));for(let i=remaining.length-1;i>=0;i--)if(ids.has(remaining[i].cloudId))remaining.splice(i,1);if(groups.length===3)break;}

@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.miflix.native2.model.MediaSummary
+import com.miflix.native2.model.PlaybackProgress
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -94,5 +95,82 @@ class TvHomeRemoteRP264Test {
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         device.runOnIdle {assertEquals(43,count)}
         device.onNodeWithContentDescription("Pelicula 24").checkFocus()
+    }
+
+    private fun seedResume(state:AppState,compact:Boolean,count:Int)=device.runOnIdle {
+        state.activeProfile=state.activeProfile.copy(id="resume-$compact")
+        state.setCompactCardsRP264(compact)
+        state.trending.add(film(0))
+        for(n in 1..count) {
+            val movie=film(n)
+            state.progress[movie.cloudId]=PlaybackProgress(25.0,10_000,40_000,100L-n)
+            state.continueWatching.add(movie)
+        }
+    }
+
+    @Test fun removingFromContinueRealignsSidePostersAndReturnsToHeaderWhenEmpty() {
+        val state=newState()
+        seedResume(state,false,4)
+        device.setContent {
+            CompositionLocalProvider(LocalContentCarouselState provides state) {HomeScreen(state) {}}
+            state.contextTitle?.let {title ->
+                TitleActionsDialog(state,title,state.contextContinue) {state.contextTitle=null}
+            }
+        }
+        fun remove(n:Int) {
+            device.runOnIdle {state.titleActions(film(n),true)}
+            device.onNodeWithText("Quitar de Seguir viendo").performClick()
+            device.waitForIdle()
+            device.runOnIdle {assertEquals(10_000L,state.progress[film(n).cloudId]?.position)}
+        }
+        device.onNodeWithText("Inicio").checkFocus()
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        device.onNodeWithContentDescription("Pelicula 1").checkFocus()
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        device.onNodeWithContentDescription("Pelicula 2").checkFocus()
+        remove(2)
+        device.onNodeWithContentDescription("Pelicula 3").checkFocus()
+        device.onNodeWithTag("resume-side:tmdb:movie:3").assertIsNotDisplayed()
+        device.onNodeWithTag("resume-side:tmdb:movie:4").assertIsDisplayed()
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        device.onNodeWithContentDescription("Pelicula 4").checkFocus()
+        remove(4)
+        device.onNodeWithContentDescription("Pelicula 3").checkFocus()
+        remove(3)
+        device.onNodeWithContentDescription("Pelicula 1").checkFocus()
+        remove(1)
+        device.onNodeWithText("Inicio").checkFocus()
+    }
+
+    @Test fun compactContinueRetainsTheRestOfAPageAfterRemoval() {
+        val state=newState()
+        seedResume(state,true,23)
+        var shown=emptyList<Int>()
+        device.setContent {
+            val position=remember {HomePositionRP165()}
+            val base=mapOf("continue" to state.continueWatching.take(3))
+            val paging=rememberTvPagingRP264(state,position,base,base)
+            val movies=paging.rows.getValue("continue")
+            androidx.compose.runtime.SideEffect {shown=movies.map {it.id}}
+            CompositionLocalProvider(LocalTvPagingRP264 provides paging,LocalContentCarouselState provides state,
+                LocalHomeShelfKey provides "continue",LocalContentTrailerAllowed provides false) {
+                SpotlightRail("Seguir viendo",movies,resetEntryFocus=true,onClick={})
+            }
+        }
+        repeat(3) {press(KeyEvent.KEYCODE_DPAD_RIGHT)}
+        device.onNodeWithContentDescription("Cargar más").checkFocus()
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        device.runOnIdle {
+            assertEquals((1..23).toList(),shown)
+            state.removeContinue(film(4))
+        }
+        device.onNodeWithContentDescription("Pelicula 5").checkFocus()
+        device.runOnIdle {
+            assertEquals((1..23).toList()-4,shown)
+            state.removeContinue(film(1))
+        }
+        device.runOnIdle {assertEquals((1..23).toList()-4-1,shown)}
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        device.onNodeWithContentDescription("Pelicula 6").checkFocus()
     }
 }

@@ -288,11 +288,27 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                 }
             })
         }
+        val hasResume=picks("continue").isNotEmpty()
+        var hadResume by remember(positionRP165) {mutableStateOf(hasResume)}
+        var menuActive by remember(positionRP165) {mutableStateOf(false)}
+        LaunchedEffect(positionRP165,hasResume,state.contextTitle==null) {
+            if(state.contextTitle!=null) return@LaunchedEffect
+            val removedLast=hadResume && !hasResume
+            hadResume=hasResume
+            if(removedLast && !menuActive && positionRP165.rowKey=="continue") {
+                // The last card and its focus target have left the tree. Wait for the dialog
+                // to close, then use the same safe path as Up, without claiming focus elsewhere.
+                positionRP165.focusKey=null
+                homeFocusKey=null
+                withFrameNanos { }
+                if(!menuActive && positionRP165.rowKey=="continue") moveUp()
+            }
+        }
         val heroVisible by remember(scroll) { derivedStateOf { scroll.firstVisibleItemIndex==0 } }
         Column(Modifier.fillMaxSize()) {
         Sidebar(Screen.HOME,state.activeProfile.name,onNavigate,state.unreadNoticeCount,state.activeProfile,
             homeHeader=homeHeader,homeHeaderFallback=homeHeaderFallback,
-            backgroundAlpha=headerShade,onHeaderFocused=null,onEditPicture={ state.profilePhotoEditor=state.activeProfile },kids=state.kidsMode,
+            backgroundAlpha=headerShade,onHeaderFocused={menuActive=true},onEditPicture={ state.profilePhotoEditor=state.activeProfile },kids=state.kidsMode,
             onPassport={state.openPairing(passport=true)},
             onMoveDown=({
                 // RP198: exit header toward the visible shelf; preserve scroll and row memory.
@@ -322,7 +338,7 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                         else if(event.nativeKeyEvent.repeatCount==0 || headerWork.none {it.isActive}) moveUp()
                     }
                     up
-                }.focusRequester(contentFocus).focusGroup(),state=scroll,
+                }.onFocusChanged {if(it.hasFocus) menuActive=false}.focusRequester(contentFocus).focusGroup(),state=scroll,
                 contentPadding=PaddingValues(top=8.dp,bottom=42.dp)) {
                 item(key="brunio-featured") {
                     BruniOFeaturedHero(state,rankedHome,featuredHeight,heroVisible && homePreviewAllowed,featuredFocus) { focused ->

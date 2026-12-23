@@ -20,9 +20,8 @@ internal class TvPagingRP264(
 )
 internal val LocalTvPagingRP264=compositionLocalOf<TvPagingRP264?> {null}
 
-private suspend fun AppState.progressPageRP264(page:Int):GenreSlice = coroutineScope {
+private suspend fun AppState.progressPageRP264(ids:List<String>,page:Int):GenreSlice = coroutineScope {
     val limit=page*HomePageRP264.SIZE
-    val ids=ContinueWatchingPolicyRP10.ids(progress,limit+1)
     val known=(continueWatching+kidsContinue).associateBy {it.cloudId}
     val gate=Semaphore(4)
     val items=ids.drop(limit-HomePageRP264.SIZE).take(HomePageRP264.SIZE)
@@ -33,7 +32,6 @@ private suspend fun AppState.progressPageRP264(page:Int):GenreSlice = coroutineS
 private suspend fun AppState.moreTvTitlesRP264(
     key:String, page:Int, mood:String, seed:String, theme:String, today:String,
 ):GenreSlice {
-    if(key=="continue") return progressPageRP264(page)
     if(kidsMode) {
         require(key=="movies" || key=="series")
         return tmdb.kidsPageRP264(key=="series",page)
@@ -84,24 +82,30 @@ internal fun rememberTvPagingRP264(
     val theme=state.seasonalTheme
     val kids=state.kidsMode
     val easy=state.easyModeRP79
-    val resumeKey by remember(state) {derivedStateOf {
-        ContinueWatchingPolicyRP10.ids(state.progress,Int.MAX_VALUE).hashCode().toString()
+    val resumeIds by remember(state) {derivedStateOf {
+        ContinueWatchingPolicyRP10.ids(state.progress,Int.MAX_VALUE)
     }}
     val seed=history.ifEmpty {candidates["for_you"]?.firstOrNull()?.cloudId.orEmpty()}
     fun id(key:String)=key+"|"+when(key) {
         "discovery-picks" -> mood
         "because_you_watched","for_you" -> seed
         "seasonal" -> theme
-        "continue" -> resumeKey
         else -> ""
     }
-    val extra=base.keys.associateWith {key ->
+    // History can shrink while its overflow still contains valid titles. The viewport already
+    // belongs to the profile and language. Never discard a full page on a single dismissal.
+    val keys=if("continue" in candidates) base.keys+"continue" else base.keys
+    val extra=keys.associateWith {key ->
         val rows=position.expanded[id(key)]?.added.orEmpty()
-        if(key=="continue" || rows.isEmpty()) rows else state.localRecommendations(rows)
+        when {
+            rows.isEmpty() -> rows
+            key=="continue" -> rows.filter {ContinueWatchingPolicyRP10.listed(it.cloudId,state.progress)}
+            else -> state.localRecommendations(rows)
+        }
     }
     val rows=HomePageRP264.display(base,extra)
     val current by rememberUpdatedState(rows)
-    val currentIds by rememberUpdatedState(base.keys.associateWith(::id))
+    val currentIds by rememberUpdatedState(keys.associateWith(::id))
     fun notify(message:String)=Toast.makeText(context,message,Toast.LENGTH_SHORT).show()
     fun load(key:String) {
         val slot=id(key)
@@ -110,18 +114,28 @@ internal fun rememberTvPagingRP264(
         scope.launch {
             try {
                 val saved=position.expanded[slot] ?: HomePageRP264()
-                val previous=if(key=="continue" || saved.pending.isEmpty()) saved
-                    else saved.copy(pending=state.localRecommendations(saved.pending))
-                val seen=if(key=="continue") setOf("continue") else null
+                val continuing=key=="continue"
+                val historyAtStart=if(continuing) resumeIds else emptyList()
+                val previous=when {
+                    continuing -> HomePageRP264(added=extra[key].orEmpty())
+                    saved.pending.isEmpty() -> saved
+                    else -> saved.copy(pending=state.localRecommendations(saved.pending))
+                }
+                val missing=if(continuing) {
+                    val shown=current[key].orEmpty().mapTo(hashSetOf()) {it.cloudId}
+                    historyAtStart.filterNot {it in shown}
+                } else emptyList()
                 val next=previous.extend(candidates[key].orEmpty(),{
-                    current.asSequence().filter {seen==null || it.key in seen}
+                    current.asSequence().filter {!continuing || it.key==key}
                         .flatMap {it.value.asSequence()}.map {it.cloudId}.toHashSet()
                 }) {page ->
-                    state.moreTvTitlesRP264(key,page,mood,if(key=="because_you_watched") history.substringBefore('|') else seed,theme,today)
+                    if(continuing) state.progressPageRP264(missing,page)
+                    else state.moreTvTitlesRP264(key,page,mood,if(key=="because_you_watched") history.substringBefore('|') else seed,theme,today)
                 }
                 currentCoroutineContext().ensureActive()
                 if(owner!=state.localExtrasScope() || language!=state.interfaceLanguage || kids!=state.kidsMode ||
-                    easy!=state.easyModeRP79 || currentIds[key]!=slot) return@launch
+                    easy!=state.easyModeRP79 || currentIds[key]!=slot ||
+                    (continuing && historyAtStart!=resumeIds)) return@launch
                 position.expanded.keys.filter {it.startsWith("$key|") && it!=slot}.forEach {position.expanded.remove(it)}
                 position.expanded[slot]=next
                 if(next.added.size==previous.added.size) {
@@ -133,5 +147,5 @@ internal fun rememberTvPagingRP264(
             finally {busy.remove(slot)}
         }
     }
-    return TvPagingRP264(rows,base.keys.filter {id(it) in busy}.toSet(),::load)
+    return TvPagingRP264(rows,keys.filter {id(it) in busy}.toSet(),::load)
 }

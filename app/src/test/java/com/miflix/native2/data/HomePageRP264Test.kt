@@ -4,6 +4,7 @@ import com.miflix.native2.model.MediaSummary
 import com.miflix.native2.ui.homeTargetsAboveRP264
 import com.miflix.native2.ui.compactColumnsRP264
 import com.miflix.native2.ui.compactStartRP264
+import com.miflix.native2.ui.resumeIndexRP264
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
@@ -93,5 +94,13 @@ class HomePageRP264Test {
                 assertTrue(i in start until start+columns)
             }
         }
+    }
+
+    @Test fun dismissalsAndRefillsKeepTheSelectedTitleOrItsNearestNeighbor() {
+        assertEquals(1,resumeIndexRP264(listOf("A","C","D"),"B",1))
+        assertEquals(0,resumeIndexRP264(listOf("C","D"),"C",1))
+        assertEquals(1,resumeIndexRP264(listOf("A","B"),"C",2))
+        assertEquals(2,resumeIndexRP264(listOf("A","B","D"),"C",2))
+        assertEquals(0,resumeIndexRP264(emptyList(),"A",0))
     }
 }

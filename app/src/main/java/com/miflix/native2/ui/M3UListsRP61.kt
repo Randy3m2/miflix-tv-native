@@ -44,7 +44,7 @@ internal object M3UListsRP61 {
     }
     /** Runs on the receiver worker, never on the UI thread. Import is an explicit snapshot. */
     fun prepare(name:String,url:String,text:String):JSONObject = runBlocking(Dispatchers.IO) {
-        require(name.isNotBlank() && name.length<=80 && name.none {it.isISOControl()}) {"Revisa el nombre / Check the list name"}
+        require(name.isNotBlank() && name.length<=80 && name.none {it.isISOControl()}) {tr("Revisa el nombre de la lista","Check the list name")}
         val raw=if(text.isNotBlank()) text else SourceHttp.text(url,"M3U import")
         require(raw.toByteArray(Charsets.UTF_8).size<=2*1024*1024) {"Máximo 2 MB / Maximum 2 MB"}
         val rows=IptvPlaylist.parse(raw).distinctBy {it.url}

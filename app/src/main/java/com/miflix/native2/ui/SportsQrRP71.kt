@@ -101,7 +101,7 @@ private fun SportsPairingRP71(state:AppState,saved:(String)->Unit,modifier:Modif
     }
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)) {
         Text(tr("Deportes · Agregar por QR","Sports · Add by QR"),color=Color.White,fontSize=22.sp)
-        Text(tr("Escanea el QR y pega el manifest de deportes. TV y celular deben estar en la misma red.","Scan the QR and paste your sports manifest. TV and phone must use the same network."),color=Muted,fontSize=13.sp)
+        Text(tr("Escanea el QR y pega el manifiesto de deportes. TV y celular deben estar en la misma red.","Scan the QR and paste your sports manifest. TV and phone must use the same network."),color=Muted,fontSize=13.sp)
         receiver?.let {server ->
             if(now<server.until) {QrCode(server.url,180.dp);Text(tr("QR válido por ","QR valid for ")+((server.until-now)/1000).coerceAtLeast(0)+"s",color=Muted,fontSize=12.sp)}
             else Text(tr("QR vencido. Genera uno nuevo.","QR expired. Generate a new one."),color=Muted)

@@ -88,7 +88,7 @@ internal fun LiveHubRP41(state:AppState) {
             FocusButton("‹",horizontalPadding=14.dp) {if(section=="hub") state.screen=Screen.HOME else back()}
             if(section in listOf("f1","lidom")) EventLogoRP120(CalendarSourcesRP120.logo(if(section=="f1") "F1" else "LIDOM"),section,Modifier.size(34.dp))
             if(section=="f1") EventLogoRP120(CalendarSourcesRP120.logo("MOTOGP"),"MotoGP",Modifier.size(42.dp))
-            Text(if(section=="hub") tr("En Vivo","Live") else when(section) {"basketball"->"NBA · Basketball";"baseball"->"MLB · Baseball";"football"->"NFL · American Football";"soccer"->tr("Fútbol","Football");"f1"->"F1 · MotoGP";"lidom"->"LIDOM";"tv"->tr("Canales de TV","TV Channels");"nauta-source"->"Nauta Source";else->"Others"},color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
+            Text(if(section=="hub") tr("En Vivo","Live") else when(section) {"basketball"->tr("NBA · Baloncesto","NBA · Basketball");"baseball"->tr("MLB · Béisbol","MLB · Baseball");"football"->tr("NFL · Fútbol americano","NFL · American Football");"soccer"->tr("Fútbol","Football");"f1"->"F1 · MotoGP";"lidom"->"LIDOM";"tv"->tr("Canales de TV","TV Channels");"nauta-source"->tr("Fuente de Nauta","Nauta Source");else->tr("Otros","Others")},color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
             if(section=="others") {
                 FocusButton(tr("Ajustes","Settings")) {otherSettingsRP188=true}
             }
@@ -225,7 +225,7 @@ private fun HubSportsRP41(state:AppState,section:String,modifier:Modifier,dayRP1
         try {
             val source=state.calendarLiveManifest("nauta")
             val catalog=hubCatalogRP41.get(source) ?: repo.categories(source).also {hubCatalogRP41.put(source,it)}
-            val category=catalog.firstOrNull {it.searchable} ?: catalog.firstOrNull() ?: error("No Nauta catalogs")
+            val category=catalog.firstOrNull {it.searchable} ?: catalog.firstOrNull() ?: error(tr("No hay catálogos de Nauta","No Nauta catalogs"))
             val rows=if(category.searchable) coroutineScope {
                 listOf("F1","Formula 1","Movistar","DAZN").map {query ->async {
                     try {permitsRP41.withPermit {repo.channels(source,category,search=query)}}
@@ -233,7 +233,7 @@ private fun HubSportsRP41(state:AppState,section:String,modifier:Modifier,dayRP1
                 }}.awaitAll().flatten()
             } else repo.channels(source,category)
             nautaF1RP42=rows.filter {requestedF1StationRP43(it.name)}.distinctBy {it.type+":"+it.id}.map {HubEventRP41("nauta",it,category)}
-        } catch(e:CancellationException) {throw e} catch(_:Exception) {nautaWarningRP42=tr("La lista de TV no respondió. Los eventos de Live Sports siguen disponibles.","The TV playlist did not respond. Live Sports events remain available.")}
+        } catch(e:CancellationException) {throw e} catch(_:Exception) {nautaWarningRP42=tr("La lista de TV no respondió. Los eventos de deportes en vivo siguen disponibles.","The TV playlist did not respond. Live Sports events remain available.")}
     }
     LaunchedEffect(section,retry) {
         if(section!="f1") return@LaunchedEffect
@@ -304,7 +304,7 @@ private fun HubSportsRP41(state:AppState,section:String,modifier:Modifier,dayRP1
             resolving=true;message=""
             try {
                 val streams=repo.streams(state.calendarLiveManifest(event.provider),event.channel)
-                val stream=streams.firstOrNull() ?: error("No links")
+                val stream=streams.firstOrNull() ?: error(tr("No hay enlaces","No links"))
                 if(stamp!=generation || profile!=(state.session?.userId to state.activeProfile.id) || state.screen!=Screen.LIVE_TV || state.partyRole==PartyRole.GUEST) return@launch
                 if(event.provider=="sports") {playRP44(event,stream,streams);return@launch}
                 val c=event.channel
@@ -352,10 +352,10 @@ private fun HubSportsRP41(state:AppState,section:String,modifier:Modifier,dayRP1
         }
         if(iptvWarningRP43.isNotBlank()) Text(iptvWarningRP43,color=Muted,fontSize=12.sp)
         if(nautaWarningRP42.isNotBlank()) Text(nautaWarningRP42,color=Muted,fontSize=12.sp)
-        if(message.isNotBlank()) {Text(message,color=Muted);FocusButton(tr("Reintentar","Retry")) {retry++}}
+        if(message.isNotBlank()) {Text(noticeRP264(message),color=Muted);FocusButton(tr("Reintentar","Retry")) {retry++}}
         }
         }
-            items(displayedRP42,key={it.key}) {event ->HubEventCardRP41(event.channel.name,event.channel.poster,when {event.provider=="nauta"->if(f1ChannelRP42(event.channel.name)) "Live TV · F1" else "Live TV · DAZN";event.provider in IptvRepository.sources->"IPTV · "+IptvRepository.sources[event.provider]?.first.orEmpty();else->listOf(SportsBrowsePolicyRP121.startLabel(event.channel.startsAtRP121),event.channel.description).filter {it.isNotBlank()}.joinToString(" · ")},sportLogoRP138=if(MotoGpCalendarRP138.matches(event.channel.name+" "+event.category.name+" "+event.category.genre.orEmpty())) CalendarSourcesRP120.logo("MOTOGP") else "",onHoldRP48={tune(event,manual=true)}) {tune(event)}}
+            items(displayedRP42,key={it.key}) {event ->HubEventCardRP41(event.channel.name,event.channel.poster,when {event.provider=="nauta"->if(f1ChannelRP42(event.channel.name)) tr("TV en vivo · F1","Live TV · F1") else tr("TV en vivo · DAZN","Live TV · DAZN");event.provider in IptvRepository.sources->"IPTV · "+IptvRepository.sources[event.provider]?.first.orEmpty();else->listOf(SportsBrowsePolicyRP121.startLabel(event.channel.startsAtRP121),event.channel.description).filter {it.isNotBlank()}.joinToString(" · ")},sportLogoRP138=if(MotoGpCalendarRP138.matches(event.channel.name+" "+event.category.name+" "+event.category.genre.orEmpty())) CalendarSourcesRP120.logo("MOTOGP") else "",onHoldRP48={tune(event,manual=true)}) {tune(event)}}
             if(!loading && displayedRP42.isEmpty() && customRowsRP48.isEmpty() && message.isBlank()) item(span={GridItemSpan(maxLineSpan)}) {Text(tr("No hay eventos publicados ahora.","No events published right now."),color=Muted)}
             if(more && !loading) item(span={GridItemSpan(maxLineSpan)}) {FocusButton(tr("Cargar más","Load more")) {
                 val c=selected
@@ -437,7 +437,7 @@ private fun HubLidomRP41(state:AppState,modifier:Modifier) {
             FocusButton(tr("Ajustes","Settings")) {configure=true}
         }
         if(loading) Text(tr("Cargando partidos…","Loading games…"),color=Muted)
-        if(message.isNotBlank()) {Text(message,color=Muted);FocusButton(tr("Reintentar","Retry")) {retry++}}
+        if(message.isNotBlank()) {Text(noticeRP264(message),color=Muted);FocusButton(tr("Reintentar","Retry")) {retry++}}
         LazyVerticalGrid(GridCells.Adaptive(260.dp),Modifier.weight(1f),horizontalArrangement=Arrangement.spacedBy(14.dp),verticalArrangement=Arrangement.spacedBy(14.dp),contentPadding=PaddingValues(4.dp,4.dp,4.dp,30.dp)) {
             items(games,key={"game:${it.id}"}) {game ->
                 var focused by remember {mutableStateOf(false)}

@@ -100,13 +100,13 @@ private fun FinalM3UPairingRP97(state:AppState,saved:(String)->Unit,modifier:Mod
         onDispose {alive.set(false);server?.close()}
     }
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)) {
-        Text(tr("Live TV · Lista M3U por QR","Live TV · M3U URL by QR"),color=Color.White,fontSize=22.sp)
+        Text(tr("TV en vivo · Lista M3U por QR","Live TV · M3U URL by QR"),color=Color.White,fontSize=22.sp)
         Text(tr("Escanea el QR y pega el enlace Raw HTTPS de la lista M3U. TV y celular deben estar en la misma red.","Scan the QR and paste the Raw HTTPS M3U URL. TV and phone must use the same network."),color=Muted,fontSize=13.sp)
         receiver?.let {server ->
             if(now<server.until) {QrCode(server.url,180.dp);Text(tr("QR válido por ","QR valid for ")+((server.until-now)/1000).coerceAtLeast(0)+"s",color=Muted,fontSize=12.sp)}
             else Text(tr("QR vencido. Genera uno nuevo.","QR expired. Generate a new one."),color=Muted)
         }
-        if(message.isNotBlank()) Text(message,color=Color.White,fontSize=13.sp)
+        if(message.isNotBlank()) Text(noticeRP264(message),color=Color.White,fontSize=13.sp)
         FocusButton(tr("Nuevo QR","New QR")) {revision++}
         Text(tr("Configuración guardada en esta TV. No usa Supabase.","Settings saved on this TV. No Supabase calls."),color=Muted,fontSize=11.sp)
     }

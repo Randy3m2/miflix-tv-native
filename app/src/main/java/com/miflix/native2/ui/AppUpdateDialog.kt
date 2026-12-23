@@ -90,9 +90,9 @@ fun AppUpdateDialog(state:AppState,close:()->Unit) {
                             }
                         }
                     }
-                    if(state.updateStatus.isNotBlank()) item {Text(state.updateStatus,color=Color.White,fontSize=14.sp,lineHeight=21.sp,modifier=Modifier.fillMaxWidth().focusable())}
+                    if(state.updateStatus.isNotBlank()) item {Text(noticeRP264(state.updateStatus),color=Color.White,fontSize=14.sp,lineHeight=21.sp,modifier=Modifier.fillMaxWidth().focusable())}
                     state.error?.let {message ->item {
-                        Text(message,color=Color(0xFFFFCBCB),fontSize=14.sp,lineHeight=21.sp,modifier=Modifier.fillMaxWidth().background(Color(0xFF2A1B20),RoundedCornerShape(14.dp)).padding(16.dp).focusable())
+                        Text(noticeRP264(message),color=Color(0xFFFFCBCB),fontSize=14.sp,lineHeight=21.sp,modifier=Modifier.fillMaxWidth().background(Color(0xFF2A1B20),RoundedCornerShape(14.dp)).padding(16.dp).focusable())
                     }}
                     item {
                         FlowRow(horizontalArrangement=Arrangement.spacedBy(14.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {

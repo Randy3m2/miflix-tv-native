@@ -88,12 +88,13 @@ internal fun SpotlightRail(
     val anchored=LocalContentCarouselState.current
     if(anchored!=null && !anchored.easyModeRP79 && !anchored.kidsMode) {
         val key=LocalHomeShelfKey.current
-        val more=LocalHomeShelfMore.current
+        val paging=LocalTvPagingRP264.current?.takeIf {key in it.rows}
+        val append:(()->Unit)?=if(paging!=null) {{paging.more(key)}} else loadMore
         ContentCarouselRow(anchored,key.ifBlank {title},title,rows,modifier=Modifier.padding(horizontal=34.dp),
             progressFor=progressFor,rankFor={item -> rankFor?.invoke(item) ?: if(ranked) rows.indexOf(item)+1 else null},
             awardFor={item -> if(awardLabels) com.miflix.native2.data.AwardSelections.label(item.id,item.type,tr("es","en")=="es",awardYear) else null},
             eyebrow=eyebrow,entryFocus=entryFocus,requestInitialFocus=resetEntryFocus,onFocused=onEntryFocused,
-            onLongClick=onLongClick,loadMore=loadMore,loadingMore=loadingMore,onClick=onClick)
+            onLongClick=onLongClick,loadMore=append,loadingMore=paging?.loading?.contains(key) ?: loadingMore,onClick=onClick)
         return
     }
     val simple=LocalSimpleHome.current
@@ -158,7 +159,10 @@ internal fun SpotlightRail(
                     awardLabel=if(awardLabels) com.miflix.native2.data.AwardSelections.label(item.id,item.type,tr("es","en")=="es",awardYear) else null,modifier=Modifier.focusRequester(cardFocus).then(homeReturnFocus("media:$title:${item.cloudId}")),
                     onFocused={selectedId=item.cloudId;publishPreview?.invoke(item);if(firstEntry!=null) onEntryFocused()},onLongClick=hold?.let {action -> {action(item)}},onClick={onClick(item)})
             }
-            if(homeShelf && more!=null) item(key="shelf_more") {
+            if(loadMore!=null) item(key="load-more") {
+                FocusButton(if(loadingMore) tr("Cargando…","Loading…") else tr("Cargar más","Load more"),
+                    modifier=Modifier.width(160.dp).height(cardRowHeight-12.dp)) {if(!loadingMore) loadMore()}
+            } else if(homeShelf && more!=null) item(key="shelf_more") {
                 LoadMoreTile(modifier=Modifier.width(150.dp).height(cardRowHeight-12.dp)
                     .then(homeReturnFocus("more:$shelfKey"))) {more(shelfKey,title,rows)}
             }
@@ -357,7 +361,7 @@ internal fun CinematicSearchScreen(state: AppState,onBack: () -> Unit,initialAi:
                                 SearchKey("QR",Modifier.weight(1f)) {phoneKeyboardRP136=!phoneKeyboardRP136}
                             }
                             if(state.assistantEnabledRP155 && !state.kidsMode && !easySearchRP80) {
-                                SearchKey("✦ Assistant",Modifier.fillMaxWidth(),selected=aiMode) {
+                                SearchKey(tr("✦ Asistente","✦ Assistant"),Modifier.fillMaxWidth(),selected=aiMode) {
                                     if(aiMode) leaveAssistantRP160() else {normalQueryRP160=query;aiMode=true}
                                 }
                             }

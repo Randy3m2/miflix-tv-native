@@ -58,7 +58,7 @@ internal fun CinemaHub(state:AppState,close:()->Unit) {
         "roulette" -> MovieNightPanel(state,close) {panel=""}
         "journeys" -> JourneyPanel(state,close) {panel=""}
         else -> PlayerSideSheet(tr("Mi universo de cine","My cinema hub"),close) {
-            item {CinemaBanner("BRUNIO · YOUR EXPERIENCE",tr("Tu historia con el cine","Your story with cinema"),tr("Descubre tus patrones, comparte una noche y recorre tus sagas.","Explore your patterns, plan a movie night and journey through sagas."))}
+            item {CinemaBanner(tr("BRUNIO · TU EXPERIENCIA","BRUNIO · YOUR EXPERIENCE"),tr("Tu historia con el cine","Your story with cinema"),tr("Descubre tus patrones, comparte una noche y recorre tus sagas.","Explore your patterns, plan a movie night and journey through sagas."))}
             item {FeatureActionCard(tr("Mi vida cinematográfica","My cinema life"),tr("Generar reporte local","Generate an on-device report"),"◷") {panel="stats"}}
             item {FeatureActionCard(tr("Ruleta para una noche de cine","Movie night roulette"),tr("De 2 a 6 personas · votos privados por turnos","2–6 people · private turn-based votes"),"✧") {panel="roulette"}}
             item {FeatureActionCard(tr("Itinerarios de sagas","Saga journeys"),tr("Orden de estreno o de la historia","Release order or story order"),"↝") {panel="journeys"}}
@@ -143,7 +143,11 @@ private fun CinemaStatsPanel(state:AppState,close:()->Unit) {
     }
 }
 
-internal val NightGenres=listOf(28 to "Action",35 to "Comedy",18 to "Drama",27 to "Horror",10749 to "Romance",878 to "Sci-Fi",53 to "Thriller",16 to "Animation",99 to "Documentary",10751 to "Family")
+internal val NightGenres get()=listOf(
+    28 to tr("Acción","Action"),35 to tr("Comedia","Comedy"),18 to "Drama",27 to tr("Terror","Horror"),
+    10749 to "Romance",878 to tr("Ciencia ficción","Sci-Fi"),53 to tr("Suspenso","Thriller"),
+    16 to tr("Animación","Animation"),99 to tr("Documental","Documentary"),10751 to tr("Familia","Family")
+)
 
 @Composable
 private fun MovieNightPanel(state:AppState,exit:()->Unit,back:()->Unit) {
@@ -190,7 +194,7 @@ private fun MovieNightPanel(state:AppState,exit:()->Unit,back:()->Unit) {
         if(message.isNotBlank()) item {Text(message,color=Accent)}
         when(phase) {
             "setup" -> {
-                item {CinemaBanner("BRUNIO · MOVIE NIGHT",tr("Una película. Todos de acuerdo.","One movie. Everyone in."),tr("Gustos compartidos, vetos respetados y un poco de azar.","Shared tastes, respected vetoes and a little luck."))}
+                item {CinemaBanner(tr("BRUNIO · NOCHE DE CINE","BRUNIO · MOVIE NIGHT"),tr("Una película. Todos de acuerdo.","One movie. Everyone in."),tr("Gustos compartidos, vetos respetados y un poco de azar.","Shared tastes, respected vetoes and a little luck."))}
                 item {Text(tr("Mismo dispositivo · preferencias y votos privados por turnos.","Same device · private preferences and votes, one person at a time."),color=Muted)}
                 item {Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {FocusButton("−") {count=(count-1).coerceAtLeast(2)};Text("$count "+tr("personas","people"),color=Color.White,modifier=Modifier.padding(top=12.dp));FocusButton("+") {count=(count+1).coerceAtMost(6)}}}
                 item {Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {listOf(90,120,150,180).forEach {n ->FocusButton("${n}m",primary=maxMinutes==n) {maxMinutes=n}}}}

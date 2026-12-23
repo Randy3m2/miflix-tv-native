@@ -38,7 +38,7 @@ fun RecommendTitleDialog(state: AppState, item: MediaSummary, close: () -> Unit)
             Text(item.title,color=Color.White,fontSize=24.sp)
             Text(if(sent) tr("Recomendación guardada. Tus amigos ya pueden verla.","Recommendation saved. Your friends can now see it.")
                 else tr("Se agregará a tus recomendaciones, visibles para todos tus amigos aceptados.","Add this title to your recommendations, visible to all your accepted friends."),color=Muted)
-            if(message.isNotBlank()) Text(message,color=Color.White)
+            if(message.isNotBlank()) Text(noticeRP264(message),color=Color.White)
             if(!sent) FocusButton(if(busy) tr("Guardando…","Saving…") else tr("Recomendar a amigos","Recommend to friends"),modifier=Modifier.focusRequester(first)) {
                 if(!busy) scope.launch {
                     busy=true
@@ -79,7 +79,7 @@ fun FriendRecommendationsDialog(state: AppState, owner: String?=null, ownerName:
                 if(owner==null) FocusButton(if(mine) tr("Ver todas","Show all") else tr("Mis recomendaciones","My recommendations")) { mine=!mine }
                 FocusButton(tr("Cerrar","Close")) { close() }
             }
-            if(message.isNotBlank()) Text(message,color=Color.White,maxLines=3)
+            if(message.isNotBlank()) Text(noticeRP264(message),color=Color.White,maxLines=3)
             LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(6.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
                 if(!busy && visible.isEmpty()) item { Text(tr("Aún no hay recomendaciones. Puedes agregar una desde la ficha de una película o serie.","No recommendations yet. Add one from a movie or series details page."),color=Muted) }
                 items(visible,key={it.owner+":"+it.cloud}) { row ->

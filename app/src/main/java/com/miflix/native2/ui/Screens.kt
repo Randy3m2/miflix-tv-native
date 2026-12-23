@@ -139,7 +139,7 @@ internal fun AppShell(state: AppState, screen: Screen, onNavigate: (Screen) -> U
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class,androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
     val simple=state.simpleHome
@@ -185,6 +185,8 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
         try {val contextual=state.discoveryRun(effectiveMood);discoveryRows=state.freshDiscoveryRows("mood:$effectiveMood",(if(discoveryMood.isEmpty()) state.forYou+contextual else contextual).distinctBy {it.cloudId})} catch(e:kotlinx.coroutines.CancellationException) {throw e} catch(_:Exception) {discoveryError=true} finally {positionRP165.discoveryRows=discoveryRows;positionRP165.discoveryMood=discoveryMood;discoveryLoading=false}
     }
     val featuredFocus=remember { FocusRequester() }
+    val homeHeader=remember {FocusRequester()}
+    val homeHeaderFallback=remember {FocusRequester()}
     var featuredFocused by remember { mutableStateOf(false) }
     val homePreviewAllowed=state.appForeground && !state.miniPlayer &&
         !state.discoveryPreviewActive && !showTrailers && !showAmbientRP199 && !showCinemaHub
@@ -196,6 +198,7 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
     )
     var startupInteractedRP129 by remember(discoveryOwner) {mutableStateOf(false)}
     val genreScroll=positionRP165.rail("genres")
+    var genreLimit by androidx.compose.runtime.saveable.rememberSaveable(discoveryOwner) {mutableIntStateOf(10)}
     val firstGenre=remember {FocusRequester()}
     // RP198: stable focus anchors for vertical rows; never reset Home on D-pad navigation.
     val rowFocusRP198=remember(positionRP165) {mutableMapOf<String,FocusRequester>()}
@@ -239,11 +242,12 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
     val order=com.miflix.native2.data.DailyRotationPolicyRP188.homeOrder(
         TvHomeCatalogRP262.order(listOf("continue","streaming","explore-shortcuts","mood-selector")+savedOrder+defaults)
     )
-    val feed=tvHomeFeedRP262(state,positionRP165,discoveryRows,order,simple,hidden)
-    fun picks(key:String)=feed[key].orEmpty()
+    val feed=tvHomeFeedRP262(state,positionRP165,discoveryRows,order,simple,hidden,effectiveMood)
+    fun picks(key:String)=feed.rows[key].orEmpty()
     val openItem: (MediaSummary) -> Unit={ item -> state.launch { state.open(item) } }
     val openCollection: (CollectionTile) -> Unit={ tile -> state.launch { state.openCollection(tile.id,tile.title) } }
     CompositionLocalProvider(
+        LocalTvPagingRP264 provides feed,
         LocalContentTrailerAllowed provides homePreviewAllowed,
         LocalHomePositionRP165 provides positionRP165,LocalSimpleHome provides simple,LocalHomeReturnFocus provides homeReturn,LocalHomeShelfMotion provides shelfMotion,
         LocalHomeShelfMore provides {key,title,rows ->
@@ -256,12 +260,62 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
             Unit
         }) {
     BoxWithConstraints(Modifier.fillMaxSize().themePageRP186().onPreviewKeyEvent {if(it.type==KeyEventType.KeyDown) {startupInteractedRP129=true;homeReturn.pending=null};false}) {
-        val featuredHeight=(maxHeight * .61f).coerceIn(198.dp,420.dp)
+        val featuredHeight=if(state.compactCardsRP264) (maxHeight*.42f).coerceIn(196.dp,290.dp) else (maxHeight * .61f).coerceIn(198.dp,420.dp)
         val rankedHome=picks(TvHomeCatalogRP262.FEATURED)
+        fun moveUp(from:String?=positionRP165.rowKey) {
+            cancelHeaderWork()
+            homeReturn.pending=null
+            val targets=homeTargetsAboveRP264(positionRP165.sectionKeys,from,rankedHome.isNotEmpty(),picks("continue").isNotEmpty())
+            headerWork.add(scope.launch {
+                // Try the previous *focusable* row. Empty history, late metadata or a detached
+                // lazy node must never consume Up without a way back to the fixed menu.
+                for(key in targets) {
+                    val index=positionRP165.sectionKeys.indexOf(key)
+                    if(index !in 0 until scroll.layoutInfo.totalItemsCount) continue
+                    val target=if(key=="brunio-featured") featuredFocus else rowFocusRP198[key] ?: continue
+                    val attached=scroll.layoutInfo.visibleItemsInfo.any {it.key==key}
+                    if(!attached) scroll.scrollToItem(index)
+                    repeat(if(attached) 2 else 6) {
+                        if(!attached || it>0) withFrameNanos { }
+                        if(runCatching {target.requestFocus()}.getOrDefault(false)) return@launch
+                    }
+                }
+                repeat(6) {
+                    if(runCatching {homeHeader.requestFocus()}.getOrDefault(false) ||
+                        runCatching {homeHeaderFallback.requestFocus()}.getOrDefault(false)) return@launch
+                    withFrameNanos { }
+                }
+            })
+        }
+        val hasResume=picks("continue").isNotEmpty()
+        var hadResume by remember(positionRP165) {mutableStateOf(hasResume)}
+        var menuActive by remember(positionRP165) {mutableStateOf(false)}
+        var editingResume by remember(positionRP165) {mutableStateOf(false)}
+        val homeWindow=androidx.compose.ui.platform.LocalWindowInfo.current
+        LaunchedEffect(positionRP165,hasResume,state.contextTitle==null) {
+            if(state.contextTitle!=null) {
+                if(hasResume) editingResume=state.contextContinue
+                return@LaunchedEffect
+            }
+            val dismissedHere=editingResume
+            editingResume=false
+            val removedLast=hadResume && !hasResume
+            hadResume=hasResume
+            if(removedLast && (dismissedHere || (!menuActive && positionRP165.rowKey=="continue"))) {
+                // Android may transfer focus to the profile avatar as soon as the dialog
+                // disappears. Wait for the Home window and restore from the dismissed row.
+                positionRP165.focusKey=null
+                homeFocusKey=null
+                if(dismissedHere) snapshotFlow {homeWindow.isWindowFocused}.first {it}
+                withFrameNanos { }
+                if(dismissedHere || (!menuActive && positionRP165.rowKey=="continue")) moveUp("continue")
+            }
+        }
         val heroVisible by remember(scroll) { derivedStateOf { scroll.firstVisibleItemIndex==0 } }
         Column(Modifier.fillMaxSize()) {
         Sidebar(Screen.HOME,state.activeProfile.name,onNavigate,state.unreadNoticeCount,state.activeProfile,
-            backgroundAlpha=headerShade,onHeaderFocused=null,onEditPicture={ state.profilePhotoEditor=state.activeProfile },kids=state.kidsMode,
+            homeHeader=homeHeader,homeHeaderFallback=homeHeaderFallback,
+            backgroundAlpha=headerShade,onHeaderFocused={menuActive=true},onEditPicture={ state.profilePhotoEditor=state.activeProfile },kids=state.kidsMode,
             onPassport={state.openPairing(passport=true)},
             onMoveDown=({
                 // RP198: exit header toward the visible shelf; preserve scroll and row memory.
@@ -284,7 +338,14 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
         Box(Modifier.weight(1f)) {
         CompositionLocalProvider(LocalBringIntoViewSpec provides homeVerticalFocusSpec(keepVisible=featuredFocused)) {
             LazyColumn(Modifier.fillMaxSize().smoothVerticalDpad { !scroll.isScrollInProgress }
-                .focusRequester(contentFocus).focusGroup(),state=scroll,
+                .onPreviewKeyEvent {event ->
+                    val up=event.nativeKeyEvent.keyCode==android.view.KeyEvent.KEYCODE_DPAD_UP
+                    if(event.type==KeyEventType.KeyDown) {
+                        if(!up) cancelHeaderWork()
+                        else if(event.nativeKeyEvent.repeatCount==0 || headerWork.none {it.isActive}) moveUp()
+                    }
+                    up
+                }.onFocusChanged {if(it.hasFocus) menuActive=false}.focusRequester(contentFocus).focusGroup(),state=scroll,
                 contentPadding=PaddingValues(top=8.dp,bottom=42.dp)) {
                 item(key="brunio-featured") {
                     BruniOFeaturedHero(state,rankedHome,featuredHeight,heroVisible && homePreviewAllowed,featuredFocus) { focused ->
@@ -344,8 +405,7 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                     } else {
                     SpotlightRail(title=tr("Seguir viendo","Continue Watching"),rows=picks("continue"),showTitle=true,
                         progressFor={ state.progress[it.cloudId]?.percent },onLongClick={state.titleActions(it,true)},
-                        loadMore=if(state.canLoadMoreContinue) {{state.launch {state.loadMoreContinue()}}} else null,
-                        loadingMore=state.continueLoadingMore,onClick=openItem)
+                        onClick=openItem)
                     }
                 }
                 shelf(key="live_favorites") {LiveFavoritesHomeRP205(state)}
@@ -356,8 +416,10 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                     }
                     HomeHorizontalRail {
                     LazyRow(modifier=Modifier.fillMaxWidth().smoothHorizontalDpad().firstCardOnDown(genreScroll,firstGenre),state=genreScroll,contentPadding=PaddingValues(horizontal=34.dp,vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(18.dp)) {
-                        items(state.genres,key={it.id}) { genre -> GenreCard(genre.copy(coverUrl=state.genreCovers[genre.id] ?: genre.coverUrl),fixedBounds=true,modifier=(if(genre.id==state.genres.firstOrNull()?.id) Modifier.focusRequester(firstGenre) else Modifier).then(homeReturnFocus("genre:${genre.id}"))) { state.launch { state.openGenre(genre) } } }
-                        item(key="genres_more") {FocusButton(tr("Ver todos","View all"),modifier=Modifier.width(180.dp).height(136.dp).then(homeReturnFocus("genres:more"))) {onNavigate(Screen.COLLECTIONS)}}
+                        items(state.genres.take(genreLimit),key={it.id}) { genre -> GenreCard(genre.copy(coverUrl=state.genreCovers[genre.id] ?: genre.coverUrl),fixedBounds=true,modifier=(if(genre.id==state.genres.firstOrNull()?.id) Modifier.focusRequester(firstGenre) else Modifier).then(homeReturnFocus("genre:${genre.id}"))) { state.launch { state.openGenre(genre) } } }
+                        if(genreLimit<state.genres.size) item(key="more-genres") {
+                            LoadMoreTile(Modifier.width(180.dp).height(136.dp)) {genreLimit+=20}
+                        } else item(key="genres_more") {FocusButton(tr("Ver todos","View all"),modifier=Modifier.width(180.dp).height(136.dp).then(homeReturnFocus("genres:more"))) {onNavigate(Screen.COLLECTIONS)}}
                     }
                     }
                     Spacer(Modifier.height(8.dp))
@@ -388,16 +450,16 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                         eyebrow=tr("MÁS HISTORIAS PARA TI","MORE STORIES FOR YOU"),onClick=openItem)
                 }
                 if(picks("ranked_movies").isNotEmpty()) shelf(key="ranked_movies") {
-                    SpotlightRail(tr("Top 10 · Películas","Top 10 · Movies"),picks("ranked_movies"),
+                    SpotlightRail(if(picks("ranked_movies").size<=10) tr("Top 10 · Películas","Top 10 · Movies") else tr("Películas en tendencia","Trending movies"),picks("ranked_movies"),
                         ranked=true,eyebrow=tr("TENDENCIAS EN BRUNIO","TRENDING ON BRUNIO"),onClick=openItem)
                 }
                 if(state.familiarHomeMatches && picks("oscar_picks").isNotEmpty()) shelf(key="oscar_picks") {
                     SpotlightRail(tr("Oscar · Ganadoras y nominadas","Oscar · Winners & nominees"),picks("oscar_picks"),
-                        awardLabels=true,eyebrow=tr("SELECCIÓN · PREMIOS ","CURATED · AWARDS ")+com.miflix.native2.data.AwardSelections.latestYear("oscar"),onClick=openItem)
+                        awardLabels=true,eyebrow=tr("SELECCIÓN · PREMIOS ÓSCAR","CURATED · OSCARS"),onClick=openItem)
                 }
                 if(state.familiarHomeMatches && picks("emmy_picks").isNotEmpty()) shelf(key="emmy_picks") {
                     SpotlightRail(tr("Emmy · Series premiadas","Emmy · Award-winning series"),picks("emmy_picks"),
-                        awardLabels=true,eyebrow=tr("SELECCIÓN · PREMIOS ","CURATED · AWARDS ")+com.miflix.native2.data.AwardSelections.latestYear("emmy"),onClick=openItem)
+                        awardLabels=true,eyebrow=tr("SELECCIÓN · PREMIOS EMMY","CURATED · EMMYS"),onClick=openItem)
                 }
                 if(picks("rewatch_favorites").isNotEmpty()) shelf(key="rewatch_favorites") {
                     SpotlightRail(tr("Ojalá olvidarlas para verlas otra vez","Make me forget so I can rewatch"),picks("rewatch_favorites"),
@@ -447,9 +509,7 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                     val titles=picks(theme.key)
                     if(titles.isNotEmpty()) shelf(theme.key) {
                         val title=tr(theme.es,theme.en)
-                        SpotlightRail(title,titles,loadMore={
-                            state.launch {state.openHomeShelf(theme.key,title,titles)}
-                        },onClick=openItem)
+                        SpotlightRail(title,titles,onClick=openItem)
                     }
                 }
                 val orderedSectionsRP165=homeSections.filter {it.key !in hidden &&
@@ -463,28 +523,7 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                         CompositionLocalProvider(LocalHomeShelfKey provides section.key) {
                             HomeShelfFrame(index,scroll,
                                 Modifier.fillMaxWidth()
-                                    .focusRequester(focusTargetRP198)
-                                    .onPreviewKeyEvent {event ->
-                                        if((index!=0 && section.key!="streaming") || event.type!=KeyEventType.KeyDown ||
-                                            event.nativeKeyEvent.keyCode!=android.view.KeyEvent.KEYCODE_DPAD_UP ||
-                                            event.nativeKeyEvent.repeatCount!=0) false
-                                        else {
-                                            val previousIndex=positionRP165.sectionKeys.indexOf(section.key)-1
-                                            val previousKey=positionRP165.sectionKeys.getOrNull(previousIndex)
-                                            val previousFocus=if(previousKey=="brunio-featured") featuredFocus.takeIf { rankedHome.isNotEmpty() } else previousKey?.let {rowFocusRP198[it]}
-                                            if(previousIndex>=0 && previousFocus!=null) {
-                                                scope.launch {
-                                                    scroll.scrollToItem(previousIndex)
-                                                    // The previous lazy shelf can take multiple frames to attach.
-                                                    repeat(6) {
-                                                        withFrameNanos { }
-                                                        if(runCatching {previousFocus.requestFocus()}.getOrDefault(false)) return@launch
-                                                    }
-                                                }
-                                                true
-                                            } else false
-                                        }
-                                    },
+                                    .focusRequester(focusTargetRP198),
                                 section.content)
                         }
                     }
@@ -585,6 +624,10 @@ private fun CollectionRail(title: String, rows: List<CollectionTile>, onClick: (
     val more=LocalHomeShelfMore.current
     val shelfKey=LocalHomeShelfKey.current
     val railScroll=homeRailStateRP165("collection:$shelfKey:$title")
+    var limit by androidx.compose.runtime.saveable.rememberSaveable(shelfKey,title) {
+        mutableIntStateOf(if(shelfKey=="streaming") 5 else 10)
+    }
+    val visible=if(more!=null) rows.take(limit) else rows
     val firstCard=remember {FocusRequester()}
     var selectedTileRP61 by androidx.compose.runtime.saveable.rememberSaveable(title) {mutableStateOf(rows.firstOrNull()?.id)}
     val tileFocusRP61=remember {mutableMapOf<String,FocusRequester>()}
@@ -597,7 +640,7 @@ private fun CollectionRail(title: String, rows: List<CollectionTile>, onClick: (
             contentPadding = PaddingValues(horizontal=8.dp,vertical=8.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            items(rows, key = { it.id }) { tile ->
+            items(visible, key = { it.id }) { tile ->
                 val tileFocus=remember(tile.id) {FocusRequester()}
                 DisposableEffect(tile.id,tileFocus) {
                     tileFocusRP61[tile.id]=tileFocus
@@ -607,7 +650,9 @@ private fun CollectionRail(title: String, rows: List<CollectionTile>, onClick: (
                     CollectionCard(tile) { onClick(tile) }
                 }
             }
-            if(more!=null) item(key="collection_more") {
+            if(more!=null && limit<rows.size) item(key="append-collections") {
+                LoadMoreTile(Modifier.width(180.dp).height(136.dp)) {limit+=20}
+            } else if(more!=null) item(key="collection_more") {
                 FocusButton(tr("Ver todos","View all"),modifier=Modifier.width(180.dp).height(136.dp).then(homeReturnFocus("more:$shelfKey"))) {more(shelfKey,title,emptyList())}
             }
         }
@@ -686,7 +731,7 @@ fun CollectionsScreen(state: AppState, onBack: () -> Unit) {
                     Spacer(Modifier.height(16.dp))
                     FocusButton(tr("Filtro personalizado","Custom filter"),modifier=homeReturnFocus("collections:filter")) { state.screen=Screen.CUSTOM_FILTER }
                     Spacer(Modifier.height(12.dp))
-                    FocusButton("🏆 Oscars · "+tr("Por año","By year"),modifier=homeReturnFocus("collections:oscars")) {state.screen=Screen.OSCARS}
+                    FocusButton(tr("🏆 Premios Óscar · ","🏆 Oscars · ")+tr("Por año","By year"),modifier=homeReturnFocus("collections:oscars")) {state.screen=Screen.OSCARS}
                     Spacer(Modifier.height(24.dp))
                 }
             }
@@ -1212,10 +1257,13 @@ fun DetailsScreen(state: AppState, onBack: () -> Unit) {
 fun SettingsScreen(state: AppState, onBack: () -> Unit) {
     var category by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("account") }
     LaunchedEffect(state.assistantSettingsCategoryRP155) {state.assistantSettingsCategoryRP155?.let {requested ->if(SettingsCategories.any {it.id==requested}) category=requested;state.assistantSettingsCategoryRP155=null}}
-    var helpTitle by remember(category) { mutableStateOf(SettingsCategories.first { it.id==category }.english) }
-    var helpDescription by remember(category) { mutableStateOf("Select a setting to see its details. Changes are saved on this device.") }
-    var helpIndex by remember(category) { mutableStateOf(-1) }
-    var visualHelp by remember(category) {mutableStateOf<SettingsHelpRC103?>(null)}
+    var helpTitle by remember(category,state.interfaceLanguage) {
+        val tab=SettingsCategories.first {it.id==category}
+        mutableStateOf(tr(tab.spanish,tab.english))
+    }
+    var helpDescription by remember(category,state.interfaceLanguage) { mutableStateOf(tr("Elige un ajuste para ver los detalles. Los cambios se guardan en este dispositivo.","Select a setting to see its details. Changes are saved on this device.")) }
+    var helpIndex by remember(category,state.interfaceLanguage) { mutableStateOf(-1) }
+    var visualHelp by remember(category,state.interfaceLanguage) {mutableStateOf<SettingsHelpRC103?>(null)}
     val settingsScroll=rememberScrollState()
     var showThemeStudioRP182 by remember {mutableStateOf(false)}
     var showAccentRP182 by remember {mutableStateOf(false)}
@@ -1274,11 +1322,11 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
         0 -> "BruniO ${BuildConfig.VERSION_NAME}"
         1 -> AppLanguagesRP148.label(state.interfaceLanguage)
         2 -> state.session?.email ?: tr("Sin sesión","Not signed in")
-        3 -> state.audioLanguage.ifBlank { tr("Automático","Automatic") }
+        3 -> playbackLanguageRP264(state.audioLanguage)
         4 -> if(state.streamSizeLimitGb==0.0) tr("Sin límite","Unlimited") else "${state.streamSizeLimitGb} GB"
-        5 -> state.subtitleLanguage
+        5 -> playbackLanguageRP264(state.subtitleLanguage)
         6 -> "${(state.subtitleScale*100).toInt()}%"
-        7 -> if(state.autoplayNext) "ON" else "OFF"
+        7 -> if(state.autoplayNext) tr("Activado","ON") else tr("Desactivado","OFF")
         8 -> "${state.addonManifests.size} "+tr("configurados","configured")
         9 -> tr("Configuración de cuenta","Account configuration")
         10 -> usageLabel
@@ -1289,29 +1337,29 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
         SocialBackdrop()
         CompositionLocalProvider(LocalSettingsViewportRP129 provides (if(category=="appearance") null else settingsViewportRP129),LocalSettingsHelpRC103 provides {visualHelp=it},LocalBringIntoViewSpec provides SettingsBringRP138) {
         Column(Modifier.fillMaxSize().padding(horizontal=34.dp)) {
-            Text(tr("Configuración","Settings"),color=Color.White,fontSize=34.sp,lineHeight=41.sp,fontWeight=FontWeight.Black,
+            Text(tr("Ajustes","Settings"),color=Color.White,fontSize=34.sp,lineHeight=41.sp,fontWeight=FontWeight.Black,
                 modifier=Modifier.padding(top=24.dp))
             Text(tr("Tu experiencia, a tu manera.","Make BruniO yours."),color=Muted,fontSize=15.sp,modifier=Modifier.padding(top=4.dp,bottom=18.dp))
             LazyRow(horizontalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(vertical=4.dp)) {
                 items(SettingsCategories,key={it.id}) { tab ->
-                    FocusButton(if(tab.id=="sources") "Add-ons" else tr(tab.spanish,tab.english),primary=category==tab.id) { category=tab.id }
+                    FocusButton(if(tab.id=="sources") tr("Complementos","Add-ons") else tr(tab.spanish,tab.english),primary=category==tab.id) { category=tab.id }
                 }
             }
             Spacer(Modifier.height(18.dp))
             Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(22.dp)) {
                 SettingsScrollColumnRP138(Modifier.weight(.7f).fillMaxHeight().onGloballyPositioned {settingsViewportRP129=it.boundsInWindow()},settingsScroll) {
                     if(category=="ai" && !state.kidsMode) item(key="assistant-settings-rp152") {
-                        SettingsSectionCard(onFocused={helpTitle="BruniO AI";helpDescription=tr("Configura Gemini y descubre cómo funciona tu asistente.","Configure Gemini and learn how your assistant works.");visualHelp=null}) {AssistantSettingsRP152(state)}
+                        SettingsSectionCard(onFocused={helpTitle=tr("IA de BruniO","BruniO AI");helpDescription=tr("Configura Gemini y descubre cómo funciona tu asistente.","Configure Gemini and learn how your assistant works.");visualHelp=null}) {AssistantSettingsRP152(state)}
                     }
                     if(category=="system" && !state.kidsMode) item(key="final-m3u-rp97") {
-                        SettingsSectionCard(onFocused={helpTitle=tr("Canales Live TV","Live TV channels");helpDescription=tr("Actualiza la lista M3U por URL Raw, sin otra build. El QR funciona en la red local y conserva la última copia válida si falla la descarga.","Update the M3U using a Raw URL without another build. QR works on the local network; failed downloads retain the last valid copy.");visualHelp=null}) {FinalM3USettingsRP97(state)}
+                        SettingsSectionCard(onFocused={helpTitle=tr("Canales de TV en vivo","Live TV channels");helpDescription=tr("Actualiza la lista M3U por URL Raw, sin otra build. El QR funciona en la red local y conserva la última copia válida si falla la descarga.","Update the M3U using a Raw URL without another build. QR works on the local network; failed downloads retain the last valid copy.");visualHelp=null}) {FinalM3USettingsRP97(state)}
                     }
                     if(category=="system" && !state.kidsMode) item(key="easy-rp79") {
                         SettingsSectionCard {
                             Text(tr("Modo fácil","Easy mode"),color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold)
-                            Text(tr("Solo Home, Buscar, Mi lista, Live TV y MLB. Texto grande, reproductor básico y sin Friends ni Party en segundo plano. Para salir, mantén pulsado BruniO durante 15 segundos y suelta, o toca el logo y espera la cuenta regresiva.",
+                            Text(tr("Solo Inicio, Buscar, Mi lista, TV en vivo y MLB. Texto grande, reproductor básico y sin Amigos ni Sala en segundo plano. Para salir, mantén pulsado BruniO durante 15 segundos y suelta, o toca el logo y espera la cuenta regresiva.",
                                 "Only Home, Search, My List, Live TV and MLB. Large text, basic playback and no background Friends or Party. Hold BruniO for 15 seconds, then release, or tap the logo and wait for the countdown to exit."),color=Muted,fontSize=16.sp)
-                            FocusButton(tr("Español verificado en Modo fácil: ","Verified Spanish in Easy mode: ")+if(state.easySpanishOnlyRP83) "ON" else "OFF") {state.saveEasySpanishOnlyRP83(!state.easySpanishOnlyRP83)}
+                            FocusButton(tr("Español verificado en Modo fácil: ","Verified Spanish in Easy mode: ")+if(state.easySpanishOnlyRP83) tr("Activado","ON") else tr("Desactivado","OFF")) {state.saveEasySpanishOnlyRP83(!state.easySpanishOnlyRP83)}
                             Text(tr("Películas y series: rechaza pistas sin idioma verificable; no garantiza que la fuente esté etiquetada correctamente. No aplica a canales ni MLB.","Movies and series: rejects tracks without verifiable language; source labels can still be incorrect. Does not apply to channels or MLB."),color=Muted,fontSize=16.sp)
                             FocusButton(tr("Activar para este perfil","Enable for this profile")) {state.launch {state.setEasyModeRP79(true)}}
                         }
@@ -1326,12 +1374,12 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                         }
                     }
                     if(category=="system") item(key="setting-0") {
-                        SettingsSectionCard(onFocused={ visualHelp=null;helpTitle="About BruniO";helpDescription="Usage on this device, installed version and updates.";helpIndex=0 }) {
+                        SettingsSectionCard(onFocused={ visualHelp=null;helpTitle=tr("Acerca de BruniO","About BruniO");helpDescription=tr("Consulta el tiempo de uso, la versión instalada y las actualizaciones.","Usage on this device, installed version and updates.");helpIndex=0 }) {
                 Text(tr("Acerca de BruniO","About BruniO"),color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold)
 
-                Text("BruniO ${BuildConfig.VERSION_NAME} · Build ${BuildConfig.VERSION_NAME.substringAfterLast("-rp")}", color = Muted, fontSize = 14.sp, lineHeight=17.sp)
+                Text("BruniO ${BuildConfig.VERSION_NAME} · ${tr("Compilación","Build")} ${BuildConfig.VERSION_NAME.substringAfterLast("-rp")}", color = Muted, fontSize = 14.sp, lineHeight=17.sp)
 
-                FocusButton("Changelog / Details") {state.changelogOpen=true}
+                FocusButton(tr("Novedades y detalles","Changelog / Details")) {state.changelogOpen=true}
 
                 FocusButton("${tr("Tiempo de uso", "Usage time")} · $usageLabel") {
                     usageMs=com.miflix.native2.data.AppUsageTracker.totalMs(context)
@@ -1341,20 +1389,20 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                         }
                     }
                     if(category=="language") item(key="setting-1") {
-                        SettingsSectionCard(onFocused={ visualHelp=null;helpTitle="App language";helpDescription="Choose English or Spanish for menus and catalog information.";helpIndex=1 }) {
+                        SettingsSectionCard(onFocused={ visualHelp=null;helpTitle=tr("Idioma de la aplicación","App language");helpDescription=tr("Elige el idioma de los menús y la información del catálogo.","Choose English or Spanish for menus and catalog information.");helpIndex=1 }) {
                 Text(tr("Idioma de la app","App language"),color=Color.White,fontSize=22.sp, lineHeight=26.sp)
 
                 FlowRow(horizontalArrangement=Arrangement.spacedBy(14.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                     FocusButton("Español (Latinoamérica)",primary=state.interfaceLanguage=="es") { state.launch { state.setInterfaceLanguage("es") } }
-                    FocusButton("English",primary=state.interfaceLanguage=="en") { state.launch { state.setInterfaceLanguage("en") } }
-                    FocusButton("Français",primary=state.interfaceLanguage=="fr") { state.launch { state.setInterfaceLanguage("fr") } }
-                    FocusButton("한국어",primary=state.interfaceLanguage=="ko") { state.launch { state.setInterfaceLanguage("ko") } }
+                    FocusButton(tr("Inglés","English"),primary=state.interfaceLanguage=="en") { state.launch { state.setInterfaceLanguage("en") } }
+                    FocusButton(tr("Francés","Français"),primary=state.interfaceLanguage=="fr") { state.launch { state.setInterfaceLanguage("fr") } }
+                    FocusButton(tr("Coreano","한국어"),primary=state.interfaceLanguage=="ko") { state.launch { state.setInterfaceLanguage("ko") } }
                 }
 
                         }
                     }
                     if(category=="account") item(key="setting-2") {
-                        SettingsSectionCard(onFocused={ visualHelp=null;helpTitle="Account & Sync";helpDescription="Manage your account, device pairing and shared favorites.";helpIndex=2 }) {
+                        SettingsSectionCard(onFocused={ visualHelp=null;helpTitle=tr("Cuenta y sincronización","Account & Sync");helpDescription=tr("Administra tu cuenta, los dispositivos vinculados y los favoritos compartidos.","Manage your account, device pairing and shared favorites.");helpIndex=2 }) {
                 if (state.session == null) {
                     Text(tr("Cuenta y sincronización","Account & Sync"), color = Color.White, fontSize = 22.sp, lineHeight=26.sp, fontWeight = FontWeight.Bold)
 
@@ -1389,17 +1437,17 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                         }
                     }
                     if(category=="language") item(key="setting-3") {
-                        SettingsSectionCard(onFocused={ visualHelp=null;helpTitle="Audio language";helpDescription=tr("Idioma principal y secundario de reproducción. El secundario se guarda por perfil y se intenta si no está el principal.","Primary and secondary playback language. The secondary language is saved per profile and tried when the primary is unavailable.");helpIndex=3 }) {
+                        SettingsSectionCard(onFocused={ visualHelp=null;helpTitle=tr("Idioma del audio","Audio language");helpDescription=tr("Idioma principal y secundario de reproducción. El secundario se guarda por perfil y se intenta si no está el principal.","Primary and secondary playback language. The secondary language is saved per profile and tried when the primary is unavailable.");helpIndex=3 }) {
                 Text(tr("Preferencias de reproducción","Playback preferences"),color=Color.White,fontSize=22.sp, lineHeight=26.sp)
                 Text(tr("Auriculares: ajuste estéreo automático al conectarlos a la TV. La sincronización depende también de la TV y los auriculares.","Headphones: automatic stereo adjustment when connected to the TV. Sync also depends on your TV and headphones."),color=Muted,fontSize=14.sp)
-                Text("Audio: ${state.audioLanguage.ifBlank { tr("Automático","Automatic") }}",color=Muted)
+                Text("Audio: ${playbackLanguageRP264(state.audioLanguage)}",color=Muted)
                 if(com.miflix.native2.data.StreamLanguagePriority.prefersSpanish(state.audioLanguage)) {
                     Text(tr("Enlaces: español latino y de España primero; después el idioma secundario seleccionado.",
                         "Links: Latin American and Spain Spanish first, then the selected secondary language."),color=Muted,fontSize=14.sp)
                     Text(tr("Con BruniO Native activado en Fuentes, también buscamos por el título original y en español, priorizando latino.","With BruniO Native enabled in Sources, we also search original and Spanish titles, prioritizing Latino releases."),color=Muted,fontSize=14.sp)
                 }
                 FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-                    listOf("" to tr("Automático","Auto"), "es" to "Español", "en" to "English", "pt" to "Português", "fr" to "Français", "ko" to "Korean · 한국어").forEach { (code,label) ->
+                    listOf("" to tr("Automático","Auto"), "es" to "Español", "en" to tr("Inglés","English"), "pt" to tr("Portugués","Português"), "fr" to tr("Francés","Français"), "ko" to tr("Coreano","Korean · 한국어")).forEach { (code,label) ->
                         FocusButton(label,primary=state.audioLanguage==code) { state.savePlaybackPreferences(code,state.subtitleLanguage,state.autoplayNext) }
                     }
                 }
@@ -1410,7 +1458,7 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                 Text(tr("Idioma secundario · este perfil","Secondary language · this profile"),color=Color.White,fontSize=18.sp)
                 Text(tr("Si el principal no está disponible, intenta este idioma automáticamente. No cambia el idioma de la interfaz.","If the primary language is unavailable, automatically try this language. Does not change the interface language."),color=Muted,fontSize=14.sp)
                 FlowRow(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-                    listOf("" to tr("Desactivado","Off"),"es" to "Español", "en" to "English", "pt" to "Português", "fr" to "Français", "ko" to "Korean · 한국어").filter {it.first.isBlank() || it.first!=state.audioLanguage}.forEach {(code,label) ->
+                    listOf("" to tr("Desactivado","Off"),"es" to "Español", "en" to tr("Inglés","English"), "pt" to tr("Portugués","Português"), "fr" to tr("Francés","Français"), "ko" to tr("Coreano","Korean · 한국어")).filter {it.first.isBlank() || it.first!=state.audioLanguage}.forEach {(code,label) ->
                         FocusButton(label,primary=state.secondaryAudioLanguageRP62==code) {state.saveSecondaryAudioRP62(code)}
                     }
                 }
@@ -1445,10 +1493,22 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                             SettingsTileRC103(tr("Avisos al iniciar","Warnings at playback start"),tr("Lenguaje, violencia y otras categorías. Se ocultan automáticamente.","Language, violence and other categories. Automatically dismissed."),"lists",checked=state.contentWarningsRP31) {state.saveContentWarningsRP31(!state.contentWarningsRP31)}
                         }
                     }
+                    if(category=="appearance" && !BuildConfig.APPLICATION_ID.startsWith("com.brunio.mobile")) item(key="card-layout-rp264") {
+                        SettingsSectionCard {
+                            SettingsHeadingRC103(tr("Vista del catálogo","Catalog layout"),
+                                tr("Elige el tamaño de las tarjetas para este perfil en esta TV.","Choose the card size for this profile on this TV."))
+                            SettingsTileRC103(tr("Paneles grandes","Large panels"),
+                                tr("Una tarjeta destacada con sinopsis y portadas a la derecha.","One featured panel with a synopsis and posters on the right."),
+                                "home",checked=!state.compactCardsRP264) {state.setCompactCardsRP264(false)}
+                            SettingsTileRC103(tr("Cuadrícula compacta","Compact grid"),
+                                tr("Más portadas por fila. El tráiler se reproduce dentro de la tarjeta seleccionada.","More posters per row. Trailers play inside the selected card."),
+                                "lists",checked=state.compactCardsRP264) {state.setCompactCardsRP264(true)}
+                        }
+                    }
                     if(category=="appearance" && BuildConfig.APPLICATION_ID!="com.brunio.mobile") item(key="launcher-rp167") {TvHomeSettingsRP167(state)}
                     if(category=="appearance") item(key="home-order") {SettingsSectionCard {
-                        SettingsHeadingRC103(tr("Diseña tu Home","Shape your Home"),tr("Tus filas favoritas, en el lugar que prefieras.","Your favorite rows, right where you want them."))
-                        SettingsTileRC103(tr("Orden de filas de Home","Home row order"),tr("Decide qué aparece primero.","Decide what comes first."),"lists") {showHomeOrder=true}
+                        SettingsHeadingRC103(tr("Diseña tu inicio","Shape your Home"),tr("Tus filas favoritas, en el lugar que prefieras.","Your favorite rows, right where you want them."))
+                        SettingsTileRC103(tr("Orden de filas de Inicio","Home row order"),tr("Decide qué aparece primero.","Decide what comes first."),"lists") {showHomeOrder=true}
                         SettingsTileRC103(tr("Mostrar u ocultar filas","Show or hide rows"),tr("Elige qué secciones ver en este perfil.","Choose which sections to see in this profile."),"home") {showHomeVisibility=true}
                     }}
 
@@ -1468,7 +1528,7 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                         SettingsTileRC103(tr("Mi universo de cine","My cinema hub"),tr("Explora tus estadísticas de reproducción en esta TV.","Explore your viewing statistics on this TV."),"stats") {showCinemaHub=true}
                     }
                     if(category=="playback") item(key="setting-4") {
-                        SettingsSectionCard(onFocused={ visualHelp=null;helpTitle="Playback link size limit";helpDescription="Choose a maximum file size. Unknown sizes are hidden except Addon Latam, Nuve+, Deepflix and Mandanguita TV.";helpIndex=4 }) {
+                        SettingsSectionCard(onFocused={ visualHelp=null;helpTitle=tr("Límite de tamaño de los enlaces","Playback link size limit");helpDescription=tr("Elige el tamaño máximo del archivo. Se ocultan los tamaños desconocidos, excepto en Addon Latam, Nuve+, Deepflix y Mandanguita TV.","Choose a maximum file size. Unknown sizes are hidden except Addon Latam, Nuve+, Deepflix and Mandanguita TV.");helpIndex=4 }) {
                 var customLimit by remember(state.streamSizeLimitGb) { mutableStateOf(if(state.streamSizeLimitGb>0) state.streamSizeLimitGb.toString() else "") }
                 Text(tr("Límite de tamaño de enlaces","Playback link size limit"),color=Color.White,fontSize=22.sp,lineHeight=26.sp)
                 Text(if(state.streamSizeLimitGb==0.0) tr("Sin límite","Unlimited") else "${tr("Máximo","Maximum")}: ${state.streamSizeLimitGb} GB",color=Muted)
@@ -1493,10 +1553,10 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                         }
                     }
                     if(category=="language") item(key="setting-5") {
-                        SettingsSectionCard(onFocused={ visualHelp=null;helpTitle="Subtitles";helpDescription="Choose the subtitle language used for playback.";helpIndex=5 }) {
-                Text("${tr("Subtítulos","Subtitles")}: ${state.subtitleLanguage}",color=Muted)
+                        SettingsSectionCard(onFocused={ visualHelp=null;helpTitle=tr("Subtítulos","Subtitles");helpDescription=tr("Elige el idioma de los subtítulos que se usará durante la reproducción.","Choose the subtitle language used for playback.");helpIndex=5 }) {
+                Text("${tr("Subtítulos","Subtitles")}: ${playbackLanguageRP264(state.subtitleLanguage)}",color=Muted)
                 FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-                    listOf("off" to tr("Desactivado","Off"), "es" to "Español", "en" to "English", "pt" to "Português", "fr" to "Français", "ko" to "Korean · 한국어").forEach { (code,label) ->
+                    listOf("off" to tr("Desactivado","Off"), "es" to "Español", "en" to tr("Inglés","English"), "pt" to tr("Portugués","Português"), "fr" to tr("Francés","Français"), "ko" to tr("Coreano","Korean · 한국어")).forEach { (code,label) ->
                         FocusButton(label,primary=state.subtitleLanguage==code) { state.savePlaybackPreferences(state.audioLanguage,code,state.autoplayNext) }
                     }
                 }
@@ -1507,14 +1567,14 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                         SettingsSectionCard {
                             Text(tr("Inicio sencillo","Simple Home"),color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold)
                             Text(tr("Letras más grandes, títulos visibles y menos filas. Se guarda para este perfil.","Larger text, visible titles and fewer rows. Saved for this profile."),color=Muted)
-                            FocusButton(tr("Modo sencillo","Simple mode")+": "+if(state.simpleHome) "ON" else "OFF") {state.saveSimpleHome(!state.simpleHome)}
+                            FocusButton(tr("Modo sencillo","Simple mode")+": "+if(state.simpleHome) tr("Activado","ON") else tr("Desactivado","OFF")) {state.saveSimpleHome(!state.simpleHome)}
                         }
                     }
                     if(category=="appearance") item(key="focus-theme") {
                         SettingsSectionCard(onFocused={
-                            visualHelp=null;helpTitle="Theme Studio";helpDescription=tr("Temas con símbolos propios y decoración discreta.","Themes with their own symbols and restrained decoration.");helpIndex=-1
+                            visualHelp=null;helpTitle=tr("Estudio de temas","Theme Studio");helpDescription=tr("Temas con símbolos propios y decoración discreta.","Themes with their own symbols and restrained decoration.");helpIndex=-1
                         }) {
-                            Text("Theme Studio",color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold)
+                            Text(tr("Estudio de temas","Theme Studio"),color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold)
                             Text(ThemeStudioRP173.presets.firstOrNull {it.id==ThemeRuntimeRP177.id}?.title ?: "BruniO",color=Accent)
                             FocusButton(tr("Explorar temas","Browse themes")) {showThemeStudioRP182=true}
                             FocusButton(tr("Personalizar color del selector","Customize focus color")) {showAccentRP182=true}
@@ -1522,11 +1582,11 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                     }
                     if(category=="account") item(key="remember-profile") {
                         SettingsSectionCard {
-                            FocusButton(tr("Recordar último perfil","Remember last profile")+": "+if(state.rememberLastProfile) "ON" else "OFF") {state.setRememberProfile(!state.rememberLastProfile)}
+                            FocusButton(tr("Recordar último perfil","Remember last profile")+": "+if(state.rememberLastProfile) tr("Activado","ON") else tr("Desactivado","OFF")) {state.setRememberProfile(!state.rememberLastProfile)}
                         }
                     }
                     if(category=="appearance") item(key="setting-6") {
-                        SettingsSectionCard(onFocused={ visualHelp=null;helpTitle="Subtitle style";helpDescription="Set subtitle color and size. Preview the result before you play.";helpIndex=6 }) {
+                        SettingsSectionCard(onFocused={ visualHelp=null;helpTitle=tr("Estilo de los subtítulos","Subtitle style");helpDescription=tr("Ajusta el color y tamaño de los subtítulos y comprueba cómo se verán.","Set subtitle color and size. Preview the result before you play.");helpIndex=6 }) {
                 Text(tr("Estilo de subtítulos","Subtitle style"),color=Color.White,fontSize=22.sp,lineHeight=26.sp,fontWeight=FontWeight.Bold)
 
                 Text(tr("Sin fondo negro. El contorno mantiene el texto legible.","No black background. An outline keeps text readable."),color=Muted)
@@ -1552,7 +1612,7 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                         }
                     }
                     if(category=="playback") item(key="setting-7") {
-                        SettingsSectionCard(onFocused={ visualHelp=null;helpTitle="Autoplay next episode";helpDescription="Continue automatically when the current episode finishes.";helpIndex=7 }) {
+                        SettingsSectionCard(onFocused={ visualHelp=null;helpTitle=tr("Reproducción automática del siguiente episodio","Autoplay next episode");helpDescription=tr("Reproduce automáticamente el siguiente episodio al terminar el actual.","Continue automatically when the current episode finishes.");helpIndex=7 }) {
                 FocusButton("${tr("Siguiente episodio automático","Autoplay next episode")}: ${if(state.autoplayNext) tr("Activado","ON") else tr("Desactivado","OFF")}") { state.savePlaybackPreferences(state.audioLanguage,state.subtitleLanguage,!state.autoplayNext) }
 
                         }
@@ -1560,7 +1620,7 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                     if(category=="playback") item(key="setting-prefetch-rp90") {
                         SettingsSectionCard(onFocused={
                             visualHelp=null;helpTitle=tr("Precargar enlaces","Preload sources")
-                            helpDescription=tr("Busca una fuente al abrir la sinopsis. El video empieza al pulsar Play. Disponible en modo normal y se guarda por perfil.","Finds a source when you open the synopsis. Video starts when you press Play. Available in normal mode and saved per profile.")
+                            helpDescription=tr("Busca una fuente al abrir la sinopsis. El video empieza al pulsar Reproducir. Disponible en modo normal y se guarda por perfil.","Finds a source when you open the synopsis. Video starts when you press Play. Available in normal mode and saved per profile.")
                             helpIndex=-1
                         }) {
                             Text(tr("Inicio más rápido","Faster playback start"),color=Color.White,fontSize=22.sp)
@@ -1571,22 +1631,22 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                         }
                     }
                     if(category=="sources") item(key="setting-8") {
-                        SettingsSectionCard(onFocused={visualHelp=null;helpTitle="Add-ons";helpDescription=tr("Instala y administra tus fuentes de reproducción, logos, límites y prioridades.","Install and manage playback providers, artwork, limits and priorities.");helpIndex=8}) {
-                            Text("Add-ons",color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold)
+                        SettingsSectionCard(onFocused={visualHelp=null;helpTitle=tr("Complementos","Add-ons");helpDescription=tr("Instala y administra tus fuentes de reproducción, logos, límites y prioridades.","Install and manage playback providers, artwork, limits and priorities.");helpIndex=8}) {
+                            Text(tr("Complementos","Add-ons"),color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold)
                             Text(tr("Tus fuentes, en un solo lugar.","Your providers, all in one place."),color=Muted,fontSize=15.sp)
-                            SettingsTileRC103(tr("Administrar add-ons","Manage add-ons"),tr("Tarjetas con logos, agregar manifest.json, límites de enlaces, orden y eliminación.","Artwork cards, manifest.json installation, link limits, priority and removal."),"links") {showAddonManagerRP126=true}
-                            SettingsTileRC103("PIN Live score",tr("NBA, MLB y LIDOM en una píldora movible.","NBA, MLB and LIDOM in a movable pill."),"lists") {state.showLiveScoresRP11=true}
+                            SettingsTileRC103(tr("Administrar complementos","Manage add-ons"),tr("Tarjetas con logos, agregar manifest.json, límites de enlaces, orden y eliminación.","Artwork cards, manifest.json installation, link limits, priority and removal."),"links") {showAddonManagerRP126=true}
+                            SettingsTileRC103(tr("Fijar marcador en vivo","PIN Live score"),tr("NBA, MLB y LIDOM en una píldora movible.","NBA, MLB and LIDOM in a movable pill."),"lists") {state.showLiveScoresRP11=true}
                         }
                     }
                     if(category=="sources") item(key="setting-9") {
-                        SettingsSectionCard(onFocused={ visualHelp=null;helpTitle="Native Sources";helpDescription="Configure the native sources available for your account.";helpIndex=9 }) {
+                        SettingsSectionCard(onFocused={ visualHelp=null;helpTitle=tr("Fuentes nativas","Native Sources");helpDescription=tr("Configura las fuentes nativas disponibles para tu cuenta.","Configure the native sources available for your account.");helpIndex=9 }) {
                 NativeSourcesSettings(state)
                 FocusButton("LIDOM · "+tr("Configurar fuentes","Source settings")) {state.lidomConfigure=true;state.screen=Screen.LIDOM}
 
                         }
                     }
                     if(category=="system") item(key="setting-10") {
-                        SettingsSectionCard(onFocused={ visualHelp=null;helpTitle="Storage";helpDescription="Clear temporary artwork without changing your account or favorites.";helpIndex=10 }) {
+                        SettingsSectionCard(onFocused={ visualHelp=null;helpTitle=tr("Almacenamiento","Storage");helpDescription=tr("Elimina las imágenes temporales sin modificar tu cuenta ni tus favoritos.","Clear temporary artwork without changing your account or favorites.");helpIndex=10 }) {
                 Text(tr("Almacenamiento","Storage"),color=Color.White,fontSize=22.sp,lineHeight=26.sp)
 
                 Text(tr("Limpia las imágenes temporales. Conserva tu cuenta, perfiles, favoritos y ajustes.",
@@ -1604,7 +1664,7 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                         }
                     }
                     if(category=="system") item(key="setting-11") {
-                        SettingsSectionCard(onFocused={ visualHelp=null;helpTitle="Updates";helpDescription="Check for a newer BruniO version.";helpIndex=11 }) {
+                        SettingsSectionCard(onFocused={ visualHelp=null;helpTitle=tr("Actualizaciones","Updates");helpDescription=tr("Busca una versión nueva de BruniO.","Check for a newer BruniO version.");helpIndex=11 }) {
                 Text(tr("Actualizaciones","Updates"),color=Color.White,fontSize=22.sp)
 
                 Text("BruniO ${BuildConfig.VERSION_NAME}",color=Muted)
@@ -1642,13 +1702,13 @@ fun PairDeviceScreen(state: AppState, onBack: () -> Unit) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.widthIn(max = 900.dp)) {
             Text(if(state.pairingPassport) tr("Pasaporte BruniO","BruniO Passport") else tr("Vincular BruniO","Pair BruniO"), color = Color.White, fontSize = 36.sp, lineHeight=43.sp, fontWeight = FontWeight.Black)
             Spacer(Modifier.height(10.dp))
-            Text(if(state.pairingPassport) tr("Escanea el QR e inicia sesión en tu celular para recuperar tu perfil, tus add-ons guardados y Seguir viendo. En una TV prestada, cierra sesión antes de irte.","Scan the QR and sign in on your phone to restore your profile, saved add-ons and Continue Watching. Sign out before leaving a borrowed TV.")
+            Text(if(state.pairingPassport) tr("Escanea el QR e inicia sesión en tu celular para recuperar tu perfil, tus complementos guardados y Seguir viendo. En una TV prestada, cierra sesión antes de irte.","Scan the QR and sign in on your phone to restore your profile, saved add-ons and Continue Watching. Sign out before leaving a borrowed TV.")
                 else tr("Escanea el QR con tu celular para iniciar sesión o enviar un manifiesto de Torrentio o Comet.","Scan this QR on your phone to sign in and/or send a Torrentio or Comet manifest without typing it on the TV."), color = Muted, fontSize = 15.sp, lineHeight=18.sp)
             Spacer(Modifier.height(24.dp))
             state.pairingRequest?.let { req ->
                 QrCode(req.url, 260.dp)
                 Spacer(Modifier.height(16.dp))
-                Text(state.pairingStatus, color = Color.White, fontSize = 15.sp, lineHeight=18.sp)
+                Text(noticeRP264(state.pairingStatus), color = Color.White, fontSize = 15.sp, lineHeight=18.sp)
                 Text(tr("Caduca en unos 10 minutos","Expires in about 10 minutes"), color = Muted, fontSize = 12.sp, lineHeight=15.sp)
             } ?: Text(state.pairingStatus.ifBlank { tr("Preparando…","Preparing…") }, color = Color.White, fontSize = 16.sp, lineHeight=19.sp)
             Spacer(Modifier.height(24.dp))
@@ -1895,7 +1955,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                 verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 val message=(startup.exceptionOrNull() as? UnsupportedBluRayLayout)?.message
                     ?: tr("No se pudo abrir este enlace.","This source could not be opened.")
-                Text(message,color=Color.White)
+                Text(noticeRP264(message),color=Color.White)
                 if(!request.live && !state.easyModeRP79) FocusButton(tr("Elegir otro enlace","Choose another source"),primary=true) {
                     state.launch { state.playerSources(request,request.resumeMs) }
                 }
@@ -1915,7 +1975,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
     fun launchSubtitleAutoSyncRP206() {
         if(autoSyncBusyRP206) return
         if(request.live || player.playbackParameters.speed!=1f || !player.isPlaying) {
-            autoSyncStatusRP206=tr("Autosync requiere un video reproduciéndose a velocidad normal.",
+            autoSyncStatusRP206=tr("Sincronización automática requiere un video reproduciéndose a velocidad normal.",
                 "Autosync requires playback at normal speed.")
             return
         }
@@ -1928,7 +1988,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             ?: configs.singleOrNull()
         val uri=selected?.uri?.toString()
         if(activeText==null || uri.isNullOrBlank()) {
-            autoSyncStatusRP206=tr("Autosync necesita un subtítulo externo SRT o VTT seleccionado. El subtítulo integrado conserva el ajuste manual.",
+            autoSyncStatusRP206=tr("Sincronización automática necesita un subtítulo externo SRT o VTT seleccionado. El subtítulo integrado conserva el ajuste manual.",
                 "Autosync needs a selected external SRT or VTT subtitle. Embedded tracks still support manual timing.")
             return
         }
@@ -1960,12 +2020,12 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                     timing.delayMs=timingMs
                     state.localExtras.rememberTracks(playerTrackScopeRP89,request.item,player,timingMs)
                     if(player.isCurrentMediaItemSeekable) player.seekTo(player.currentPosition)
-                    autoSyncStatusRP206=tr("Autosync aplicado: ","Autosync applied: ")+
+                    autoSyncStatusRP206=tr("Sincronización automática aplicada: ","Autosync applied: ")+
                         (if(timingMs>=0) "+" else "")+String.format(java.util.Locale.US,"%.2f",timingMs/1000.0)+" s"
                 }
             } catch(e:kotlinx.coroutines.CancellationException) {throw e}
             catch(_:Exception) {
-                autoSyncStatusRP206=tr("No se pudo analizar esta fuente. No se cambió el timing.",
+                autoSyncStatusRP206=tr("No se pudo analizar esta fuente. No se cambió la sincronización.",
                     "Unable to analyze this source. Subtitle timing was not changed.")
             } finally {
                 timing.autoSyncRP206.stop()
@@ -2810,7 +2870,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             val first=remember { FocusRequester() }
             LaunchedEffect(Unit) { withFrameNanos { };first.requestFocus() }
             Column(Modifier.width(460.dp).background(Panel,RoundedCornerShape(20.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
-                Text(tr("El host cambia el canal del party. Sal de la sala si quieres ver otro por tu cuenta.","The host changes the party channel. Leave the party to watch a different channel independently."),color=Color.White)
+                Text(tr("El anfitrión cambia el canal de la sala. Sal de la sala si quieres ver otro por tu cuenta.","The host changes the party channel. Leave the party to watch a different channel independently."),color=Color.White)
                 FocusButton("OK",modifier=Modifier.focusRequester(first)) { playerMenu=null;controlInteraction++ }
             }
         }
@@ -2826,14 +2886,14 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         if(playerMenu=="custom_channels") CustomChannelsPanelRP45(state) {playerMenu=null}
         if(playerMenu=="games") SportsGamesRP113(state,request) {playerMenu=null;dismissKey=null;controlInteraction++}
         if(playerMenu=="channels") LiveChannelPicker(state,request.liveProvider,select={ req ->
-            if(state.partyRole==PartyRole.GUEST) state.error=tr("El host cambia el canal del party","The host changes the party channel")
+            if(state.partyRole==PartyRole.GUEST) state.error=tr("El anfitrión cambia el canal de la sala","The host changes the party channel")
             else {playerMenu=null;dismissKey=null;state.openLivePlayer(req)}
         },close={ playerMenu=null;dismissKey=null;controlInteraction++;channelMenuScopeRP34.launch {withFrameNanos {};runCatching {restoreControlRP163()}} })
         if(confirmMulti) PlayerMenuDialog(onDismissRequest={ confirmMulti=false }) {
             val first=remember { FocusRequester() }
             LaunchedEffect(Unit) { withFrameNanos { };first.requestFocus() }
             Column(Modifier.width(520.dp).background(Panel,RoundedCornerShape(20.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
-                Text(if(state.partyRole==PartyRole.HOST) tr("Multivista cerrará tu party actual. ¿Continuar?","Multiview will close your current party. Continue?") else tr("Multivista saldrá de tu party actual. ¿Continuar?","Multiview will leave your current party. Continue?"),color=Color.White)
+                Text(if(state.partyRole==PartyRole.HOST) tr("Multivista cerrará tu sala actual. ¿Continuar?","Multiview will close your current party. Continue?") else tr("Multivista saldrá de tu sala actual. ¿Continuar?","Multiview will leave your current party. Continue?"),color=Color.White)
                 FocusButton(tr("Cancelar","Cancel"),modifier=Modifier.focusRequester(first)) { confirmMulti=false }
                 FocusButton(tr("Continuar","Continue")) { state.launch { state.leaveWatchParty();state.beginMultiView(request) } }
             }
@@ -3345,23 +3405,23 @@ fun SourcePickerOverlay(state: AppState, selection: SourceSelection) {
                 Text(tr("Enlaces guardados hasta 3 horas. Usa Actualizar enlaces si alguno dejó de funcionar.",
                     "Links cached for up to 3 hours. Refresh links if one stops working."),color=Muted,fontSize=14.sp)
                 if(state.partyRole==PartyRole.GUEST && state.watchParty?.sourceName?.isNotBlank()==true) {
-                    Text(tr("Fuente del host: ","Host source: ")+state.watchParty?.sourceName.orEmpty(),color=Accent,fontSize=14.sp)
-                    if(state.watchParty?.shareStream==true) FocusButton(tr("Usar fuente del party","Use party source")) {state.launch {state.socialAction {state.usePartySource()}}}
+                    Text(tr("Fuente del anfitrión: ","Host source: ")+state.watchParty?.sourceName.orEmpty(),color=Accent,fontSize=14.sp)
+                    if(state.watchParty?.shareStream==true) FocusButton(tr("Usar fuente de la sala","Use party source")) {state.launch {state.socialAction {state.usePartySource()}}}
                 }
-                if(state.partyRole==PartyRole.GUEST) Text(tr("Este enlace se cambia solo para ti · sigues sincronizado con el host","This link changes only for you · You stay synced with the host"),color=Muted)
+                if(state.partyRole==PartyRole.GUEST) Text(tr("Este enlace se cambia solo para ti · sigues sincronizado con el anfitrión","This link changes only for you · You stay synced with the host"),color=Muted)
                 LazyRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(vertical=10.dp)) {
-                    item {FocusButton("All",primary=addonFilter.isBlank()) {addonFilter=""}}
+                    item {FocusButton(tr("Todos","All"),primary=addonFilter.isBlank()) {addonFilter=""}}
                     items(groups,key={it.id}) {group ->FocusButton(group.label,primary=addonFilter==group.id) {addonFilter=group.id}}
                 }
                 val status = sourceProviderStatus(selection, addonFilter, groups, visibleStreams.size)
-                if (status.isNotBlank()) Text(status, color=Muted, fontSize=14.sp, lineHeight=18.sp,
+                if (status.isNotBlank()) Text(noticeRP264(status), color=Muted, fontSize=14.sp, lineHeight=18.sp,
                     maxLines=3, overflow=TextOverflow.Ellipsis)
                 Spacer(Modifier.height(10.dp))
                 LazyColumn(Modifier.weight(1f),state=linkScroll,verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 30.dp)) {
                     items(visibleStreams.size,key={index -> com.miflix.native2.data.SourcePaginationRP12.key(visibleStreams[index])}) { index ->
                         val stream=visibleStreams[index]
                         Column {
-                        if(state.partyRole==PartyRole.GUEST && com.miflix.native2.data.PartySourcePolicy.key(stream)==state.watchParty?.sourceKey) Text(tr("FUENTE DEL PARTY","PARTY SOURCE"),color=Accent,fontSize=12.sp)
+                        if(state.partyRole==PartyRole.GUEST && com.miflix.native2.data.PartySourcePolicy.key(stream)==state.watchParty?.sourceKey) Text(tr("FUENTE DE LA SALA","PARTY SOURCE"),color=Accent,fontSize=12.sp)
                         SourceLinkCard(stream,Modifier.fillMaxWidth().then(
                             if(com.miflix.native2.data.SourcePaginationRP12.key(stream)==nextKey) Modifier.focusRequester(nextLink)
                             else if(index==focusIndex) Modifier.focusRequester(firstLink) else Modifier),playing=index==currentIndex) {
@@ -3537,14 +3597,14 @@ private fun AddonLimitButtonRP8(state:AppState,manifest:String) {
         var custom by remember {mutableStateOf(if(limit>0) limit.toString() else "")}
         var error by remember {mutableStateOf("")}
         SettingsDialogRC103(tr("Enlaces por tanda","Links per batch"),state.streamRepo.addonLabel(manifest),{showLimits=false}) {
-            Text(tr("7 por defecto por add-on. Load more muestra otra tanda; se guarda por perfil en esta TV.","7 by default per add-on. Load more reveals another batch; saved per profile on this TV."),color=Muted)
+            Text(tr("Cada complemento muestra 7 resultados de forma predeterminada. Pulsa Cargar más para ver otro grupo. Este ajuste se guarda por perfil en esta TV.","7 by default per add-on. Load more reveals another batch; saved per profile on this TV."),color=Muted)
             FlowRow(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 listOf(0,5,7,10,15).forEach {n ->
                     FocusButton(if(n==0) tr("Todos","All") else n.toString(),primary=limit==n) {state.saveAddonLimitRP7(manifest,n);showLimits=false}
                 }
             }
             NativeTextField(custom,{custom=it.filter {c ->c.isDigit()}.take(4)},tr("Personalizado · 1 a 1000","Custom · 1 to 1000"),modifier=Modifier.fillMaxWidth())
-            if(error.isNotBlank()) Text(error,color=Color.White)
+            if(error.isNotBlank()) Text(noticeRP264(error),color=Color.White)
             FocusButton(tr("Aplicar","Apply")) {
                 val n=custom.toIntOrNull()
                 if(n==null || n !in 1..1000) error=tr("Escribe un número entre 1 y 1000.","Enter a number from 1 to 1000.")

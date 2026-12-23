@@ -33,7 +33,7 @@ internal object LiveChannelNavigationRP40 {
                 val links=LiveRepository().streams(state.calendarLiveManifest("sports"),target.value)
                 if(profile!=owner(state) || state.playerRequest?.playbackId!=request.playbackId || state.partyRole==PartyRole.GUEST) return
                 val c=target.value
-                val first=links.firstOrNull() ?: error("No playable links")
+                val first=links.firstOrNull() ?: error(tr("No hay enlaces disponibles para reproducir","No playable links"))
                 val next=state.sportsRequestRP71(PlayerRequest(MediaSummary(c.id.hashCode(),"live",c.name,c.description,null,c.poster,0.0,"LIVE"),first,0,0,0L,
                     live=true,liveChannelId=c.id,liveProvider="sports",liveType=c.type,
                     sportsRecordingRP72=SportsRecordingPolicyRP72.recording(snapshot.category.value.name,snapshot.category.value.id,snapshot.category.value.genre,c.name,c.description)),links)
@@ -55,7 +55,7 @@ internal object LiveChannelNavigationRP40 {
         }
         try {
             val stream=LiveRepository().streams(state.calendarLiveManifest(target.provider),target.value).firstOrNull()
-                ?: error("No playable links")
+                ?: error(tr("No hay enlaces disponibles para reproducir","No playable links"))
             if(profile!=owner(state) || state.playerRequest?.playbackId!=request.playbackId || state.partyRole==PartyRole.GUEST) return
             val c=target.value
             val next=PlayerRequest(MediaSummary(c.id.hashCode(),"live",c.name,c.description,null,c.poster,0.0,"LIVE"),stream,0,0,0L,

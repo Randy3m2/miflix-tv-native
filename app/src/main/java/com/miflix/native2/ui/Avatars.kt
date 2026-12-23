@@ -197,7 +197,7 @@ fun AvatarUploadDialog(state: AppState) {
             horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)) {
             Text(tr("Tu avatar","Your avatar")+" · "+profile.name,color=Color.White,fontSize=24.sp)
             state.avatarUploadRequest?.let { QrCode(it.url,220.dp) }
-            Text(state.avatarUploadStatus,color=Color.White,fontSize=15.sp)
+            Text(noticeRP264(state.avatarUploadStatus),color=Color.White,fontSize=15.sp)
             FocusButton(tr("Nuevo QR","New QR")) { state.launch { state.socialAction { state.startAvatarUpload(profile) } } }
             FocusButton(tr("Cerrar","Close")) { state.closeAvatarUpload() }
         }

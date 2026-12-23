@@ -245,7 +245,7 @@ private fun MiFlixNativeAppImplRP150(initialPartyCode: String? = null,initialCon
             Screen.GENRES -> CollectionsScreen(state) { state.screen = Screen.HOME }
             Screen.GENRE_DETAIL -> CatalogScreen(state,state.genreTitle,state.genreItems,onBack={state.screen=state.genreReturnScreen},footer={
                 Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                    if(state.genreMessage.isNotBlank()) Text(state.genreMessage,color=Muted)
+                    if(state.genreMessage.isNotBlank()) Text(noticeRP264(state.genreMessage),color=Muted)
                     if(state.genreLoading || state.genreHasMore) FeatureActionCard(if(state.genreLoading) tr("Cargando…","Loading…") else tr("Cargar más","Load more"),tr("25 títulos más","25 more titles"),modifier=Modifier.widthIn(max=400.dp).fillMaxWidth()) {
                         if(!state.genreLoading) state.launch {state.loadMoreGenre()}
                     } else Text(tr("Llegaste al final de esta selección.","You reached the end of this selection."),color=Muted)
@@ -379,7 +379,7 @@ private fun MiFlixNativeAppImplRP150(initialPartyCode: String? = null,initialCon
                 LaunchedEffect(Unit) { withFrameNanos { };confirm.requestFocus() }
                 Column(Modifier.width(480.dp).background(Color(0xFF252525),RoundedCornerShape(20.dp)).padding(28.dp),
                     verticalArrangement=Arrangement.spacedBy(22.dp)) {
-                    Text(tr("El party fue cerrado","The party was closed"),color=Color.White,fontSize=24.sp)
+                    Text(tr("La sala fue cerrada","The party was closed"),color=Color.White,fontSize=24.sp)
                     FocusButton("OK",modifier=Modifier.focusRequester(confirm)) { state.partyClosedNotice=false }
                 }
             }
@@ -404,7 +404,7 @@ private fun MiFlixNativeAppImplRP150(initialPartyCode: String? = null,initialCon
                         Text(tr("No se pudo completar","Could not complete"),color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Bold)
                         Box(Modifier.heightIn(max=220.dp).then(Modifier
                             .verticalScroll(androidx.compose.foundation.rememberScrollState()))) {
-                            Text(message,color=Color.White,fontSize=15.sp,lineHeight=20.sp)
+                            Text(noticeRP264(message),color=Color.White,fontSize=15.sp,lineHeight=20.sp)
                         }
                         Text(if(mobileRP133) tr("Se cierra automáticamente en 5 segundos.","Closes automatically after 5 seconds.") else tr("Se cierra automáticamente en 8 segundos.","Closes automatically after 8 seconds."),color=Color(0xFFDEBAC3),fontSize=12.sp)
                         FocusButton(tr("Cerrar","Dismiss"),modifier=Modifier.focusRequester(dismissFocus)) {

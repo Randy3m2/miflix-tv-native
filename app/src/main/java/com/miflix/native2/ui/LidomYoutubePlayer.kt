@@ -45,7 +45,7 @@ internal fun LidomYoutubeChooser(repo:LidomRepository,source:LidomSource,onPlay:
     }
     PlayerSideSheet(source.name+" · YouTube",close) {
         item {Text(tr("Elige un video o pega su enlace. Un video de archivo no se identifica como un partido en vivo.","Choose a video or paste its link. Archive videos are not labeled as live games."),color=Muted,fontSize=13.sp)}
-        item {NativeTextField(url,{url=it},"YouTube video URL",modifier=Modifier.fillMaxWidth())}
+        item {NativeTextField(url,{url=it},tr("URL del video en YouTube","YouTube video URL"),modifier=Modifier.fillMaxWidth())}
         item {FocusButton(tr("Reproducir en BruniO","Play in BruniO"),primary=true) {val id=LidomRepository.youtubeId(url);if(id==null) message=tr("Introduce el enlace de un video de YouTube, no el del canal.","Enter a YouTube video URL, not a channel URL.") else onPlay(id)}}
         if(loading) item {Text(tr("Cargando videos…","Loading videos…"),color=Muted)}
         if(message.isNotBlank()) item {Text(message,color=Muted)}

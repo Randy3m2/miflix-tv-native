@@ -72,7 +72,7 @@ internal fun TasteOnboardingRC102(state:AppState,close:()->Unit) {
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                     Text("BRUNIO · "+tr("HECHO PARA TI","MADE FOR YOU"),color=Accent,fontSize=11.sp,fontWeight=FontWeight.Bold)
                     Text(tr("¿Qué te encanta ver?","What do you love watching?"),color=Color.White,fontSize=30.sp,fontWeight=FontWeight.Black)
-                    Text(tr("Elige títulos y personas que te gusten. Tu Home empieza contigo.","Pick titles and people you love. Your Home starts with you."),color=Muted,fontSize=13.sp)
+                    Text(tr("Elige títulos y personas que te gusten. Tu inicio empieza contigo.","Pick titles and people you love. Your Home starts with you."),color=Muted,fontSize=13.sp)
                 }
                 Column(horizontalAlignment=Alignment.End) {
                     Text(state.activeProfile.name,color=Color.White,fontSize=16.sp,fontWeight=FontWeight.Bold)
@@ -125,7 +125,7 @@ internal fun TasteOnboardingRC102(state:AppState,close:()->Unit) {
                 }
             }
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
-                Text(tr("Puedes omitirlo y editar tus gustos después en Settings.","You can skip this and edit your tastes later in Settings."),color=Muted,fontSize=12.sp,modifier=Modifier.weight(1f))
+                Text(tr("Puedes omitirlo y editar tus gustos después en Ajustes.","You can skip this and edit your tastes later in Settings."),color=Muted,fontSize=12.sp,modifier=Modifier.weight(1f))
                 FocusButton(tr("Omitir por ahora","Skip for now")) {skip()}
                 FocusButton(tr("Crear mi selección","Make it mine"),primary=true) {
                     if(owner==state.localExtrasScope()) state.tasteProfile.configure(owner,titles.values.toList(),people.values.toList(),genres)

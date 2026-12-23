@@ -60,16 +60,17 @@ internal val HomeRows=if(com.miflix.native2.BuildConfig.APPLICATION_ID.startsWit
 
 @Composable
 internal fun HomeOrderDialog(state:AppState,close:()->Unit) {
+    val labels=localizedHomeRowsRP264().toMap()
     val default=HomeRows.map {it.first}
     var order by remember {mutableStateOf(com.miflix.native2.data.DailyRotationPolicyRP188.homeOrder(state.homeRowOrder+default).filter {it in default})}
-    PlayerSideSheet(tr("Orden de Home","Home row order"),close) {
-        item {CinemaBanner("BRUNIO · HOME STUDIO",tr("Tu Home, a tu manera","Your Home, your way"),tr("Pon primero lo que más disfrutas.","Put what you love first."))}
-        item {Text(tr("Ordena el Home del perfil. Se sincroniza al guardar, sin consultas periódicas.","Order this profile’s Home. Changes sync on save without polling."),color=Muted)}
+    PlayerSideSheet(tr("Orden de Inicio","Home row order"),close) {
+        item {CinemaBanner(tr("BRUNIO · PERSONALIZA EL INICIO","BRUNIO · HOME STUDIO"),tr("Tu inicio, a tu manera","Your Home, your way"),tr("Pon primero lo que más disfrutas.","Put what you love first."))}
+        item {Text(tr("Ordena el inicio del perfil. Se sincroniza al guardar, sin consultas periódicas.","Order this profile’s Home. Changes sync on save without polling."),color=Muted)}
         item {FocusButton(tr("Restablecer orden","Reset order")) {order=default;state.saveHomeRowOrder(emptyList())}}
         items(order,key={it}) {key ->
             val index=order.indexOf(key)
             Row(Modifier.fillMaxWidth().background(Panel,RoundedCornerShape(16.dp)).padding(10.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                Text("${index+1}. "+(TvHomeCatalogRP262.byKey[key]?.let {tr(it.es,it.en)} ?: HomeRows.firstOrNull {it.first==key}?.second ?: key),color=Color.White,modifier=Modifier.weight(1f).padding(top=12.dp))
+                Text("${index+1}. "+(labels[key] ?: key),color=Color.White,modifier=Modifier.weight(1f).padding(top=12.dp))
                 if(key=="continue") Text(tr("Siempre primero","Always first"),color=Muted,modifier=Modifier.padding(top=12.dp))
                 fun move(delta:Int) {val target=index+delta;if(index>0 && target in 1..order.lastIndex) {val copy=order.toMutableList();java.util.Collections.swap(copy,index,target);order=copy;state.saveHomeRowOrder(order)}}
                 if(index>1) FocusButton("↑",horizontalPadding=14.dp) {move(-1)}

@@ -76,7 +76,7 @@ internal fun SportsGamesRP113(state:AppState,request:PlayerRequest,close:()->Uni
                         try {
                             val links=repo.streams(manifest,game)
                             if(owner!=(state.session?.userId to state.activeProfile.id) || state.partyRole==PartyRole.GUEST || state.playerRequest?.playbackId!=request.playbackId) return@launch
-                            val first=links.firstOrNull() ?: error("No sources")
+                            val first=links.firstOrNull() ?: error(tr("Sin fuentes","No sources"))
                             val next=PlayerRequest(MediaSummary(game.id.hashCode(),"live",game.name,game.description,null,game.poster,0.0,"LIVE"),first,0,0,0L,
                                 live=true,liveChannelId=game.id,liveProvider="sports",liveType=game.type,
                                 sportsRecordingRP72=SportsRecordingPolicyRP72.recording(selected.name,selected.id,selected.genre,game.name,game.description))

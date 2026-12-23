@@ -59,7 +59,7 @@ internal fun LiveFavoritesHomeRP205(state:AppState,mobile:Boolean=false) {
             Text(title,color=Color.White,fontSize=22.sp,lineHeight=27.sp,fontWeight=FontWeight.Bold,
                 modifier=Modifier.padding(start=40.dp,bottom=8.dp))
             if(favorites.isEmpty()) {
-                Text(tr("Añade canales a favoritos desde Live TV para verlos aquí.","Favorite channels in Live TV to show them here."),
+                Text(tr("Añade canales a favoritos desde TV en vivo para verlos aquí.","Favorite channels in Live TV to show them here."),
                     modifier=Modifier.padding(horizontal=40.dp),color=Muted,fontSize=13.sp)
             } else HomeShortcutRail("live-favorites",favorites,{it.provider+":"+it.channel.type+":"+it.channel.id}) {entry,modifier ->
                 val channel=entry.channel
@@ -83,7 +83,7 @@ internal fun LiveFavoritesHomeRP205(state:AppState,mobile:Boolean=false) {
     Column(Modifier.fillMaxWidth().height(height+40.dp).padding(start=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Text(title,color=Color.White,fontWeight=FontWeight.Bold,fontSize=19.sp)
         if(favorites.isEmpty()) {
-            Text(tr("Añade canales a favoritos desde Live TV para verlos aquí.","Favorite channels in Live TV to show them here."),
+            Text(tr("Añade canales a favoritos desde TV en vivo para verlos aquí.","Favorite channels in Live TV to show them here."),
                 color=Muted,fontSize=13.sp)
         } else LazyRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp),
             contentPadding=PaddingValues(end=28.dp,bottom=8.dp)) {
@@ -94,7 +94,7 @@ internal fun LiveFavoritesHomeRP205(state:AppState,mobile:Boolean=false) {
                     AsyncImage(channel.poster,channel.name,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
                     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.38f)))
                     Column(Modifier.align(Alignment.BottomStart).padding(12.dp)) {
-                        Text("★  LIVE",color=Accent,fontWeight=FontWeight.Bold,fontSize=12.sp)
+                        Text(tr("★  EN VIVO","★  LIVE"),color=Accent,fontWeight=FontWeight.Bold,fontSize=12.sp)
                         Text(channel.name,color=Color.White,fontWeight=FontWeight.Bold,fontSize=16.sp,maxLines=2)
                     }
                 }

@@ -16,7 +16,7 @@ internal fun FinalM3USettingsRP97(state:AppState) {
     var url by remember {mutableStateOf(FinalCatalogRP97.source())}
     val scope=rememberCoroutineScope()
     if(qr) FinalM3UQrRP97(state,saved={url=it;message=tr("URL guardada. Pulsa Actualizar canales.","URL saved. Select Update channels.")},close={qr=false})
-    Text(tr("Lista principal de Live TV","Main Live TV playlist"),color=Color.White,fontSize=18.sp)
+    Text(tr("Lista principal de TV en vivo","Main Live TV playlist"),color=Color.White,fontSize=18.sp)
     Text(if(url.isBlank()) tr("Usando la lista incluida en la app.","Using the playlist included in the app.") else
         tr("Fuente: ","Source: ")+runCatching {java.net.URI(url).host}.getOrDefault("M3U"),color=Muted,fontSize=12.sp)
     SettingsTileRC103(tr("Cambiar URL M3U por QR","Change M3U URL by QR"),tr("Pega el enlace Raw de GitHub desde el celular, en la misma red.","Paste the GitHub Raw URL from your phone on the same network."),"lists") {if(!busy) qr=true}
@@ -36,5 +36,5 @@ internal fun FinalM3USettingsRP97(state:AppState) {
             }
         }
     }
-    if(message.isNotBlank()) Text(message,color=Color.White,fontSize=13.sp)
+    if(message.isNotBlank()) Text(noticeRP264(message),color=Color.White,fontSize=13.sp)
 }

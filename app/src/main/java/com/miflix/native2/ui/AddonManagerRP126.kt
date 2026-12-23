@@ -54,24 +54,24 @@ private fun AddonManagerContentRP126(state:AppState,close:()->Unit) {
         Column(Modifier.fillMaxSize().background(Bg).padding(horizontal=34.dp,vertical=22.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Text("Add-ons",color=Color.White,fontSize=30.sp,fontWeight=FontWeight.Bold)
+                    Text(tr("Complementos","Add-ons"),color=Color.White,fontSize=30.sp,fontWeight=FontWeight.Bold)
                     Text(state.activeProfile.name+" · "+manifests.size+tr(" instalados"," installed"),color=Muted,fontSize=14.sp)
                 }
                 FocusButton("×",horizontalPadding=16.dp,onClick=close)
             }
             FlowRow(horizontalArrangement=Arrangement.spacedBy(14.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-                FocusButton(tr("+ Agregar add-on","+ Add add-on")) {startQr=false;adding=true}
+                FocusButton(tr("+ Agregar complemento","+ Add add-on")) {startQr=false;adding=true}
                 FocusButton(tr("Orden de reproducción","Playback priority")) {order=true}
                 FocusButton(tr("Agregar por QR local","Add via local QR")) {startQr=true;adding=true}
             }
             if(!state.activeProfile.primary) {
-                FocusButton((if(state.profileAddonsInherited) "✓ " else "")+tr("Usar add-ons del perfil principal","Use main profile add-ons"),primary=state.profileAddonsInherited) {
+                FocusButton((if(state.profileAddonsInherited) "✓ " else "")+tr("Usar complementos del perfil principal","Use main profile add-ons"),primary=state.profileAddonsInherited) {
                     state.saveProfileAddonInheritance(!state.profileAddonsInherited)
                 }
             }
-            if(message.isNotBlank()) Text(message,color=Color.White,fontSize=13.sp)
+            if(message.isNotBlank()) Text(noticeRP264(message),color=Color.White,fontSize=13.sp)
             LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(bottom=20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                if(manifests.isEmpty()) item {Text(tr("Agrega tu primer add-on con su enlace manifest.json.","Add your first add-on using its manifest.json link."),color=Muted)}
+                if(manifests.isEmpty()) item {Text(tr("Agrega tu primer complemento con su enlace manifest.json.","Add your first add-on using its manifest.json link."),color=Muted)}
                 items(manifests,key={it}) {url ->
                     val info=metadata[url]
                     val title=addonTitleRP126(state,url,info)
@@ -111,20 +111,20 @@ private fun AddonManagerContentRP126(state:AppState,close:()->Unit) {
                 }
             }
             item {FocusButton(tr("Orden de reproducción","Playback priority")) {selected=null;order=true}}
-            item {Text(tr("Para cambiar la configuración, genera otro manifest.json en la página del add-on y agrégalo aquí. Luego puedes eliminar el anterior.","To change its configuration, generate another manifest.json on the add-on website and add it here. You can then remove the old one."),color=Muted,fontSize=13.sp)}
-            if(!confirmRemove) item {FocusButton(tr("Eliminar add-on","Remove add-on"),destructive=true) {confirmRemove=true}}
+            item {Text(tr("Para cambiar la configuración, genera otro manifest.json en la página del complemento y agrégalo aquí. Luego puedes eliminar el anterior.","To change its configuration, generate another manifest.json on the add-on website and add it here. You can then remove the old one."),color=Muted,fontSize=13.sp)}
+            if(!confirmRemove) item {FocusButton(tr("Eliminar complemento","Remove add-on"),destructive=true) {confirmRemove=true}}
             else {
-                item {Text(tr("¿Eliminar este add-on de la configuración de este perfil?","Remove this add-on from this profile's configuration?"),color=Color.White)}
+                item {Text(tr("¿Eliminar este complemento de la configuración de este perfil?","Remove this add-on from this profile's configuration?"),color=Color.White)}
                 item {FocusButton(if(busy) tr("Eliminando…","Removing…") else tr("Confirmar eliminación","Confirm removal"),destructive=true) {
                     if(!busy) {busy=true;scope.launch {
-                        try {state.removeAddonManifest(url);selected=null;message=tr("Add-on eliminado","Add-on removed")}
+                        try {state.removeAddonManifest(url);selected=null;message=tr("Complemento eliminado","Add-on removed")}
                         catch(e:CancellationException) {throw e} catch(_:Exception) {message=tr("No se pudo guardar el cambio. Reintenta.","Could not save the change. Try again.")}
                         finally {busy=false}
                     }}
                 }}
                 item {FocusButton(tr("Cancelar","Cancel")) {if(!busy) confirmRemove=false}}
             }
-            if(message.isNotBlank()) item {Text(message,color=Color.White)}
+            if(message.isNotBlank()) item {Text(noticeRP264(message),color=Color.White)}
         }
     }
 }
@@ -151,15 +151,15 @@ private fun AddonInstallRP126(state:AppState,close:()->Unit,initialQr:Boolean=fa
     var showQr by remember {mutableStateOf(initialQr)}
     var busy by remember {mutableStateOf(false)}
     var status by remember {mutableStateOf("")}
-    PlayerSideSheet(tr("Agregar add-on","Add add-on"),close) {
+    PlayerSideSheet(tr("Agregar complemento","Add add-on"),close) {
         item {Text(tr("Pega el enlace de instalación","Paste the installation link"),color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold)}
         item {Text(tr("Configúralo primero en su página y copia su URL manifest.json. También acepta enlaces stremio://.","Configure it on its website first, then copy its manifest.json URL. stremio:// links are also accepted."),color=Muted,fontSize=14.sp)}
         item {FocusButton(tr("Pegar desde el celular · QR","Paste from phone · QR")) {if(!busy) showQr=true}}
         item {NativeTextField(input,{if(!busy) {input=it;preview=null;status=""}},"https://…/manifest.json",modifier=Modifier.fillMaxWidth())}
-        item {FocusButton(if(busy) tr("Comprobando…","Checking…") else tr("Comprobar add-on","Check add-on")) {
+        item {FocusButton(if(busy) tr("Comprobando…","Checking…") else tr("Comprobar complemento","Check add-on")) {
             if(!busy) {busy=true;status="";scope.launch {
                 try {preview=AddonArtworkRP126.load(AddonManifestRP126.normalize(input))}
-                catch(e:CancellationException) {throw e} catch(_:Exception) {preview=null;status=tr("No se pudo validar. Usa la URL configurada de manifest.json, sin parámetros después de .json, y un add-on que ofrezca enlaces.","Could not validate. Use the configured manifest.json URL without parameters after .json, from an add-on that provides playback links.")}
+                catch(e:CancellationException) {throw e} catch(_:Exception) {preview=null;status=tr("No se pudo validar. Usa la URL configurada de manifest.json, sin parámetros después de .json, y un complemento que ofrezca enlaces.","Could not validate. Use the configured manifest.json URL without parameters after .json, from an add-on that provides playback links.")}
                 finally {busy=false}
             }}
         }}
@@ -167,19 +167,19 @@ private fun AddonInstallRP126(state:AppState,close:()->Unit,initialQr:Boolean=fa
             item {AddonLogoRP126(info.logo,info.name,Modifier.size(88.dp))}
             item {Text(info.name,color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold)}
             item {Text(info.description,color=Muted,maxLines=5,overflow=TextOverflow.Ellipsis)}
-            item {FocusButton(if(info.url in state.addonManifests) tr("Ya instalado","Already installed") else if(busy) tr("Guardando…","Saving…") else tr("Instalar add-on","Install add-on"),primary=true) {
+            item {FocusButton(if(info.url in state.addonManifests) tr("Ya instalado","Already installed") else if(busy) tr("Guardando…","Saving…") else tr("Instalar complemento","Install add-on"),primary=true) {
                 if(!busy && info.url !in state.addonManifests) {busy=true;scope.launch {
                     try {state.addAddonManifest(info.url);installed(info);close()}
-                    catch(e:CancellationException) {throw e} catch(_:Exception) {status=if(state.session==null) tr("Inicia sesión para guardar tus add-ons.","Sign in to save your add-ons.") else tr("No se pudo guardar. Reintenta.","Could not save. Try again.")}
+                    catch(e:CancellationException) {throw e} catch(_:Exception) {status=if(state.session==null) tr("Inicia sesión para guardar tus complementos.","Sign in to save your add-ons.") else tr("No se pudo guardar. Reintenta.","Could not save. Try again.")}
                     finally {busy=false}
                 }}
             }}
         }
-        if(status.isNotBlank()) item {Text(status,color=Color.White,fontSize=13.sp)}
+        if(status.isNotBlank()) item {Text(noticeRP264(status),color=Color.White,fontSize=13.sp)}
     }
     if(showQr) AddonManifestQrRP128(state,received={value ->
         input=value;preview=null
-        status=tr("Enlace recibido. Comprueba el add-on antes de instalar.","Link received. Check the add-on before installing.")
+        status=tr("Enlace recibido. Comprueba el complemento antes de instalar.","Link received. Check the add-on before installing.")
     },close={showQr=false})
 
 }

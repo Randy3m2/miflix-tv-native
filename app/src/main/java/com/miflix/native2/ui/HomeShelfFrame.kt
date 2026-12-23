@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -81,6 +82,9 @@ internal fun <T> HomeShortcutRail(
     card:@Composable (T,Modifier)->Unit
 ) {
     val scroll=homeRailStateRP165(key)
+    var limit by androidx.compose.runtime.saveable.rememberSaveable(key) {
+        mutableIntStateOf(when(key) {"explore-shortcuts" -> 5; "mood-selector" -> 8; else -> 20})
+    }
     var savedId by androidx.compose.runtime.saveable.rememberSaveable(key) {mutableStateOf<String?>(null)}
     val focus=remember(key) {mutableMapOf<String,FocusRequester>()}
     val first=remember(key) {FocusRequester()}
@@ -93,7 +97,7 @@ internal fun <T> HomeShortcutRail(
                     restoreFocus={index -> rows.getOrNull(index)?.let {focus[id(it)]}}),
             state=scroll,contentPadding=androidx.compose.foundation.layout.PaddingValues(horizontal=34.dp,vertical=6.dp)
         ) {
-            items(rows.size,key={id(rows[it])}) {index ->
+            items(minOf(limit,rows.size),key={id(rows[it])}) {index ->
                 val row=rows[index]
                 val rowId=id(row)
                 val requester=if(index==0) first else remember(rowId) {FocusRequester()}
@@ -104,6 +108,9 @@ internal fun <T> HomeShortcutRail(
                 card(row,Modifier.focusRequester(requester).onFocusChanged {
                     if(it.isFocused) savedId=rowId
                 })
+            }
+            if(limit<rows.size) item(key="more:$key") {
+                LoadMoreTile(Modifier.width(160.dp).height(LocalHomeCardRowHeight.current-12.dp)) {limit+=20}
             }
         }
     }

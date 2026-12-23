@@ -246,11 +246,14 @@ class TmdbRepository internal constructor(var token:String,private val fetchRP14
     suspend fun kidsFilter(rows: List<MediaSummary>): List<MediaSummary> = coroutineScope {
         rows.distinctBy {it.cloudId}.map { item -> async { if(kidsAllowed(item)) item else null } }.awaitAll().filterNotNull()
     }
-    suspend fun kidsCatalog(series: Boolean): List<MediaSummary> {
+    suspend fun kidsCatalog(series: Boolean): List<MediaSummary> = kidsPageRP264(series,1).rows
+    internal suspend fun kidsPageRP264(series:Boolean,page:Int):GenreSlice {
+        require(page in 1..500)
         val params=linkedMapOf("include_adult" to "false","sort_by" to "popularity.desc","with_genres" to if(series) "10762" else "16|10751")
         if(!series) {params["certification_country"]="US";params["certification.lte"]="PG"}
-        val rows=parseList(get("/discover/${if(series) "tv" else "movie"}",params),if(series) "series" else "movie",20)
-        return kidsFilter(rows)
+        val response=get("/discover/${if(series) "tv" else "movie"}",params+("page" to page.toString()))
+        val rows=parseList(response,if(series) "series" else "movie",20)
+        return GenreSlice(kidsFilter(rows),page<response.optInt("total_pages",page).coerceAtMost(500))
     }
 
     suspend fun trending(): List<MediaSummary> = parseList(get("/trending/all/week"), limit = 20)
@@ -570,6 +573,7 @@ class TmdbRepository internal constructor(var token:String,private val fetchRP14
             "top" -> part("/movie/top_rated","movie")
             "best_series" -> part("/tv/top_rated","series")
             "now_playing" -> part("/movie/now_playing","movie")
+            "la_vega" -> part("/discover/movie","movie",genre(10752))
             "action" -> part("/discover/movie","movie",genre(28))
             "scifi" -> part("/discover/movie","movie",genre(878))
             "comedy" -> part("/discover/movie","movie",genre(35))
@@ -899,7 +903,7 @@ class TmdbRepository internal constructor(var token:String,private val fetchRP14
             EpisodeSummary(
                 season = season,
                 episode = x.optInt("episode_number", i + 1),
-                title = x.optString("name", "Episode ${i + 1}"),
+                title = x.optString("name", (if(language.startsWith("es")) "Episodio ${i + 1}" else "Episode ${i + 1}")),
                 overview = x.optString("overview"),
                 still = image(x.optString("still_path"), "w500"),
                 rating = x.optDouble("vote_average", 0.0),
@@ -1114,7 +1118,7 @@ class TmdbRepository internal constructor(var token:String,private val fetchRP14
         return MediaSummary(
             id = x.optInt("id"),
             type = type,
-            title = title.ifBlank { "Untitled" },
+            title = title.ifBlank { if(language.startsWith("es")) "Sin título" else "Untitled" },
             overview = x.optString("overview"),
             backdrop = image(x.optString("backdrop_path"), "w1280"),
             poster = image(x.optString("poster_path"), "w500"),

@@ -22,7 +22,7 @@ internal fun RokuCastSheetRP182(request:PlayerRequest,close:()->Unit) {
         LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         item {Text(request.item.title,color=Color.White,fontSize=19.sp)}
         item {Text(tr("Conecta el celular y Roku a la misma red Wi-Fi. BruniO compartirá únicamente este contenido.","Connect your phone and Roku to the same Wi-Fi. BruniO will share only this content."),color=Muted,fontSize=14.sp)}
-        item {Text(tr("En Roku: abre Roku Media Player → Video → BruniO Mobile → Now Playing. También verás Movies, Episodes, Live TV y Live Sports.","On Roku: open Roku Media Player → Video → BruniO Mobile → Now Playing. You can also browse Movies, Episodes, Live TV and Live Sports."),color=Muted,fontSize=14.sp)}
+        item {Text(tr("En Roku: abre Roku Media Player → Video → BruniO Mobile → Now Playing. También verás Movies, Episodes, TV en vivo y deportes en vivo.","On Roku: open Roku Media Player → Video → BruniO Mobile → Now Playing. You can also browse Movies, Episodes, Live TV and Live Sports."),color=Muted,fontSize=14.sp)}
         item {Text(tr("Los canales HLS en vivo necesitan comprobar compatibilidad en tu Roku. Publicar el canal no significa que la TV ya esté reproduciéndolo. DRM no está soportado.","Live HLS channels need a compatibility check on your Roku. Publishing a channel does not mean the TV has started playback. DRM is unsupported."),color=Muted,fontSize=13.sp)}
         if(status.title.isNotBlank()) item {Text(status.title,color=MobileTintRP133,fontSize=14.sp)}
         if(status.message.isNotBlank()) item {Text(status.message,color=Muted,fontSize=13.sp)}

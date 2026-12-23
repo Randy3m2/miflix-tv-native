@@ -297,10 +297,10 @@ internal fun LiveChannelBrowserRP34(state:AppState,initialProvider:String,select
             resolving=true;message=""
             try {
                 val streams=repo.streams(state.calendarLiveManifest(entry.provider),entry.value)
-                val stream=streams.firstOrNull() ?: error("No streams")
+                val stream=streams.firstOrNull() ?: error(tr("No hay transmisiones","No streams"))
                 if(stamp!=generation || playbackOwnerRP71!=(state.session?.userId to state.activeProfile.id) || state.partyRole==PartyRole.GUEST) return@launch
                 val c=entry.value
-                val activeCategory=group ?: BrowserCategoryRP34(entry.provider,LiveCategory(entry.value.type,"favorites","Favorites"),"")
+                val activeCategory=group ?: BrowserCategoryRP34(entry.provider,LiveCategory(entry.value.type,"favorites",tr("Favoritos","Favorites")),"")
                 LiveChannelNavigationRP40.save(state,LiveBrowseSnapshotRP40(activeCategory,displayed,search,offset,more,channelList.firstVisibleItemIndex,channelList.firstVisibleItemScrollOffset))
                 val req=PlayerRequest(MediaSummary(c.id.hashCode(),"live",c.name,c.description,null,c.poster,0.0,"LIVE"),stream,0,0,0L,
                     live=true,liveChannelId=c.id,liveProvider=entry.provider,liveType=c.type,sportsRecordingRP72=entry.provider=="sports" && SportsRecordingPolicyRP72.recording(group?.value?.name,group?.value?.id,group?.value?.genre,c.name,c.description))

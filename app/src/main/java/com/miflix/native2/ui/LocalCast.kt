@@ -112,7 +112,7 @@ internal fun LocalCastHost(state: AppState) {
                     }}
                     message=""
                 }
-            } catch(e: Exception) {message=e.message ?: "Unable to start local receiver"}
+            } catch(e: Exception) {message=e.message ?: tr("No se pudo iniciar el receptor local","Unable to start local receiver")}
         }
         receiver=server
         onDispose {server?.close();receiver=null;command?.cancel()}
@@ -132,7 +132,7 @@ internal fun LocalCastHost(state: AppState) {
             LaunchedEffect(Unit) {withFrameNanos {};runCatching {first.requestFocus()} }
             Column(Modifier.widthIn(max=620.dp).heightIn(max=510.dp).background(Panel,RoundedCornerShape(24.dp)).padding(24.dp).verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 Text(tr("Conectar teléfono / PC","Connect phone / PC"),color=Color.White,fontSize=24.sp)
-                Text(tr("Solo en la misma red local (Wi-Fi o Ethernet). BruniO debe permanecer abierto. No disponible durante un Party ni en Kids.","Same local network only (Wi-Fi or Ethernet). Keep BruniO open. Unavailable during a Party or in Kids."),color=Muted,fontSize=14.sp)
+                Text(tr("Solo en la misma red local (Wi-Fi o Ethernet). BruniO debe permanecer abierto. No disponible durante una sala ni en Infantil.","Same local network only (Wi-Fi or Ethernet). Keep BruniO open. Unavailable during a Party or in Kids."),color=Muted,fontSize=14.sp)
                 receiver?.let {server ->
                     Text(tr("Control remoto móvil","Mobile remote control"),color=Color.White,fontSize=19.sp)
                     Text("IP: "+server.url.removePrefix("http://").substringBefore(":"),color=Color.White,fontSize=18.sp)
@@ -143,7 +143,7 @@ internal fun LocalCastHost(state: AppState) {
                         Text(server.catalogUrl,color=Color.White,fontSize=12.sp)
                         Text(tr("Enlace válido: ","Link valid: ")+((server.pairUntil-now)/1000).coerceAtLeast(0)+"s",color=Accent,fontSize=16.sp)
                     } else Text(tr("Enlace caducado. Genera uno nuevo.","Link expired. Generate a new one."),color=Muted)
-                    Text(tr("Escanea el QR o abre el enlace completo. El catálogo se conecta automáticamente: elige contenido y pulsa Play on TV. No necesitas código.","Scan the QR or open the complete link. The catalog connects automatically: choose a title and press Play on TV. No code needed."),color=Muted,fontSize=13.sp)
+                    Text(tr("Escanea el QR o abre el enlace completo. El catálogo se conecta automáticamente: elige contenido y pulsa Reproducir en TV. No necesitas código.","Scan the QR or open the complete link. The catalog connects automatically: choose a title and press Play on TV. No code needed."),color=Muted,fontSize=13.sp)
                 }
                 if(message.isNotBlank()) Text(message,color=Color.White)
                 Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {

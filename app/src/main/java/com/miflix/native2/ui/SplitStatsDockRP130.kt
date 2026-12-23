@@ -45,7 +45,7 @@ internal fun SplitStatsDockRP130(state:AppState,req:PlayerRequest,repo:SportsSta
         .border(1.dp,Color(0x554F5E72),RoundedCornerShape(10.dp)).focusGroup().padding(7.dp),
         verticalArrangement=Arrangement.spacedBy(3.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-            Text(game?.league ?: "Stats",color=Color.White,fontSize=13.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
+            Text(game?.league ?: tr("Estadísticas","Stats"),color=Color.White,fontSize=13.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
             if(stale) Text(tr("Sin actualizar","Last update"),color=Color(0xFFFFC28A),fontSize=9.sp)
             SplitStatsActionRP130(tr("Partido","Game"),choose)
             SplitStatsActionRP130("×",close,description=tr("Cerrar estadísticas","Close stats"))
@@ -159,7 +159,7 @@ internal fun SplitStatsFullRP130(state:AppState,req:PlayerRequest,repo:SportsSta
     val teams=remember {FocusRequester()}
     Column(modifier.fillMaxWidth().focusGroup().padding(top=4.dp),verticalArrangement=Arrangement.spacedBy(3.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-            Text((game?.league ?: "Stats")+(if(status.stale) " · !" else ""),color=Color.White,fontSize=12.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
+            Text((game?.league ?: tr("Estadísticas","Stats"))+(if(status.stale) " · !" else ""),color=Color.White,fontSize=12.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
             if(game!=null) Text(data?.phase ?: game.phase,color=Muted,fontSize=10.sp,maxLines=1,modifier=Modifier.weight(1f))
             SplitStatsActionRP130(tr("Partido","Game"),choose,Modifier.focusRequester(header))
             SplitStatsActionRP130("×",close,description=tr("Cerrar estadísticas","Close stats"))

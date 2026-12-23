@@ -234,7 +234,7 @@ private fun CreateEventDialog(state: AppState, day: String?, close: () -> Unit) 
     PlayerMenuDialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         LazyColumn(Modifier.width(760.dp).heightIn(max=550.dp).background(Panel,RoundedCornerShape(20.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
             item { Text(tr("Crear evento","Create event"),color=Color.White,fontSize=26.sp) }
-            item { Row(horizontalArrangement=Arrangement.spacedBy(14.dp)) { listOf("movie" to tr("Película","Movie"),"series" to tr("Serie","Series"),"live" to "Live TV","sports" to "Live Sports").forEach { (k,name) -> FocusButton(name,primary=kind==k,modifier=if(k=="movie") Modifier.focusRequester(first) else Modifier) { kind=k;item=null;channel=null;channels=emptyList();categories=emptyList();category=null;results=emptyList();query="" } } } }
+            item { Row(horizontalArrangement=Arrangement.spacedBy(14.dp)) { listOf("movie" to tr("Película","Movie"),"series" to tr("Serie","Series"),"live" to tr("TV en vivo","Live TV"),"sports" to tr("Deportes en vivo","Live Sports")).forEach { (k,name) -> FocusButton(name,primary=kind==k,modifier=if(k=="movie") Modifier.focusRequester(first) else Modifier) { kind=k;item=null;channel=null;channels=emptyList();categories=emptyList();category=null;results=emptyList();query="" } } } }
             item { NativeTextField(title,{title=it},tr("Título del evento","Event title")) }
             item { NativeTextField(date,{date=it},"YYYY-MM-DD HH:mm") }
             if(kind=="movie" || kind=="series") {
@@ -310,7 +310,7 @@ fun PlayerPartyChatDialog(state: AppState, close: () -> Unit) {
     PlayerMenuDialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Column(Modifier.width(850.dp).heightIn(max=570.dp).background(Panel,RoundedCornerShape(22.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                Text("${tr("Chat del Party","Party chat")} · ${room.orEmpty()}",color=Color.White,fontSize=26.sp,modifier=Modifier.weight(1f))
+                Text("${tr("Chat de la sala","Party chat")} · ${room.orEmpty()}",color=Color.White,fontSize=26.sp,modifier=Modifier.weight(1f))
                 if(room!=null) {
                     FocusButton(tr("Chat QR","Chat QR")) { showQr=true }
                     Spacer(Modifier.width(10.dp))
@@ -328,7 +328,7 @@ fun PlayerPartyChatDialog(state: AppState, close: () -> Unit) {
                     }
                 }
             }
-            if(room==null) Text(tr("Únete a un Party para conversar.","Join a Party to chat."),color=Muted)
+            if(room==null) Text(tr("Únete a una sala para conversar.","Join a Party to chat."),color=Muted)
             Row(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {
                 NativeTextField(draft,{ draft=it.take(500) },tr("Escribe un mensaje","Write a message"),modifier=Modifier.weight(1f))
                 FocusButton(if(sending) tr("Enviando…","Sending…") else tr("Enviar","Send")) {

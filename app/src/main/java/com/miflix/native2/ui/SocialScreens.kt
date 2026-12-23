@@ -97,7 +97,7 @@ fun FriendsScreen(state: AppState) {
                             Column(Modifier.weight(1f)) {
                                 Text(tr("Invitación de ","Party invitation from ")+invitation.host,color=Accent,fontSize=14.sp)
                                 Text(invitation.title,color=Color.White,fontSize=18.sp,maxLines=1)
-                                Text("Party · ${invitation.room}",color=Muted,fontSize=12.sp)
+                                Text(tr("Sala · ","Party · ")+invitation.room,color=Muted,fontSize=12.sp)
                             }
                             FocusButton(tr("Unirme","Join")) {state.launch {state.socialAction {state.joinWatchParty(invitation.room)}}}
                         }
@@ -106,7 +106,7 @@ fun FriendsScreen(state: AppState) {
                         item { AccessRequests(state) }
                         items(state.friendRows.filter { it.status=="pending" }) { row ->
                             val me=state.socialIdentityId; val other=if(row.sender==me) row.receiver else row.sender
-                            val name=state.friendPeople[other] ?: "Friend"
+                            val name=state.friendPeople[other] ?: tr("Amigo","Friend")
                             Row(Modifier.fillMaxWidth().background(Panel,RoundedCornerShape(16.dp)).padding(18.dp),horizontalArrangement=Arrangement.spacedBy(18.dp)) {
                                 Text("@$name",color=Color.White,modifier=Modifier.weight(1f))
                                 if(row.receiver==me) FocusButton(tr("Aceptar amistad","Accept friend request")) { state.launch { state.addFriend(other) } }
@@ -116,7 +116,7 @@ fun FriendsScreen(state: AppState) {
                     } else {
                         item { NativeTextField(search,{ search=it },tr("Buscar amigos","Search friends"),modifier=Modifier.fillMaxWidth()) }
                         val friends=state.friendActivity.filter { (tab==0 || it.room!=null) && it.nickname.contains(search,true) }
-                        if(friends.isEmpty()) item { Text(tr("No hay resultados · pulsa Refresh para cargar tus amigos","No results · Select Refresh to load your friends"),color=Muted) }
+                        if(friends.isEmpty()) item { Text(tr("No hay resultados · pulsa Actualizar para cargar tus amigos","No results · Select Refresh to load your friends"),color=Muted) }
                         val displayedFriends=if(showAllFriends || tab!=0 || search.isNotBlank()) friends else friends.take(columns)
                         items(displayedFriends.chunked(columns)) { group ->
                             Row(horizontalArrangement=Arrangement.spacedBy(16.dp)) {
@@ -151,9 +151,9 @@ fun FriendsScreen(state: AppState) {
                                 }
                             }
                         }
-                        previewError?.let { Text(tr("No se pudo actualizar parte de la información. Pulsa Refresh.","Some information could not refresh. Select Refresh."),color=Muted,fontSize=12.sp) }
+                        previewError?.let { Text(tr("No se pudo actualizar parte de la información. Pulsa Actualizar.","Some information could not refresh. Select Refresh."),color=Muted,fontSize=12.sp) }
                     }
-                    if(state.partyStatus.isNotBlank()) item { Text(state.partyStatus,color=Muted) }
+                    if(state.partyStatus.isNotBlank()) item { Text(noticeRP264(state.partyStatus),color=Muted) }
                 }
             
                     }
@@ -205,7 +205,7 @@ fun PartyActionsDialog(state: AppState, close: () -> Unit) {
     LaunchedEffect(Unit) { delay(100); first.requestFocus() }
     Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Column(Modifier.consumeOpeningPress().widthIn(max=530.dp).background(Panel, RoundedCornerShape(24.dp)).padding(24.dp)) {
-            Text(tr("Frases del Party","Party phrases"),color=Color.White,fontSize=24.sp, lineHeight=29.sp)
+            Text(tr("Frases de la sala","Party phrases"),color=Color.White,fontSize=24.sp, lineHeight=29.sp)
             Spacer(Modifier.height(12.dp))
             LazyColumn(Modifier.heightIn(max=240.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 items(state.partyPhrases) { phrase -> FocusButton(phrase,modifier=Modifier.fillMaxWidth().then(if(phrase==state.partyPhrases.firstOrNull()) Modifier.focusRequester(first) else Modifier)) { state.launch { state.sendPartyEvent("phrase",phrase) }; close() } }
@@ -305,7 +305,7 @@ fun NotificationsScreen(state: AppState) {
             items(sportNoticesRP120,key={"event:"+it.noticeKey}) {event ->CalendarSportEventRP120(state,event)}
             item(key=UpdateNotes.id) {
                 Column(Modifier.fillMaxWidth().background(Panel,RoundedCornerShape(20.dp)).border(1.dp,if(state.noticeRead(UpdateNotes.id)) PanelBorder else Accent,RoundedCornerShape(20.dp)).padding(22.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                    Text("What's new · BruniO ${com.miflix.native2.BuildConfig.VERSION_NAME}",color=Color.White,fontSize=24.sp)
+                    Text(tr("Novedades · BruniO ","What's new · BruniO ")+com.miflix.native2.BuildConfig.VERSION_NAME,color=Color.White,fontSize=24.sp)
                     FocusButton(tr("Ver todos los cambios","View all changes")) {state.changelogOpen=true}
                     UpdateNotes.changes.take(3).forEach {(es,en) -> Text("• "+tr(es,en),color=Muted,fontSize=15.sp) }
                     if(!state.noticeRead(UpdateNotes.id)) FocusButton(tr("Marcar como leído","Mark as read")) {state.markNoticesRead(UpdateNotes.id)}

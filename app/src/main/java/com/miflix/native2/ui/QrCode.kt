@@ -27,7 +27,7 @@ fun QrCode(value: String, size: Dp = 220.dp, modifier: Modifier = Modifier) {
         modifier.size(size).clip(RoundedCornerShape(16.dp)).background(Color.White),
         contentAlignment = Alignment.Center
     ) {
-        Image(bitmap.asImageBitmap(), contentDescription = "QR code", modifier = Modifier.size(size - 18.dp))
+        Image(bitmap.asImageBitmap(), contentDescription = tr("Código QR","QR code"), modifier = Modifier.size(size - 18.dp))
     }
 }
 

@@ -95,7 +95,7 @@ fun PlaybackInfoDialog(player: ExoPlayer, request: PlayerRequest, close: () -> U
                     item {Row(horizontalArrangement=Arrangement.spacedBy(26.dp)) {
                         Box(Modifier.weight(1f)) {InfoLine(tr("Códec","Codec"),listOfNotNull(video?.sampleMimeType,video?.codecs).joinToString(" · ").ifBlank {"—"})}
                         Box(Modifier.weight(1f)) {InfoLine(tr("Resolución","Resolution"),video?.takeIf {it.width>0 && it.height>0}?.let {"${it.width} × ${it.height}"} ?: "—")}
-                        Box(Modifier.weight(1f)) {InfoLine("Bitrate",rate(video))}
+                        Box(Modifier.weight(1f)) {InfoLine(tr("Tasa de bits","Bitrate"),rate(video))}
                     }}
                     item {Text("AUDIO",color=Muted,fontSize=12.sp)}
                     item {Row(horizontalArrangement=Arrangement.spacedBy(26.dp)) {
@@ -106,7 +106,7 @@ fun PlaybackInfoDialog(player: ExoPlayer, request: PlayerRequest, close: () -> U
                     }}
                     item {Row(horizontalArrangement=Arrangement.spacedBy(26.dp)) {
                         Box(Modifier.weight(1f)) {InfoLine(tr("Subtítulos","Subtitles"),listOfNotNull(subtitle?.label,subtitle?.language).joinToString(" · ").ifBlank {tr("Desactivados","Off")})}
-                        Box(Modifier.weight(1f)) {InfoLine("Buffer",String.format(Locale.US,"%.1f s",buffer/1000.0))}
+                        Box(Modifier.weight(1f)) {InfoLine(tr("Búfer","Buffer"),String.format(Locale.US,"%.1f s",buffer/1000.0))}
                     }}
                 }
             }

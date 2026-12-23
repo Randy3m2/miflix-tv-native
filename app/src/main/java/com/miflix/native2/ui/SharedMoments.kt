@@ -122,7 +122,7 @@ internal fun SharedMomentsContentRP23(state: AppState,close: () -> Unit,modifier
                         }
                     }
                     Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                        FocusButton(if(state.watchParty!=null || state.pendingPartyCode!=null) tr("Salir del party y ver","Leave party and play") else tr("Ver momento","Play moment"),primary=true) {
+                        FocusButton(if(state.watchParty!=null || state.pendingPartyCode!=null) tr("Salir de la sala y ver","Leave party and play") else tr("Ver momento","Play moment"),primary=true) {
                             if(!busy) {busy=true;state.launch {
                                 try {state.playSharedMoment(moment);if(state.screen==Screen.PLAYER) close()}
                                 finally {busy=false}

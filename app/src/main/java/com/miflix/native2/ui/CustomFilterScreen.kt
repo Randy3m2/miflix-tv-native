@@ -119,7 +119,7 @@ private fun CustomFilterEditor(state: AppState,apply: (CustomCatalogFilter) -> U
                         FocusButton(label,primary=draft.sort==key) { draft=draft.copy(sort=key) }
                     }
                 } }
-                if(error.isNotBlank()) item { Text(error,color=Color.White) }
+                if(error.isNotBlank()) item { Text(noticeRP264(error),color=Color.White) }
             }
             Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                 FocusButton(tr("Ver resultados","View results")) { try { draft.validate();apply(draft) } catch(e: IllegalArgumentException) { error=e.message.orEmpty() } }
@@ -156,7 +156,7 @@ private fun CatalogPersonPicker(state: AppState,role: String,select: (CatalogPer
             Text(if(role=="actor") tr("Seleccionar actor","Choose actor") else tr("Seleccionar director","Choose director"),color=Color.White,fontSize=25.sp)
             NativeTextField(query,{ query=it },tr("Buscar por nombre","Search by name"),modifier=Modifier.fillMaxWidth().focusRequester(first))
             if(loading) Text(tr("Buscando…","Searching…"),color=Muted)
-            if(error.isNotBlank()) Text(error,color=Color.White)
+            if(error.isNotBlank()) Text(noticeRP264(error),color=Color.White)
             LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(6.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                 items(rows,key={it.id}) { person -> Row(horizontalArrangement=Arrangement.spacedBy(16.dp)) {
                     AsyncImage(person.photo,null,Modifier.size(58.dp,80.dp),contentScale=ContentScale.Crop)
@@ -185,7 +185,7 @@ private fun CatalogGenrePicker(state: AppState,type: String,select: (CatalogGenr
     Dialog(onDismissRequest=close) {
         Column(Modifier.width(470.dp).heightIn(max=510.dp).background(Panel,RoundedCornerShape(22.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
             Text(tr("Género","Genre"),color=Color.White,fontSize=25.sp)
-            if(error.isNotBlank()) Text(error,color=Color.White)
+            if(error.isNotBlank()) Text(noticeRP264(error),color=Color.White)
             LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(6.dp)) {
                 item { FocusButton(tr("Todos","All"),modifier=Modifier.focusRequester(first)) { select(null) } }
                 items(rows,key={it.id}) { genre -> FocusButton(genre.name,modifier=Modifier.fillMaxWidth()) { select(genre) } }

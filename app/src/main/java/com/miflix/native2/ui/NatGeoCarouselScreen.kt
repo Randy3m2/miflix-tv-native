@@ -10,12 +10,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -133,6 +134,7 @@ internal fun BruniOCategoryTile(label: String,selected: Boolean,modifier: Modifi
 internal val LocalContentCarouselState=staticCompositionLocalOf<AppState?> { null }
 internal val LocalContentTrailerAllowed=staticCompositionLocalOf { true }
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 internal fun ContentCarouselRow(
     state: AppState, shelfId: String, title: String, titles: List<MediaSummary>,
@@ -157,21 +159,34 @@ internal fun ContentCarouselRow(
         }
     }
     val rowTitles=if(waiting) titles.take(loadingSlot) else titles
-    val index=savedIndex.coerceIn(0, if(loadMore!=null || waiting) rowTitles.size else rowTitles.lastIndex)
+    val resumeOrder=if(shelfId=="continue") rowTitles.map {it.cloudId} else null
+    var resumeAnchor by rememberSaveable(shelfId) {mutableStateOf<String?>(null)}
+    val index=if(resumeOrder!=null && resumeAnchor!=null) {
+        resumeIndexRP264(resumeOrder,resumeAnchor,savedIndex)
+    } else savedIndex.coerceIn(0, if(loadMore!=null || waiting) rowTitles.size else rowTitles.lastIndex)
     var focused by remember(shelfId) { mutableStateOf(false) }
     var preview by remember(shelfId) { mutableStateOf<Pair<String,String>?>(null) }
     val selected = rowTitles.getOrNull(index)
+    if(resumeOrder!=null) SideEffect {
+        savedIndex=index
+        resumeAnchor=selected?.cloudId
+    }
     val loadLabel=if(loadingMore) tr("Cargando…","Loading…") else if(waiting && titles.size>rowTitles.size) tr("Más títulos →","More titles →") else tr("Cargar más","Load more")
     val canPreview = selected!=null && allowTrailer && LocalContentTrailerAllowed.current && focused && state.appForeground && !state.miniPlayer && state.contextTitle == null && !state.kidsMode
     val localFocus = remember(shelfId) { FocusRequester() }
     val tileFocus = entryFocus ?: localFocus
-    val posterScroll = rememberLazyListState(initialFirstVisibleItemIndex=index+1)
+    val compact=state.compactCardsRP264 && !state.kidsMode && !state.easyModeRP79
+    // A keyed LazyRow otherwise follows the previous first visible poster when a card is
+    // removed. That poster may now be the featured card itself, even after a same-size refill.
+    val posterScroll = remember(resumeOrder) {LazyListState(index+1)}
 
     // A page can replace the trailing spacer without changing the selected index.
-    LaunchedEffect(shelfId,rowTitles.size,loadMore!=null) {
+    LaunchedEffect(shelfId,rowTitles.size,loadMore!=null,compact,posterScroll) {
+        if(compact) return@LaunchedEffect
         posterScroll.scrollToItem(index+1)
     }
-    LaunchedEffect(index) {
+    LaunchedEffect(index,compact,posterScroll) {
+        if(compact) return@LaunchedEffect
         if(titles.isNotEmpty() && (posterScroll.firstVisibleItemIndex != index+1 || posterScroll.firstVisibleItemScrollOffset != 0)) {
             posterScroll.animateScrollToItem(index+1)
         }
@@ -200,6 +215,7 @@ internal fun ContentCarouselRow(
     val publishFocus = LocalPosterFocusRP200.current
     val currentTitle by rememberUpdatedState(selected)
     BoxWithConstraints(modifier.fillMaxWidth()) {
+        val railWidth=maxWidth
         val cardHeight = if(artHeight != Dp.Unspecified) artHeight else (maxWidth * .28125f).coerceAtMost(260.dp)
         val cardWidth = minOf(maxWidth * .50f, cardHeight / .5625f)
         val shape = RoundedCornerShape(15.dp)
@@ -212,12 +228,8 @@ internal fun ContentCarouselRow(
                 loadMore?.invoke()
             }
         }
-        Column(Modifier.fillMaxWidth().align(Alignment.CenterStart),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            if(eyebrow!=null) Text(eyebrow,color=Accent,fontSize=11.sp,fontWeight=FontWeight.Bold)
-            if(title.isNotBlank()) Text(title,color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
-            Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                // This is the only focus target in the carousel. Its content changes in place.
-                Box(Modifier.width(cardWidth).height(cardHeight)
+        // Both layouts keep one stable focus target when a page appends or artwork changes.
+        val controller=Modifier
                     .focusRequester(tileFocus).then(homeReturnFocus("content-featured:$shelfId"))
                     .onFocusChanged {
                         if(focused!=it.isFocused) {
@@ -240,6 +252,7 @@ internal fun ContentCarouselRow(
                                 } else {
                                     if(waiting) loadingSlot=-1
                                     savedIndex = (index+direction).coerceIn(0,if(loadMore!=null) titles.size else titles.lastIndex)
+                                    if(resumeOrder!=null) resumeAnchor=resumeOrder.getOrNull(savedIndex)
                                 }
                                 lastMove = time
                             }
@@ -248,12 +261,64 @@ internal fun ContentCarouselRow(
                     }
                     .then(if(defaultHold==null || selected==null) Modifier.tvClick(open) else Modifier.tvPlaybackClick(open,{defaultHold(selected)})).clickable(onClick=open)
                     .semantics { contentDescription=selected?.title ?: loadLabel }
+        Column(Modifier.fillMaxWidth().align(Alignment.CenterStart),verticalArrangement=Arrangement.spacedBy(if(compact) 5.dp else 10.dp)) {
+            if(eyebrow!=null) Text(eyebrow,color=Accent,fontSize=11.sp,fontWeight=FontWeight.Bold)
+            if(title.isNotBlank()) Text(title,color=Color.White,fontSize=if(compact) 18.sp else 22.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
+            if(compact) {
+                val columns=compactColumnsRP264(railWidth.value)
+                val cell=(railWidth-8.dp*(columns-1))/columns
+                val slot=compactStartRP264(index,columns,rowTitles.size,loadMore!=null || waiting)
+                val grid=remember(resumeOrder) {LazyListState(slot)}
+                LaunchedEffect(slot,index,rowTitles.size,grid) {grid.scrollToItem(slot)}
+                LazyRow(Modifier.fillMaxWidth().height(cell*1.45f).then(controller),state=grid,
+                    userScrollEnabled=false,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    items(rowTitles.size,key={rowTitles[it].cloudId}) {i ->
+                        val item=rowTitles[i]
+                        val active=focused && index==i
+                        Box(Modifier.width(cell).fillMaxHeight().clip(shape).background(Panel)
+                            .border(if(active) 3.dp else 1.dp,if(active) Color.White else Color(0x24FFFFFF),shape)
+                            .padding(3.dp).clip(RoundedCornerShape(12.dp))) {
+                            LoadingArtworkRP58(item.poster ?: item.backdrop,item.title,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+                            val video=preview?.takeIf {active && canPreview && it.first==item.cloudId}?.second
+                            if(video!=null) HomeHeroTrailer(video,Modifier.fillMaxSize()) {preview=null}
+                            if(active || progressFor(item)!=null) {
+                                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color(0xDC090A12)))))
+                                Text(item.title,color=Color.White,fontWeight=FontWeight.Bold,fontSize=12.sp,lineHeight=14.sp,
+                                    maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.align(Alignment.BottomStart).padding(7.dp))
+                            }
+                            rankFor(item)?.let {rank ->
+                                Text(rank.toString(),color=Color.White,fontSize=17.sp,fontWeight=FontWeight.Black,
+                                    modifier=Modifier.padding(5.dp).background(Color(0xB0090812),RoundedCornerShape(6.dp)).padding(horizontal=5.dp))
+                            }
+                            progressFor(item)?.takeIf {it>0.0 && it<100.0}?.let {progress ->
+                                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth((progress/100).toFloat()).height(3.dp).background(Accent))
+                            }
+                        }
+                    }
+                    if(loadMore!=null || waiting) item(key="load-more") {
+                        val active=focused && selected==null
+                        Box(Modifier.width(cell).fillMaxHeight().clip(shape).background(Panel)
+                            .border(if(active) 3.dp else 1.dp,if(active) Color.White else Color(0x55FFFFFF),shape).padding(8.dp),
+                            contentAlignment=Alignment.Center) {
+                            Text("+  "+loadLabel,color=Color.White,fontSize=14.sp,fontWeight=FontWeight.Bold)
+                        }
+                    }
+                }
+                val details=selected?.let {listOfNotNull(it.title,it.year,awardFor(it)).filter {v->v.isNotBlank()}.joinToString(" · ")}
+                Text(if(focused) details ?: loadLabel else "",modifier=Modifier.height(20.dp),color=Muted,
+                    fontSize=13.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+            } else {
+            Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                // This is the only focus target in the carousel. Its content changes in place.
+                Box(Modifier.width(cardWidth).height(cardHeight).then(controller)
                     .clip(shape).background(Panel)
                     .border(2.dp,if(focused) Color.White else Color(0x55FFFFFF),shape)) {
                     if(selected==null) {
                         Text("+  "+loadLabel,color=Color.White,fontSize=20.sp,fontWeight=FontWeight.SemiBold,modifier=Modifier.align(Alignment.Center))
                     } else {
-                        LoadingArtworkRP58(selected.backdrop ?: selected.poster,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+                        key(selected.cloudId) {
+                            LoadingArtworkRP58(selected.backdrop ?: selected.poster,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+                        }
                         val video = preview?.takeIf { canPreview && it.first == selected.cloudId }?.second
                         if(video!=null) HomeHeroTrailer(video,Modifier.fillMaxSize()) { preview=null }
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color(0x6A090A12)))))
@@ -277,7 +342,8 @@ internal fun ContentCarouselRow(
                     LazyRow(state=posterScroll,userScrollEnabled=false,
                         horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         items(rowTitles,key={it.cloudId},contentType={"documentary-poster"}) { item ->
-                            Box(Modifier.width(posterWidth).height(cardHeight).clip(shape).background(Panel)) {
+                            Box(Modifier.width(posterWidth).height(cardHeight).clip(shape).background(Panel)
+                                .then(if(resumeOrder!=null) Modifier.testTag("resume-side:${item.cloudId}") else Modifier)) {
                                 LoadingArtworkRP58(item.poster ?: item.backdrop,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
                                 rankFor(item)?.let {rank ->
                                     Text(rank.toString(),color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Black,
@@ -303,13 +369,30 @@ internal fun ContentCarouselRow(
                 if(selected.overview.isNotBlank()) Text(selected.overview,color=Color(0xFFE5E3EB),
                     fontSize=14.sp,lineHeight=18.sp,maxLines=3,overflow=TextOverflow.Ellipsis)
             }
+            }
         }
-        LaunchedEffect(shelfId,requestInitialFocus) {
+        val inputMode=androidx.compose.ui.platform.LocalInputModeManager.current
+        val mobile=LocalMobileBrunioRP133.current
+        LaunchedEffect(shelfId,requestInitialFocus,compact) {
             if(!requestInitialFocus) return@LaunchedEffect
+            if(!mobile) inputMode.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard)
             repeat(6) {
                 withFrameNanos { }
                 if(runCatching { tileFocus.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
             }
         }
     }
+}
+
+/** Keep a surviving selection. If it was dismissed choose its successor, or the previous last card. */
+internal fun resumeIndexRP264(ids:List<String>,anchor:String?,slot:Int):Int {
+    val found=ids.indexOf(anchor)
+    return if(found>=0) found else slot.coerceIn(0,ids.lastIndex.coerceAtLeast(0))
+}
+
+internal fun compactColumnsRP264(width:Float)=(width/105f).toInt().coerceIn(5,12)
+
+internal fun compactStartRP264(index:Int,columns:Int,titles:Int,hasMore:Boolean):Int {
+    val lastStart=(titles+(if(hasMore) 1 else 0)-columns).coerceAtLeast(0)
+    return (index-columns+2).coerceIn(0,lastStart)
 }

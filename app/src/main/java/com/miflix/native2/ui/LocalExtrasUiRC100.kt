@@ -58,7 +58,7 @@ internal fun LocalExtrasSettingsRC100(state:AppState,close:()->Unit) {
     val owner=state.localExtrasScope()
     val export=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) {uri ->
         if(uri!=null && !working) {working=true;scope.launch {
-            try {val text=state.exportLocalBackupRC100().toString();withContext(Dispatchers.IO) {context.contentResolver.openOutputStream(uri)?.use {it.write(text.toByteArray(Charsets.UTF_8))} ?: error("Cannot open file")};status=tr("Backup exportado.","Backup exported.")}
+            try {val text=state.exportLocalBackupRC100().toString();withContext(Dispatchers.IO) {context.contentResolver.openOutputStream(uri)?.use {it.write(text.toByteArray(Charsets.UTF_8))} ?: error(tr("No se puede abrir el archivo","Cannot open file"))};status=tr("Copia de seguridad exportada.","Backup exported.")}
             catch(e:Exception) {status=tr("No se pudo exportar: ","Export failed: ")+e.message}
             finally {working=false}
         }}
@@ -67,17 +67,17 @@ internal fun LocalExtrasSettingsRC100(state:AppState,close:()->Unit) {
         if(uri!=null && !working) {working=true;scope.launch {
             try {val body=withContext(Dispatchers.IO) {context.contentResolver.openInputStream(uri)?.use {input ->
                 val output=java.io.ByteArrayOutputStream();val buffer=ByteArray(8192)
-                while(true) {val n=input.read(buffer);if(n<0) break;require(output.size()+n<=2_000_000) {"Backup too large"};output.write(buffer,0,n)}
+                while(true) {val n=input.read(buffer);if(n<0) break;require(output.size()+n<=2_000_000) {tr("La copia es demasiado grande","Backup too large")};output.write(buffer,0,n)}
                 JSONObject(output.toString("UTF-8"))
-            } ?: error("Cannot open file")};require(state.localExtrasScope()==owner);state.validateLocalBackupRC100(body);pendingImport=body}
+            } ?: error(tr("No se puede abrir el archivo","Cannot open file"))};require(state.localExtrasScope()==owner);state.validateLocalBackupRC100(body);pendingImport=body}
             catch(e:Exception) {status=tr("No se pudo importar: ","Import failed: ")+e.message}
             finally {working=false}
         }}
     }
     if(showLists) LocalListsRC100(state,null) {showLists=false}
-    pendingImport?.let {body ->LocalPanelRC100(tr("Restaurar backup","Restore backup"),{pendingImport=null}) {
-        Text(tr("Reemplaza la configuración y los datos locales de este perfil. No cambia tu cuenta ni My List.","Replaces this profile's local settings and data. Your account and My List stay unchanged."),color=Muted)
-        FocusButton(tr("Restaurar","Restore")) {pendingImport=null;working=true;scope.launch {try {require(state.localExtrasScope()==owner);state.importLocalBackupRC100(body);status=tr("Backup restaurado.","Backup restored.")} catch(e:Exception) {status=e.message.orEmpty()} finally {working=false}}}
+    pendingImport?.let {body ->LocalPanelRC100(tr("Restaurar copia de seguridad","Restore backup"),{pendingImport=null}) {
+        Text(tr("Reemplaza la configuración y los datos locales de este perfil. No cambia tu cuenta ni Mi lista.","Replaces this profile's local settings and data. Your account and My List stay unchanged."),color=Muted)
+        FocusButton(tr("Restaurar","Restore")) {pendingImport=null;working=true;scope.launch {try {require(state.localExtrasScope()==owner);state.importLocalBackupRC100(body);status=tr("Copia de seguridad restaurada.","Backup restored.")} catch(e:Exception) {status=e.message.orEmpty()} finally {working=false}}}
     }}
     SettingsDialogRC103(tr("Haz BruniO tuyo","Make BruniO yours"),tr("Ajusta tu reproducción, tu catálogo y tus preferencias en esta TV.","Shape playback, your catalog and your preferences on this TV."),close) {
         Text(tr("Los interruptores aplican a esta TV. Tus listas, títulos ocultos y preferencias se guardan por perfil.","Switches apply to this TV. Lists, hidden titles and preferences are saved per profile."),color=Muted,fontSize=13.sp)
@@ -94,12 +94,12 @@ internal fun LocalExtrasSettingsRC100(state:AppState,close:()->Unit) {
         SettingsHeadingRC103(tr("Un catálogo a tu manera","A catalog your way"),tr("Organiza lo que quieres encontrar.","Organize what you want to find."))
         SettingsTileRC103(tr("Listas personales locales","Local personal lists"),tr("Agrupa títulos en tus propias listas para este perfil.","Group titles in your own lists for this profile."),"lists",checked=extras.enabled("lists")) {extras.enable("lists",!extras.enabled("lists"))}
         if(extras.enabled("lists")) SettingsTileRC103(tr("Administrar mis listas","Manage my lists"),tr("Crea, renombra y organiza tus colecciones.","Create, rename and organize your collections."),"lists") {showLists=true}
-        SettingsTileRC103(tr("Hoy no quiero ver esto","Not today"),tr("Oculta temporalmente títulos de las recomendaciones de Home.","Temporarily hide titles from Home recommendations."),"hide",checked=extras.enabled("hide")) {extras.enable("hide",!extras.enabled("hide"))}
+        SettingsTileRC103(tr("Hoy no quiero ver esto","Not today"),tr("Oculta temporalmente títulos de las recomendaciones de Inicio.","Temporarily hide titles from Home recommendations."),"hide",checked=extras.enabled("hide")) {extras.enable("hide",!extras.enabled("hide"))}
         if(extras.enabled("hide")) SettingsTileRC103(tr("Restaurar títulos ocultos","Restore hidden titles"),tr("Vuelve a incluirlos en las recomendaciones de este perfil.","Include them again in this profile's recommendations."),"hide") {extras.restoreHidden(owner);status=tr("Títulos restaurados.","Titles restored.")}
         SettingsTileRC103(tr("Recordar filtros del catálogo","Remember catalog filters"),tr("Conserva tus filtros para la próxima visita.","Keep your filters for your next visit."),"filters",checked=extras.enabled("filters")) {extras.enable("filters",!extras.enabled("filters"));state.restoreCustomFilterRC100()}
         SettingsHeadingRC103(tr("Herramientas y respaldo","Tools and backup"),tr("Información útil y tus preferencias a mano.","Useful information and your preferences at hand."))
         SettingsTileRC103(tr("Panel técnico del reproductor","Player technical panel"),tr("Consulta calidad, audio y búfer durante la reproducción.","See quality, audio and buffer information during playback."),"technical",checked=extras.enabled("technical")) {extras.enable("technical",!extras.enabled("technical"))}
-        SettingsTileRC103(tr("Backup local de configuración","Local settings backup"),tr("Exporta o restaura los datos locales de este perfil.","Export or restore this profile's local data."),"backup",checked=extras.enabled("backup")) {extras.enable("backup",!extras.enabled("backup"))}
+        SettingsTileRC103(tr("Copia local de ajustes","Local settings backup"),tr("Exporta o restaura los datos locales de este perfil.","Export or restore this profile's local data."),"backup",checked=extras.enabled("backup")) {extras.enable("backup",!extras.enabled("backup"))}
         if(extras.enabled("backup")) {
             Text(tr("Solo datos locales y preferencias; sin contraseñas, sesiones ni enlaces de reproducción. Restaurar requiere el mismo perfil. Usa el selector de archivos de Android.","Local data and preferences only; no passwords, sessions or playback links. Restore requires the same profile. Uses Android's file picker."),color=Muted,fontSize=13.sp)
             if(!working) {
@@ -107,7 +107,7 @@ internal fun LocalExtrasSettingsRC100(state:AppState,close:()->Unit) {
                 SettingsTileRC103(tr("Importar JSON","Import JSON"),tr("Elige un respaldo para revisar y restaurar.","Choose a backup to review and restore."),"backup") {runCatching {restore.launch(arrayOf("application/json","text/plain","application/octet-stream"))}.onFailure {status=tr("Esta TV no tiene selector de archivos compatible.","This TV has no compatible file picker.")}}
             } else Text(tr("Procesando respaldo…","Processing backup…"),color=Color.White,fontSize=14.sp)
         }
-        if(status.isNotBlank()) Text(status,color=Color.White)
+        if(status.isNotBlank()) Text(noticeRP264(status),color=Color.White)
     }
 }
 
@@ -123,7 +123,7 @@ internal fun LocalListsRC100(state:AppState,adding:MediaSummary?,initialListId:S
     val current=rows.firstOrNull {it.optString("id")==selected}
     val currentItems=remember(owner,selected,extras.revision) {current?.let {extras.listItems(it)} ?: emptyList()}
     LocalListsPanelRC104(if(adding!=null) tr("Añadir a una colección","Add to a collection") else current?.optString("name") ?: tr("Tus listas, tus historias","Your lists, your stories"),close) {
-        if(message.isNotBlank()) Text(message,color=Color.White,fontSize=14.sp)
+        if(message.isNotBlank()) Text(noticeRP264(message),color=Color.White,fontSize=14.sp)
         if(current==null) {
             SettingsHeadingRC103(tr("Dale un nombre a tu colección","Give your collection a name"),if(adding==null) tr("Agrupa películas y series para cada ocasión.","Group movies and series for every occasion.") else tr("Crea una lista o elige una para guardar este título.","Create a list or choose one to save this title."))
             NativeTextField(name,{name=it.take(60)},tr("Ej.: Noches de suspenso","E.g. Thriller nights"),modifier=Modifier.fillMaxWidth())
@@ -186,7 +186,7 @@ internal fun LocalListsRC100(state:AppState,adding:MediaSummary?,initialListId:S
 @Composable
 internal fun LocalNotTodayRC100(state:AppState,item:MediaSummary,close:()->Unit) {
     LocalPanelRC100(tr("Hoy no quiero ver esto","Not today"),close) {
-        Text(tr("Ocultar de las recomendaciones de Home. Puedes encontrarlo en búsqueda o tus listas.","Hide from Home recommendations. You can still find it in search or your lists."),color=Muted)
+        Text(tr("Ocultar de las recomendaciones de Inicio. Puedes encontrarlo en búsqueda o tus listas.","Hide from Home recommendations. You can still find it in search or your lists."),color=Muted)
         listOf(1,7,30).forEach {days ->FocusButton("$days "+tr("día(s)","day(s)")) {state.localExtras.hide(state.localExtrasScope(),item.cloudId,days);close()}}
     }
 }

@@ -42,7 +42,7 @@ internal fun moodTitle(mood:String):String=when(mood) {
     "documentary" -> tr("Documentales","Documentaries")
     "marathon" -> tr("Modo maratón","Marathon mode")
     "background" -> tr("Ruido de fondo","Background noise")
-    "twist" -> "Plot twist"
+    "twist" -> tr("Giro inesperado","Plot twist")
     "cozy" -> tr("Noche acogedora","Cozy night")
     "romantic" -> tr("Noche romántica","Date night")
     "adrenaline" -> tr("Adrenalina","Adrenaline rush")
@@ -88,8 +88,8 @@ private fun MoodTile(mood:String,selected:Boolean,modifier:Modifier=Modifier,ima
 @Composable
 internal fun TrailerActionBar(previous:(()->Unit)?,next:(()->Unit)?,details:(()->Unit)?,watch:(()->Unit)?,swipe:Modifier) {
     Row(Modifier.fillMaxWidth().then(swipe).padding(horizontal=24.dp,vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-        listOf(Triple("←","Previous",previous),Triple("→","Next",next),Triple("↑","Details",details),Triple("↓","Watch Title",watch)).forEach { (hint,label,action) ->
-            Row(Modifier.height(38.dp).background(Color.White.copy(alpha=if(label=="Watch Title") .14f else .07f),RoundedCornerShape(19.dp))
+        listOf(Triple("←",tr("Anterior","Previous"),previous),Triple("→",tr("Siguiente","Next"),next),Triple("↑",tr("Detalles","Details"),details),Triple("↓",tr("Ver ahora","Watch Title"),watch)).forEach { (hint,label,action) ->
+            Row(Modifier.height(38.dp).background(Color.White.copy(alpha=if(hint=="↓") .14f else .07f),RoundedCornerShape(19.dp))
                 .border(1.dp,Color.White.copy(alpha=.14f),RoundedCornerShape(19.dp))
                 .then(if(action!=null) Modifier.clickable(onClick=action) else Modifier).padding(horizontal=14.dp),
                 verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -109,7 +109,7 @@ internal fun MoodSelectorRowRP193(
 ) {
     val rowHeight=if(LocalHomeShelfPaging.current) LocalHomeCardRowHeight.current+40.dp else 228.dp
     Column(Modifier.fillMaxWidth().height(rowHeight)) {
-        Text(tr("Elige tu vibe","Pick your vibe"),color=Color.White,fontSize=22.sp,lineHeight=27.sp,
+        Text(tr("Elige tu estado de ánimo","Pick your vibe"),color=Color.White,fontSize=22.sp,lineHeight=27.sp,
             fontWeight=FontWeight.Bold,modifier=Modifier.padding(start=40.dp,bottom=8.dp))
         HomeShortcutRail("mood-selector",DiscoveryMoods,{it.ifEmpty {"for-me"}}) {value,modifier ->
             MoodTile(value,mood==value,modifier.then(homeReturnFocus("mood:"+value.ifEmpty {"default"})),image=art[value]) {onMood(value)}

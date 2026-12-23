@@ -495,9 +495,11 @@ fun Sidebar(screen: Screen, profileName: String, onNavigate: (Screen) -> Unit) {
     Sidebar(screen,profileName,onNavigate,0)
 }
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun Sidebar(screen: Screen,profileName: String,onNavigate: (Screen) -> Unit,notificationCount: Int,
-            profile: com.miflix.native2.model.Profile? = null, backgroundAlpha: Float = 0f, onHeaderFocused: (() -> Unit)? = null, onMoveDown: (() -> Unit)? = null,onEditPicture: (() -> Unit)? = null,kids: Boolean=false,onPassport: (() -> Unit)?=null,claimInitialFocus:Boolean=true) {
+            profile: com.miflix.native2.model.Profile? = null, backgroundAlpha: Float = 0f, onHeaderFocused: (() -> Unit)? = null, onMoveDown: (() -> Unit)? = null,onEditPicture: (() -> Unit)? = null,kids: Boolean=false,onPassport: (() -> Unit)?=null,claimInitialFocus:Boolean=true,
+            homeHeader:FocusRequester?=null,homeHeaderFallback:FocusRequester?=null) {
     val assistantOpenRP150=LocalAssistantOpenRP150.current
     val dismissAssistantRP160=LocalAssistantDismissNavigationRP160.current
     val guestExitRP150=LocalGuestExitRP150.current
@@ -509,7 +511,7 @@ fun Sidebar(screen: Screen,profileName: String,onNavigate: (Screen) -> Unit,noti
         else -> screen
     }
     val owner=profile?.id ?: profileName
-    val headerTarget=remember(current,owner) {FocusRequester()}
+    val headerTarget=homeHeader ?: remember(current,owner) {FocusRequester()}
     val claim=remember(current,owner,claimInitialFocus) {claimInitialFocus && HeaderNavigationRP108.policy.claim(owner,current.name)}
     val navScroll=androidx.compose.foundation.lazy.rememberLazyListState()
     var navFocusedRP195 by remember { mutableStateOf<Screen?>(null) }
@@ -534,7 +536,7 @@ fun Sidebar(screen: Screen,profileName: String,onNavigate: (Screen) -> Unit,noti
     val pillXRP195=animateFloatAsState(targetXRP195,navMotionRP200,label="navPillXRP195")
     val pillWRP195=animateFloatAsState(targetWRP195,navMotionRP200,label="navPillWidthRP195")
     fun navigateHeader(destination:Screen) {dismissAssistantRP160();HeaderNavigationRP108.policy.navigate(owner,destination.name);onNavigate(destination)}
-    val navItems=(if(kids) listOf(Screen.HOME to "Kids",Screen.SEARCH to tr("Buscar","Search"),Screen.MY_LIST to tr("Mi lista","My List")) else listOf(
+    val navItems=(if(kids) listOf(Screen.HOME to tr("Infantil","Kids"),Screen.SEARCH to tr("Buscar","Search"),Screen.MY_LIST to tr("Mi lista","My List")) else listOf(
         Screen.HOME to tr("Inicio","Home"),
         Screen.SEARCH to tr("Buscar","Search"),
         Screen.FRIENDS to tr("Amigos y salas","Friends & Party"),
@@ -542,18 +544,27 @@ fun Sidebar(screen: Screen,profileName: String,onNavigate: (Screen) -> Unit,noti
         Screen.MY_LIST to tr("Mi lista","My List")
     )).filter {guestExitRP150==null || it.first!=Screen.FRIENDS}
     val homeRestoringRP165=LocalHomeReturnFocus.current?.pending!=null
+    val inputMode=androidx.compose.ui.platform.LocalInputModeManager.current
+    val mobile=LocalMobileBrunioRP133.current
     LaunchedEffect(current,owner) {
         // Route changes select the actual destination; leaving the header does not.
         if(navFocusedRP195!=null && navFocusedRP195!=current) navFocusedRP195=current
         if(claim && !homeRestoringRP165) {
+            // Some TV launchers leave Android in touch mode. Focus the tab before the first key.
+            if(!mobile) inputMode.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard)
             val index=navItems.indexOfFirst {it.first==current}
             if(index>=0) navScroll.scrollToItem(index)
-            withFrameNanos { }
-            runCatching {headerTarget.requestFocus()}
+            repeat(6) {
+                withFrameNanos { }
+                if((navFocusedRP195!=null && navFocusedRP195!=current) || profileFocused || assistantFocused || guestExitFocused) return@LaunchedEffect
+                if(runCatching {headerTarget.requestFocus()}.getOrDefault(false)) return@LaunchedEffect
+            }
         }
     }
     var headerHadFocus by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().height(66.dp).onPreviewKeyEvent { event ->
+    Row(Modifier.fillMaxWidth().height(66.dp)
+        .then(if(homeHeaderFallback!=null) Modifier.focusRequester(homeHeaderFallback) else Modifier)
+        .onPreviewKeyEvent { event ->
         if(event.key==Key.DirectionDown && onMoveDown!=null) {
             if(event.type==KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount==0) onMoveDown()
             true

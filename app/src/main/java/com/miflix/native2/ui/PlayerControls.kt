@@ -95,16 +95,16 @@ internal fun CompactPlayerControls(
     }
     Box(Modifier.fillMaxSize()) {
         Row(Modifier.align(Alignment.TopEnd).padding(top=20.dp,end=24.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-            PlayerIconButton("score",tr("PIN Live score","PIN Live score"),modifier=if(request.live && !request.sportsRecordingRP72) Modifier.focusRequester(playFocus) else Modifier,onInteraction=onInteraction,onClick=onScores,onLabel={focusedLabel=it})
+            PlayerIconButton("score",tr("Fijar marcador en vivo","PIN Live score"),modifier=if(request.live && !request.sportsRecordingRP72) Modifier.focusRequester(playFocus) else Modifier,onInteraction=onInteraction,onClick=onScores,onLabel={focusedLabel=it})
             if(com.miflix.native2.data.SportsStatsRP95.available(request.live,request.sportsRecordingRP72,request.liveProvider,request.item.title+" "+request.item.overview)) PlayerIconButton("stats",tr("Estadísticas NBA / MLB","NBA / MLB stats"),onInteraction=onInteraction,onClick=onStatsRP95,onLabel={focusedLabel=it})
             if(!request.live) PlayerIconButton("info",tr("Información técnica","Playback info"),onInteraction=onInteraction,onClick=onInfo,onLabel={ focusedLabel=it })
             if(assistantEnabledRP158) {
-                PlayerIconButton("ai",tr("BruniO Assistant","BruniO Assistant"),onInteraction=onInteraction,onClick=onAssistantRP158,onLabel={focusedLabel=it})
+                PlayerIconButton("ai",tr("Asistente de BruniO","BruniO Assistant"),onInteraction=onInteraction,onClick=onAssistantRP158,onLabel={focusedLabel=it})
                 if(!request.live && seekable) PlayerIconButton("scenejump",tr("Saltar a escena indexada","Jump to indexed scene"),onInteraction=onInteraction,onClick=onSceneJumpRP158,onLabel={focusedLabel=it})
             }
             if(!request.live && seekable) PlayerIconButton("moment",tr("Grabar momento","Mark a moment"),onInteraction=onInteraction,onClick=onMoment,onLabel={ focusedLabel=it })
             PlayerIconButton("pip",tr("Ventana flotante","Picture in Picture"),onInteraction=onInteraction,onClick=onPip,onLabel={ focusedLabel=it })
-            if(request.live) PlayerIconButton("grid",if(request.liveProvider=="lidom") tr("SplitScreen · LIDOM","SplitScreen · LIDOM") else tr("Hasta 4 canales","Up to 4 channels"),onInteraction=onInteraction,onClick=onMultiView,onLabel={ focusedLabel=it })
+            if(request.live) PlayerIconButton("grid",if(request.liveProvider=="lidom") tr("Pantalla dividida · LIDOM","SplitScreen · LIDOM") else tr("Hasta 4 canales","Up to 4 channels"),onInteraction=onInteraction,onClick=onMultiView,onLabel={ focusedLabel=it })
         }
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
             .background(Brush.verticalGradient(listOf(Color.Transparent,Color(0xE6000000))))
@@ -114,7 +114,7 @@ internal fun CompactPlayerControls(
             Text(request.item.title,color=if(titleFocused) Color.White else Color.White,fontSize=22.sp,lineHeight=26.sp,maxLines=1,
                 modifier=Modifier.weight(1f,fill=false).tvFocusAnchorRP163("player:title").onFocusChanged { titleFocused=it.isFocused; if(it.isFocused) onInteraction() }
                     .background(GlassActionBrushRP108(titleFocused),RoundedCornerShape(6.dp))
-                    .semantics { contentDescription=request.item.title+" · "+tr("Opciones de contenido y Party","Content and Party options") }
+                    .semantics { contentDescription=request.item.title+" · "+tr("Opciones de contenido y Sala","Content and Party options") }
                     .clickable { onInteraction(); onMenu("content") }.padding(horizontal=4.dp,vertical=2.dp))
             channelFavoriteRP36()
             }
@@ -149,8 +149,8 @@ internal fun CompactPlayerControls(
                     onLabel={focusedLabel=it}
                 )
                 if(moreExpanded) {
-                    PlayerIconButton("party","Watch Party",onInteraction=onInteraction,onClick=onParty,onLabel={focusedLabel=it})
-                    PlayerIconButton("chat",tr("Chat del Party","Party chat"),onInteraction=onInteraction,onClick=onChat,onLabel={focusedLabel=it})
+                    PlayerIconButton("party",tr("Sala compartida","Watch Party"),onInteraction=onInteraction,onClick=onParty,onLabel={focusedLabel=it})
+                    PlayerIconButton("chat",tr("Chat de la sala","Party chat"),onInteraction=onInteraction,onClick=onChat,onLabel={focusedLabel=it})
                     PlayerIconButton("reactions",tr("Emojis · Mantén pulsado para frases","Emojis · Hold for phrases"),onInteraction=onInteraction,onClick=onQuickReactions,onLongClick=onReactions,onLabel={focusedLabel=it})
                     if(!request.live) PlayerIconButton("queue",tr("Cola","Queue"),onInteraction=onInteraction,onClick=onQueue,onLabel={focusedLabel=it})
                 }
@@ -292,7 +292,7 @@ internal fun PlayerOptionsDialog(menu: String, player: Player, tracks: Tracks, s
     }
     val first=remember(menu) { FocusRequester() }
     LaunchedEffect(menu) { withFrameNanos { }; runCatching {first.requestFocus()} }
-    val title=when(menu) { "content" -> tr("Contenido / Party","Content / Party"); "speed" -> tr("Velocidad","Speed"); "audio" -> tr("Pista de audio","Audio track"); else -> tr("Subtítulos","Subtitles") }
+    val title=when(menu) { "content" -> tr("Contenido / Sala","Content / Party"); "speed" -> tr("Velocidad","Speed"); "audio" -> tr("Pista de audio","Audio track"); else -> tr("Subtítulos","Subtitles") }
     PlayerMenuDialog(onDismissRequest=onClose,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Column(Modifier.width(550.dp).heightIn(max=460.dp).background(Color(0xF0181818),RoundedCornerShape(18.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
             Text(title,color=Color.White,fontSize=24.sp,lineHeight=29.sp)
@@ -314,7 +314,7 @@ internal fun PlayerOptionsDialog(menu: String, player: Player, tracks: Tracks, s
                         if(type==C.TRACK_TYPE_TEXT) item { FocusButton(tr("Sincronizar subtítulos","Subtitle timing")) { onTiming() } }
                         if(type==C.TRACK_TYPE_TEXT) item {
                             FocusButton(if(autoSyncBusyRP206) tr("Analizando voz…","Analyzing dialogue…")
-                                else tr("Autosync · Detectar retraso","Autosync · Detect delay")) {
+                                else tr("Sincronización automática · Detectar retraso","Autosync · Detect delay")) {
                                 if(!autoSyncBusyRP206) onAutoSyncRP206()
                             }
                         }

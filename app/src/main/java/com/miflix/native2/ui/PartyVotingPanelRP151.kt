@@ -22,9 +22,9 @@ internal fun PartyVotingPanelRP151(state:AppState,close:()->Unit) {
     val host=state.partyRole==PartyRole.HOST
     val ballot=state.currentBallotRP151()
     LaunchedEffect(room.roomCode) {voter=state.ballotVoterRP151();while(isActive) {now=System.currentTimeMillis();delay(1000)}}
-    fun send(body:String) {if(busy) return;busy=true;scope.launch {try {state.sendBallotRP151(body);message=tr("Enviado. Esperando confirmación del party…","Sent. Waiting for party confirmation…")} catch(e:CancellationException) {throw e} catch(_:Exception) {message=tr("No se pudo enviar. Reintenta.","Could not send. Retry.")} finally {busy=false}}}
+    fun send(body:String) {if(busy) return;busy=true;scope.launch {try {state.sendBallotRP151(body);message=tr("Enviado. Esperando confirmación de la sala…","Sent. Waiting for party confirmation…")} catch(e:CancellationException) {throw e} catch(_:Exception) {message=tr("No se pudo enviar. Reintenta.","Could not send. Retry.")} finally {busy=false}}}
     PlayerSideSheet(tr("¿Qué vemos juntos?","What shall we watch together?"),close) {
-        item {CinemaBanner("BRUNIO · WATCH TOGETHER",tr("Tu grupo decide","Your group decides"),tr("Un voto por persona; puedes cambiarlo. El host confirma qué reproducir.","One vote per person; change it anytime. The host confirms playback."))}
+        item {CinemaBanner(tr("BRUNIO · VER EN GRUPO","BRUNIO · WATCH TOGETHER"),tr("Tu grupo decide","Your group decides"),tr("Un voto por persona; puedes cambiarlo. El anfitrión confirma qué reproducir.","One vote per person; change it anytime. The host confirms playback."))}
         if(ballot!=null) {
             val active=ballot.active(now)
             item {Text(if(active) tr("Votación abierta","Voting open") else tr("Votación cerrada","Voting closed"),color=Accent,fontSize=18.sp)}
@@ -34,7 +34,7 @@ internal fun PartyVotingPanelRP151(state:AppState,close:()->Unit) {
             }}
             val winners=ballot.winners()
             if(host && active && winners.isNotEmpty()) {
-                if(winners.size>1) item {Text(tr("Empate: el host elige entre los más votados.","Tie: the host chooses among the winners."),color=Muted)}
+                if(winners.size>1) item {Text(tr("Empate: el anfitrión elige entre los más votados.","Tie: the host chooses among the winners."),color=Muted)}
                 winners.forEach {index ->item {
                     FocusButton(tr("Reproducir: ","Play: ")+ballot.options[index].title,modifier=Modifier.fillMaxWidth()) {
                         if(!busy) {busy=true;scope.launch {try {
@@ -68,8 +68,8 @@ internal fun PartyVotingPanelRP151(state:AppState,close:()->Unit) {
                 } catch(e:CancellationException) {throw e} catch(_:Exception) {message=tr("No se pudo crear la votación. Reintenta.","Could not create a vote. Retry.")} finally {busy=false}}}
             }
         }
-        if(!host && ballot==null) item {Text(tr("El host puede abrir una votación desde este panel.","The host can open a vote from this panel."),color=Muted)}
+        if(!host && ballot==null) item {Text(tr("El anfitrión puede abrir una votación desde este panel.","The host can open a vote from this panel."),color=Muted)}
         if(message.isNotBlank()) item {Text(message,color=Muted,fontSize=13.sp)}
-        item {Text(tr("Se actualiza con el party existente. Usa la misma versión en todos los equipos. La votación vence a los 10 minutos.","Updates with the existing party connection. Use the same version on all devices. Voting expires after 10 minutes."),color=Muted,fontSize=12.sp)}
+        item {Text(tr("Se actualiza con la sala existente. Usa la misma versión en todos los equipos. La votación vence a los 10 minutos.","Updates with the existing party connection. Use the same version on all devices. Voting expires after 10 minutes."),color=Muted,fontSize=12.sp)}
     }
 }

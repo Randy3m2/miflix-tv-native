@@ -69,19 +69,23 @@ private fun AppState.tvCandidates(
 @Composable
 internal fun tvHomeFeedRP262(
     state: AppState, position: HomePositionRP165, discovery: List<MediaSummary>,
-    order: List<String>, simple: Boolean, hidden: Set<String>,
-): Map<String,List<MediaSummary>> {
+    order: List<String>, simple: Boolean, hidden: Set<String>, mood:String,
+): TvPagingRP264 {
     val today=remember(state.appForeground) {LocalDate.now().toString()}
     val extras=position.tvShelfPages
-    val feed=remember(state,position,discovery,order,simple,hidden,today) {
+    val candidates=remember(state,position,discovery,simple,hidden,today) {
+        derivedStateOf {state.tvCandidates(discovery,simple,extras,hidden,today)}
+    }
+    val feed=remember(candidates,order) {
         derivedStateOf {
-            TvHomeCatalogRP262.allocate(state.tvCandidates(discovery,simple,extras,hidden,today),order,hidden)
+            TvHomeCatalogRP262.allocate(candidates.value,order,hidden)
         }
     }
     LaunchedEffect(position,hidden,simple,state.appForeground,today,state.tmdb.token.isNotBlank()) {
         if (simple || state.kidsMode || !state.appForeground || state.tmdb.token.isBlank()) return@LaunchedEffect
         if (position.tvShelfDate!=today) {
             extras.clear()
+            position.expanded.clear()
             position.tvRefilled.clear()
             position.tvShelfDate=today
         }
@@ -112,5 +116,5 @@ internal fun tvHomeFeedRP262(
         load(refill.filterNot {it in position.tvRefilled},2)
         position.tvRefilled.addAll(refill.filter {it in extras})
     }
-    return feed.value
+    return rememberTvPagingRP264(state,position,feed.value,candidates.value,mood)
 }

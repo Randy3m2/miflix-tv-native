@@ -205,7 +205,7 @@ internal fun StatsTableRowsRP105(table:StatsTableRP105,first:FocusRequester,head
     }
     LazyColumn(modifier.fillMaxWidth().focusRequester(first)
         .onFocusChanged {tableFocused=it.isFocused}
-        .semantics {contentDescription=table.rows.getOrNull(cursor)?.let {it.name+" · "+it.values.joinToString(" · ")} ?: "Stats"}
+        .semantics {contentDescription=table.rows.getOrNull(cursor)?.let {it.name+" · "+it.values.joinToString(" · ")} ?: tr("Estadísticas","Stats")}
         .onPreviewKeyEvent {event ->
             when(event.nativeKeyEvent.keyCode) {
                 19,20 -> {

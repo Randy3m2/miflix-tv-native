@@ -51,7 +51,7 @@ internal fun ExploreShortcutsRP194(
         ExploreArtworkRP194(ExploreDestinationRP194.SURPRISE,if(loading) tr("Preparando…","Preparing…") else tr("Sorpréndeme","Surprise me"),R.drawable.theme_halloween_rp188),
         ExploreArtworkRP194(ExploreDestinationRP194.CINEMA,tr("Mi universo de cine","My cinema hub"),R.drawable.theme_storm_rp188),
         ExploreArtworkRP194(ExploreDestinationRP194.COLLECTIONS,tr("Colecciones","Collections"),R.drawable.franchise_marvel),
-        ExploreArtworkRP194(ExploreDestinationRP194.OSCARS,"Oscars",R.drawable.theme_fogata_rp188),
+        ExploreArtworkRP194(ExploreDestinationRP194.OSCARS,tr("Premios Óscar","Oscars"),R.drawable.theme_fogata_rp188),
         ExploreArtworkRP194(ExploreDestinationRP194.AMBIENT,tr("Cine ambiental","Ambient Cinema"),R.drawable.theme_sea_rp188),
         ExploreArtworkRP194(ExploreDestinationRP194.DAILY_ROTATION,tr("Rotación diaria","Daily Rotation"),R.drawable.theme_nature_rp188)
     )

@@ -130,7 +130,7 @@ fun MultiViewScreen(state: AppState) {
                         MultiViewTile(req,if(youtubeFull!=null) req.playbackId==youtubeFull?.playbackId else req.playbackId==sound,hd,players,
                             Modifier.fillMaxSize(),index,statsFooterRP130=youtubeFull==null && slots.size in 2..3) {sound=req.playbackId;selected=req.playbackId}
                         if(youtubeFull==null && SplitStatsPolicyRP130.mode(slots.size)!=0) {
-                            SplitStatsActionRP130("▥ Stats",modifier=Modifier.align(Alignment.BottomEnd).padding(8.dp).height(32.dp),selected=if(slots.size==3) fourthStatsRP130 && statsSourceRP130==req.playbackId else statsOpenRP130[req.playbackId]==true,click={
+                            SplitStatsActionRP130(tr("▥ Estadísticas","▥ Stats"),modifier=Modifier.align(Alignment.BottomEnd).padding(8.dp).height(32.dp),selected=if(slots.size==3) fourthStatsRP130 && statsSourceRP130==req.playbackId else statsOpenRP130[req.playbackId]==true,click={
                                 if(slots.size==3) {statsSourceRP130=req.playbackId;fourthStatsRP130=true}
                                 else statsOpenRP130[req.playbackId]=statsOpenRP130[req.playbackId]!=true
                                 panelRP43=false
@@ -174,7 +174,7 @@ fun MultiViewScreen(state: AppState) {
                         {assignStatsRP130(statsReq.playbackId,it)},{chooseStatsRP130=statsReq.playbackId},
                         {fourthStatsRP130=false;runCatching {first.requestFocus()}},first,Modifier.weight(1f))
                 } else Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
-                    FocusButton(tr("▥ Stats · elige una pantalla","▥ Stats · choose a screen")) {fourthStatsRP130=true;panelRP43=false}
+                    FocusButton(tr("▥ Estadísticas · elige una pantalla","▥ Stats · choose a screen")) {fourthStatsRP130=true;panelRP43=false}
                 }
             }
         }
@@ -183,7 +183,7 @@ fun MultiViewScreen(state: AppState) {
             Column(Modifier.align(Alignment.CenterEnd).width(panelWidth).fillMaxHeight(.86f)
                 .background(Color(0xF20C0C0C),RoundedCornerShape(20.dp)).border(1.dp,Color(0xFF404040),RoundedCornerShape(20.dp))
                 .padding(18.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                Text("SPLITSCREEN",color=Muted,fontSize=11.sp)
+                Text(tr("PANTALLA DIVIDIDA","SPLITSCREEN"),color=Muted,fontSize=11.sp)
                 Text("${state.multiViewRequests.size} / 4 · "+tr("pantallas","screens"),color=Color.White,fontSize=22.sp)
                 FocusButton(tr("Añadir canal","Add channel"),modifier=Modifier.fillMaxWidth().focusRequester(first),primary=true) {
                     if(state.multiViewRequests.size<4) {replacing=null;picker=true}
@@ -197,12 +197,12 @@ fun MultiViewScreen(state: AppState) {
                 }
                 Text(tr("AUDIO Y OPCIONES","AUDIO & OPTIONS"),color=Muted,fontSize=11.sp,modifier=Modifier.padding(top=6.dp))
                 FocusButton(if(hd) "HD · 720p" else tr("Fluido · 540p","Smooth · 540p"),modifier=Modifier.fillMaxWidth()) {hd=!hd}
-                FocusButton("PIN Live score",modifier=Modifier.fillMaxWidth()) {state.showLiveScoresRP11=true}
+                FocusButton(tr("Fijar marcador en vivo","PIN Live score"),modifier=Modifier.fillMaxWidth()) {state.showLiveScoresRP11=true}
                 if(youtubeFull!=null) FocusButton(tr("Volver al mosaico","Back to grid"),modifier=Modifier.fillMaxWidth()) {youtubeFull=null}
                 FocusButton(tr("Ocultar panel","Hide panel"),modifier=Modifier.fillMaxWidth()) {panelRP43=false}
-                FocusButton(tr("Salir de SplitScreen","Exit SplitScreen"),modifier=Modifier.fillMaxWidth()) {exit()}
+                FocusButton(tr("Salir de la pantalla dividida","Exit SplitScreen"),modifier=Modifier.fillMaxWidth()) {exit()}
             }
-        } else SplitStatsActionRP130("SplitScreen · ☷",{panelRP43=true},Modifier.align(Alignment.BottomEnd).padding(horizontal=10.dp,vertical=2.dp).height(40.dp).focusRequester(first),textSize=14)
+        } else SplitStatsActionRP130(tr("Pantalla dividida · ☷","SplitScreen · ☷"),{panelRP43=true},Modifier.align(Alignment.BottomEnd).padding(horizontal=10.dp,vertical=2.dp).height(40.dp).focusRequester(first),textSize=14)
     }
 
     selected?.let { id ->
@@ -224,11 +224,11 @@ fun MultiViewScreen(state: AppState) {
                 }
                 FocusButton(tr("Escuchar este canal","Listen to this channel")) { sound=id;selected=null }
                 if(state.multiViewRequests.size in 2..3) {
-                    FocusButton("Stats · F1") {
+                    FocusButton(tr("Estadísticas · F1","Stats · F1")) {
                         f1OverrideRP131[id]=true;statsSourceRP130=id;fourthStatsRP130=true;statsOpenRP130[id]=true
                         selected=null;panelRP43=false
                     }
-                    FocusButton("Stats · NBA / MLB / LIDOM") {
+                    FocusButton(tr("Estadísticas · NBA / MLB / LIDOM","Stats · NBA / MLB / LIDOM")) {
                         f1OverrideRP131[id]=false;statsSourceRP130=id;fourthStatsRP130=true;statsOpenRP130[id]=true
                         selected=null;panelRP43=false
                     }

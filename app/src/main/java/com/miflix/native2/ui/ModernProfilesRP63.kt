@@ -162,7 +162,7 @@ internal fun ModernProfilesScreenRP63(state:AppState,onBack:()->Unit) {
                 NativeTextField(newName,{newName=it},tr("Nombre del perfil","Profile name"),modifier=Modifier.fillMaxWidth().focusRequester(nameFocus))
                 ModernButtonRP63(if(uploadAfterCreate) "✓  "+tr("Foto desde el celular seleccionada","Photo from phone selected") else tr("Subir foto desde el celular","Upload photo from phone"),Modifier.fillMaxWidth(),enabled=!busy,action={uploadAfterCreate=!uploadAfterCreate})
                 if(uploadAfterCreate) Text(tr("El QR se abrirá al crear el perfil.","The QR opens after the profile is created."),color=Muted,fontSize=12.sp)
-                ModernSettingsGroupRP63(tr("Usar add-ons del perfil principal","Use main profile add-ons")) {
+                ModernSettingsGroupRP63(tr("Usar complementos del perfil principal","Use main profile add-ons")) {
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                         Text(if(inherit) tr("Empieza con las mismas fuentes.","Start with the same sources.") else tr("Fuentes propias, más las de fábrica.","Own sources, plus bundled defaults."),color=Muted,fontSize=12.sp,modifier=Modifier.weight(1f))
                         ModernButtonRP63(if(inherit) tr("✓ Activado","✓ On") else tr("Desactivado","Off"),primary=inherit,enabled=!busy,action={inherit=!inherit})

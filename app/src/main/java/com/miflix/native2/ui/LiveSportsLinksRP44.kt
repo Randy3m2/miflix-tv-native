@@ -48,7 +48,7 @@ internal fun LiveSportsLinksRP44(state:AppState,channel:LiveChannel,close:()->Un
         BoxWithConstraints(Modifier.fillMaxSize().consumeOpeningPress()) {
             Column(Modifier.align(Alignment.CenterEnd).fillMaxWidth(if(maxWidth<700.dp) .78f else .43f).fillMaxHeight(.9f)
                 .background(Color(0xFC101010),RoundedCornerShape(18.dp)).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                Text(if(manifestOverrideRP49!=null) "NUVIO TEST · "+tr("ENLACES","LINKS") else tr("ENLACES · LIVE SPORTS","LINKS · LIVE SPORTS"),color=Muted,fontSize=12.sp)
+                Text(if(manifestOverrideRP49!=null) "NUVIO TEST · "+tr("ENLACES","LINKS") else tr("ENLACES · DEPORTES EN VIVO","LINKS · LIVE SPORTS"),color=Muted,fontSize=12.sp)
                 Text(channel.name,color=Color.White,fontSize=22.sp)
                 Text(tr("Elige la fuente que quieres reproducir.","Choose a source to play."),color=Muted,fontSize=13.sp)
                 if(loading) Text(tr("Cargando enlaces…","Loading links…"),color=Color.White)

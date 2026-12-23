@@ -30,16 +30,16 @@ internal fun AddonPrioritySettingsRP2(state:AppState,close:()->Unit) {
         try {state.inspectAddonOrderRP2()} catch(e:kotlinx.coroutines.CancellationException) {throw e} catch(_:Exception) {status=tr("No se pudieron comprobar todos los complementos. Vuelve a abrir este panel para reintentar.","Could not check every add-on. Reopen this panel to retry.")}
     }
     val rows=state.orderedSourceAddonsRP2(language)
-    SettingsDialogRC103(tr("Tus fuentes, en tu orden","Your sources, your order"),tr("Solo add-ons instalados que ofrecen enlaces. Se guarda por perfil en esta TV.","Only installed add-ons that provide streams. Saved per profile on this TV."),close) {
+    SettingsDialogRC103(tr("Tus fuentes, en tu orden","Your sources, your order"),tr("Solo complementos instalados que ofrecen enlaces. Se guarda por perfil en esta TV.","Only installed add-ons that provide streams. Saved per profile on this TV."),close) {
         FlowRow(horizontalArrangement=Arrangement.spacedBy(14.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
             FocusButton(tr("Español","Spanish"),primary=language=="es",modifier=Modifier.settingsHelpRC103(tr("Orden para español","Spanish order"),tr("Edita la prioridad usada cuando el audio preferido es español. No cambia tu idioma de reproducción.","Edit the priority used for Spanish audio. This does not change your playback language."),"tracks",tr("Español","Spanish"))) {language="es";moved=null}
             FocusButton(tr("Inglés","English"),primary=language=="en",modifier=Modifier.settingsHelpRC103(tr("Orden para inglés","English order"),tr("Edita la prioridad usada cuando el audio preferido es inglés. No cambia tu idioma de reproducción.","Edit the priority used for English audio. This does not change your playback language."),"tracks",tr("Inglés","English"))) {language="en";moved=null}
         }
         Text(if(language=="es") tr("Audio español primero. Después se aplica este orden entre complementos; inglés queda como alternativa.","Spanish audio comes first. This add-on order applies within that group; English remains a fallback.") else tr("Audio inglés primero. Comet primero y Mandanguita TV segunda por defecto; puedes cambiar el orden aquí.","English audio comes first. Comet first and Mandanguita TV second by default; you can change the order here."),color=Muted,fontSize=14.sp,lineHeight=20.sp)
-        if(status.isNotBlank()) Text(status,color=Muted,fontSize=13.sp)
+        if(status.isNotBlank()) Text(noticeRP264(status),color=Muted,fontSize=13.sp)
         if(state.addonOrderLoading) Text(tr("Comprobando tus complementos…","Checking your add-ons…"),color=Color.White,fontSize=15.sp)
         else {
-            if(rows.isEmpty()) SettingsHeadingRC103(tr("Aún no hay fuentes","No sources yet"),tr("Añade un manifiesto en Complementos de reproducción. Los add-ons de catálogo no aparecen aquí.","Add a manifest in Stream Add-ons. Catalog-only add-ons do not appear here."))
+            if(rows.isEmpty()) SettingsHeadingRC103(tr("Aún no hay fuentes","No sources yet"),tr("Añade un manifiesto en Complementos de reproducción. Los complementos de catálogo no aparecen aquí.","Add a manifest in Stream Add-ons. Catalog-only add-ons do not appear here."))
             rows.forEachIndexed {index,addon ->key(addon.id) {
                 val up=remember {FocusRequester()};val down=remember {FocusRequester()}
                 LaunchedEffect(moved,rows.map {it.id}) {
@@ -59,7 +59,7 @@ internal fun AddonPrioritySettingsRP2(state:AppState,close:()->Unit) {
                     if(index<rows.lastIndex) FocusButton("↓",horizontalPadding=14.dp,modifier=Modifier.focusRequester(down).settingsHelpRC103(addon.name,hint,"lists","${index+1} / ${rows.size}")) {state.moveSourceAddonRP2(addon.id,1,language);moved=addon.id to 1}
                 }
             }}
-            if(rows.isNotEmpty()) SettingsTileRC103(tr("Restablecer prioridad automática","Reset automatic priority"),if(language=="es") tr("Mandanguita TV primero; después los demás add-ons en su orden habitual. Solo se incluyen los instalados.","Mandanguita TV first, then the other add-ons in their usual order. Only installed add-ons are included.") else tr("Comet primero, Mandanguita TV segunda y después los demás instalados.","Comet first, Mandanguita TV second, then the other installed add-ons."),"lists") {moved=null;state.resetSourceAddonOrderRP2(language)}
+            if(rows.isNotEmpty()) SettingsTileRC103(tr("Restablecer prioridad automática","Reset automatic priority"),if(language=="es") tr("Mandanguita TV primero; después los demás complementos en su orden habitual. Solo se incluyen los instalados.","Mandanguita TV first, then the other add-ons in their usual order. Only installed add-ons are included.") else tr("Comet primero, Mandanguita TV segunda y después los demás instalados.","Comet first, Mandanguita TV second, then the other installed add-ons."),"lists") {moved=null;state.resetSourceAddonOrderRP2(language)}
         }
     }
 }

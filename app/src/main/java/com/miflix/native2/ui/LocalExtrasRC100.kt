@@ -32,7 +32,7 @@ internal class LocalExtrasRC100(private val prefs:SharedPreferences) {
     }
     val flags=setOf("sleep","still","lists","hide","filters","tracks","technical","backup")
     fun data(scope:String):JSONObject {revision;return runCatching {JSONObject(prefs.getString("profile:$scope","{}")!!)}.getOrDefault(JSONObject())}
-    private fun save(scope:String,body:JSONObject) {val text=body.toString();require(text.toByteArray(Charsets.UTF_8).size<=1_800_000) {"Local storage limit reached"};prefs.edit().putString("profile:$scope",text).apply();revision++}
+    private fun save(scope:String,body:JSONObject) {val text=body.toString();require(text.toByteArray(Charsets.UTF_8).size<=1_800_000) {tr("Se alcanzó el límite de almacenamiento local","Local storage limit reached")};prefs.edit().putString("profile:$scope",text).apply();revision++}
     private fun mutate(scope:String,change:(JSONObject)->Unit) {val body=data(scope);change(body);save(scope,body)}
     fun lists(scope:String):List<JSONObject> {val a=data(scope).optJSONArray("lists") ?: JSONArray();return (0 until a.length()).map {a.getJSONObject(it)}}
     fun createList(scope:String,name:String):String {
@@ -124,7 +124,7 @@ internal class LocalExtrasRC100(private val prefs:SharedPreferences) {
     fun clearTracks(scope:String) {mutate(scope) {body ->body.keys().asSequence().toList().filter {it.startsWith("tracks:")}.forEach {body.remove(it)}}}
     fun export(scope:String):JSONObject=JSONObject().put("schema",1).put("scope",scope).put("profile",data(scope)).put("stillLimit",stillLimit).put("flags",JSONObject().also {o -> flags.forEach {o.put(it,enabled(it))}})
     fun validateImport(scope:String,body:JSONObject) {
-        require(body.getInt("schema")==1 && body.getString("scope")==scope) {"Backup belongs to another profile or version"}
+        require(body.getInt("schema")==1 && body.getString("scope")==scope) {tr("La copia pertenece a otra versión o perfil","Backup belongs to another profile or version")}
         val profile=body.getJSONObject("profile");require(profile.toString().toByteArray(Charsets.UTF_8).size<=1_800_000)
         val a=profile.optJSONArray("lists") ?: JSONArray();require(a.length()<=100)
         val ids=mutableSetOf<String>()

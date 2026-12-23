@@ -286,7 +286,7 @@ class AppState(context: Context) {
         .put("previousLiveChannel",previousLiveChannelEnabled)
         .put("tasteProfile",tasteProfile.data(ratingsKey())).put("tastePrompt",tasteSetupPromptEnabled)
         .put("subtitleColor",subtitleColor).put("subtitleScale",subtitleScale.toDouble()).put("focusColor",focusColor)
-        .also {require(it.toString().toByteArray(Charsets.UTF_8).size<=2_000_000) {"Backup exceeds 2 MB"}}
+        .also {require(it.toString().toByteArray(Charsets.UTF_8).size<=2_000_000) {tr("La copia supera los 2 MB","Backup exceeds 2 MB")}}
     internal fun validateLocalBackupRC100(body:org.json.JSONObject) {
         require(body.getInt("brunioLocalBackup")==100)
         localExtras.validateImport(ratingsKey(),body.getJSONObject("extras"))
@@ -904,6 +904,16 @@ class AppState(context: Context) {
         } catch(e:CancellationException) {throw e} catch(_:Exception) {if(generation==oscarYearGeneration) oscarYearMessage=tr("No se pudo cargar esta selección.","Could not load this selection.")}
         finally {if(generation==oscarYearGeneration) oscarYearLoading=false}
     }
+    // Local to this TV and profile, independent of Simple Home and mobile density.
+    private var cardLayoutRevision by mutableIntStateOf(0)
+    val compactCardsRP264:Boolean get() {
+        cardLayoutRevision
+        return playbackPrefs.getBoolean("compact_cards_rp264:${ratingsKey()}",false)
+    }
+    fun setCompactCardsRP264(compact:Boolean) {
+        playbackPrefs.edit().putBoolean("compact_cards_rp264:${ratingsKey()}",compact).apply()
+        cardLayoutRevision++
+    }
     private var simpleHomeRevision by mutableIntStateOf(0)
     val simpleHome: Boolean get() {simpleHomeRevision;return playbackPrefs.getBoolean("simple_home:${ratingsKey()}",false)}
     fun saveSimpleHome(enabled: Boolean) {
@@ -1104,7 +1114,7 @@ class AppState(context: Context) {
         partyOptionsBusy=true
         try {
             val req=playerRequest
-            if(share==true) require(req!=null && req.item.cloudId==old.cloudId && req.season==old.season && req.episode==old.episode) {tr("Cambia primero el party a este contenido","Switch the party to this title first")}
+            if(share==true) require(req!=null && req.item.cloudId==old.cloudId && req.season==old.season && req.episode==old.episode) {tr("Cambia primero la sala a este contenido","Switch the party to this title first")}
             val matching=req?.takeIf {it.item.cloudId==old.cloudId && it.season==old.season && it.episode==old.episode}
             val next=(matching?.let {partyPresentation(old,it)} ?: old).copy(
                 shareStream=share ?: old.shareStream,hostOnlyControls=hostOnly ?: old.hostOnlyControls)
@@ -1120,7 +1130,7 @@ class AppState(context: Context) {
     }
     suspend fun usePartySource() {
         val account=profileSocialSession() ?: return;val remote=refreshParty() ?: return;val epoch=partyEpoch
-        val stream=cloud.readPartySource(account,remote) ?: error(tr("El host ya no comparte ese enlace o expiró","The host stopped sharing this source or it expired"))
+        val stream=cloud.readPartySource(account,remote) ?: error(tr("El anfitrión ya no comparte ese enlace o expiró","The host stopped sharing this source or it expired"))
         if(!sameParty(epoch,account.userId,remote.roomCode)) return
         val current=playerRequest ?: return
         if(current.item.cloudId!=remote.cloudId || current.season!=remote.season || current.episode!=remote.episode) return
@@ -1242,7 +1252,7 @@ class AppState(context: Context) {
             if(!valid() || pendingPartyCode!=code) return
             when(decision) {
                 "approved" -> { pendingPartyCode=null; joinWatchParty(code) }
-                "rejected" -> { pendingPartyCode=null; partyStatus=tr("El host rechazó la solicitud","The host rejected your request") }
+                "rejected" -> { pendingPartyCode=null; partyStatus=tr("El anfitrión rechazó la solicitud","The host rejected your request") }
             }
         }
     }
@@ -1973,7 +1983,7 @@ class AppState(context: Context) {
                 catch(e: com.miflix.native2.data.SessionSignInRequired) {
                     if(!sessionNeedsSignIn) {
                         sessionNeedsSignIn=true
-                        error=tr("Tu sesión ya no es válida. Ve a Settings, cierra sesión y vuelve a iniciarla.","Your session is no longer valid. Open Settings, sign out and sign in again.")
+                        error=tr("Tu sesión ya no es válida. Ve a Ajustes, cierra sesión y vuelve a iniciarla.","Your session is no longer valid. Open Settings, sign out and sign in again.")
                     }
                     throw e
                 }
@@ -2314,7 +2324,7 @@ class AppState(context: Context) {
             playerRequest=current.copy(sportsFailedRP137=emptySet(),sportsRefreshedRP137=false)
     }
     fun openLivePlayer(req: PlayerRequest) {
-        require(!kidsMode) {tr("TV en vivo no está disponible en Kids.","Live TV is not available in Kids.") }
+        require(!kidsMode) {tr("TV en vivo no está disponible en Infantil.","Live TV is not available in Kids.") }
         if(!rapidPlaybackRP87.accept("${localExtrasScope()}:live:${req.liveProvider}:${req.liveChannelId}:${req.stream.url}",android.os.SystemClock.uptimeMillis())) return
         val scopedSportsRP137=if(req.live && req.liveProvider=="sports" && !req.sportsRecordingRP72 && req.sportsOwnerRP71.isBlank())
             req.copy(sportsOwnerRP71="${session?.userId ?: "local"}:${activeProfile.id}",sportsLinksRP71=req.sportsLinksRP71.ifEmpty {listOf(req.stream)}) else req
@@ -2627,7 +2637,7 @@ class AppState(context: Context) {
                 }
             }
         } catch(e: CancellationException) {throw e}
-        catch(_: Exception) {kidsMessage=tr("No pudimos cargar Kids. Intenta de nuevo.","Could not load Kids. Try again.")}
+        catch(_: Exception) {kidsMessage=tr("No pudimos cargar Infantil. Intenta de nuevo.","Could not load Kids. Try again.")}
         finally {kidsLoading=false}
     }
     suspend fun loadKidsContinue() {
@@ -2871,7 +2881,7 @@ class AppState(context: Context) {
     }
 
     suspend fun deleteProfile(profile: Profile) {
-        require(!profile.isKids && profile.id!=KidsContentPolicy.PROFILE_ID) {tr("El perfil Kids se conserva.","The Kids profile is kept by default.") }
+        require(!profile.isKids && profile.id!=KidsContentPolicy.PROFILE_ID) {tr("El perfil infantil se conserva.","The Kids profile is kept by default.") }
         if(avatarUploadProfile?.id==profile.id) closeAvatarUpload()
         require(profiles.size>1) { tr("Conserva al menos un perfil","Keep at least one profile") }
         val owner=session
@@ -3376,7 +3386,7 @@ class AppState(context: Context) {
     private var detailsEpoch=0L
     private val detailsCache=linkedMapOf<String,Pair<Long,MediaDetails>>()
     suspend fun open(item: MediaSummary,upcoming: Boolean=false) {
-        if(kidsMode && !tmdb.kidsAllowed(item)) {error=tr("Este título no está disponible en Kids.","This title is not available in Kids.");return}
+        if(kidsMode && !tmdb.kidsAllowed(item)) {error=tr("Este título no está disponible en Infantil.","This title is not available in Kids.");return}
         if(selected?.cloudId!=item.cloudId) invalidatePlaybackWork()
         val ticket=++detailsEpoch
         val language=tmdb.language
@@ -3505,7 +3515,7 @@ class AppState(context: Context) {
     fun stopRandomEpisodes() {randomEpisodeCloud=null}
     suspend fun playRandomEpisode(item: MediaSummary) {
         if(randomEpisodeBusy) return
-        check(partyRole!=PartyRole.GUEST) {tr("El host elige el episodio.","The host chooses the episode.")}
+        check(partyRole!=PartyRole.GUEST) {tr("El anfitrión elige el episodio.","The host chooses the episode.")}
         randomEpisodeBusy=true
         val owner=activeProfile.id;val account=session?.userId;val generation=playbackWork.generation
         beginPlaybackLoading(item)
@@ -3533,7 +3543,7 @@ class AppState(context: Context) {
 
     suspend fun playRandomMovie() {
         if(randomChoosing) return
-        if(partyRole==PartyRole.GUEST) { error=tr("El host elige el contenido de la sala.","The host chooses the room's content.");return }
+        if(partyRole==PartyRole.GUEST) { error=tr("El anfitrión elige el contenido de la sala.","The host chooses the room's content.");return }
         randomChoosing=true
         val owner=ratingsKey(); val generation=playbackWork.generation
         try {
@@ -3582,7 +3592,7 @@ class AppState(context: Context) {
         val uri=entry.uri ?: return
         invalidatePlaybackWork();selected=entry.item;details=null;episodes.clear()
         miniPlayer=false
-        playerRequest=PlayerRequest(entry.item,StreamChoice("Offline",uri,"Offline"),entry.season,entry.episode,0,returnScreen=Screen.DOWNLOADS)
+        playerRequest=PlayerRequest(entry.item,StreamChoice(tr("Sin conexión","Offline"),uri,"Offline"),entry.season,entry.episode,0,returnScreen=Screen.DOWNLOADS)
         screen=Screen.PLAYER
     }
     suspend fun downloadMobileItemRP134(item:MediaSummary,season:Int=0,episode:Int=0) {
@@ -3605,7 +3615,7 @@ class AppState(context: Context) {
         mobileDownloadBusyRP134=true
         var queued=0;var failed=0
         try {
-            val imdb=tmdb.details(item).imdbId ?: error("IMDb ID unavailable")
+            val imdb=tmdb.details(item).imdbId ?: error(tr("Identificador de IMDb no disponible","IMDb ID unavailable"))
             if(wholeSeason) MobileDownloadsRP134.planned(appContext,scope,item,season,numbers.size)
             for(episode in numbers) {
                 if(!valid()) break
@@ -3619,7 +3629,7 @@ class AppState(context: Context) {
                             if(source!=null && MobileDownloadRP133.direct(source)) {ready=source;break}
                         } catch(e:CancellationException) {throw e} catch(_:Exception) { }
                     }
-                    val source=ready ?: error("No downloadable file")
+                    val source=ready ?: error(tr("No hay archivos disponibles para descargar","No downloadable file"))
                     if(!valid()) break
                     kotlinx.coroutines.withContext(Dispatchers.IO) {MobileDownloadsRP134.enqueue(appContext,item,source,season,episode,scope)}
                     queued++
@@ -3793,7 +3803,7 @@ class AppState(context: Context) {
             if(links.isEmpty() && (!progressive || reports.isEmpty())) {
                 sourceSelection=null
                 error=if(incomplete) tr("Algunas fuentes no respondieron. Actualiza los enlaces e inténtalo de nuevo.","Some sources did not respond. Refresh links and try again.")
-                    else tr("No hay enlaces que cumplan los filtros. Revisa Size Limit en Settings.","No links match your filters. Check Size Limit in Settings.")
+                    else tr("No hay enlaces que cumplan los filtros. Revisa el límite de tamaño en Ajustes.","No links match your filters. Check Size Limit in Settings.")
             } else {
                 if(progressive) sourceSelection=current()?.copy(streams=links,loading=false,incomplete=incomplete,providerReports=reports)
                 else sourceSelection=initial.copy(streams=links,loading=false)
@@ -3844,7 +3854,7 @@ class AppState(context: Context) {
             val remote=refreshParty() ?: return
             if(!playbackWork.current(ticket)) return
             if(remote.cloudId!=selection.item.cloudId || remote.season!=selection.season || remote.episode!=selection.episode) {
-                error=tr("El host cambió de contenido. Abre Playback links nuevamente.","The host changed content. Open Playback links again."); switchToPartyState(remote); return
+                error=tr("El anfitrión cambió de contenido. Abre Enlaces de reproducción nuevamente.","The host changed content. Open Playback links again."); switchToPartyState(remote); return
             }
         }
         val moment=playerRequest?.takeIf {it.momentEndMs>0 && it.item.cloudId==selection.item.cloudId &&
@@ -3947,7 +3957,7 @@ class AppState(context: Context) {
 
     suspend fun surpriseDiscovery(rows: List<MediaSummary>) {
         if(randomChoosing || rows.isEmpty()) return
-        if(partyRole==PartyRole.GUEST) {error=tr("El host elige el contenido.","The host chooses the content.");return}
+        if(partyRole==PartyRole.GUEST) {error=tr("El anfitrión elige el contenido.","The host chooses the content.");return}
         randomChoosing=true
         val owner=activeProfile.id;val account=session?.userId;val locale=tmdb.language
         val ticket=playbackWork.begin()
@@ -3999,7 +4009,7 @@ class AppState(context: Context) {
         val aliases=mutableMapOf<String,Int>()
         var primaryFailed=false
         suspend fun fetchTitlesRP81(text:String,language:String) {
-            val rows=withTimeoutOrNull(4500L) {tmdb.search(text,language)} ?: throw IllegalStateException("Search timed out")
+            val rows=withTimeoutOrNull(4500L) {tmdb.search(text,language)} ?: throw IllegalStateException(tr("Se agotó el tiempo de búsqueda","Search timed out"))
             remote.addAll(rows)
             rows.forEach {item ->aliases[item.cloudId]=maxOf(aliases[item.cloudId] ?: 0,FlexibleSearch.score(item.title,normalized))}
         }
@@ -4044,7 +4054,7 @@ class AppState(context: Context) {
         var index=0
         while(true) {
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
-            check(valid()) {"Playback changed"}
+            check(valid()) {tr("Cambió la reproducción","Playback changed")}
             val candidate=rows[index]
             try {
                 return if(candidate.nativeSource==null) candidate else {
@@ -4147,7 +4157,7 @@ class AppState(context: Context) {
     }
 
     private suspend fun playResolved(item: MediaSummary, imdb: String, season: Int, episode: Int, resumeOverride: Long? = null, selectedStream: StreamChoice? = null, fallbackStreams: List<StreamChoice> = emptyList(), onStarted: ((PlayerRequest) -> Unit)? = null) = latestPlaybackRP87.run {
-        if(kidsMode) require(tmdb.kidsAllowed(item)) { tr("Este título no está disponible en Kids.","This title is not available in Kids.") }
+        if(kidsMode) require(tmdb.kidsAllowed(item)) { tr("Este título no está disponible en Infantil.","This title is not available in Kids.") }
         if(randomEpisodeCloud!=item.cloudId) randomEpisodeCloud=null
         val ticket=playbackWork.begin()
         sourceFallback=null
@@ -4381,16 +4391,16 @@ class AppState(context: Context) {
     }
 
     suspend fun joinWatchParty(code: String) {
-        require(!kidsMode) {tr("Watch Party no está disponible en Kids.","Watch Party is not available in Kids.") }
+        require(!kidsMode) {tr("La sala compartida no está disponible en Infantil.","Watch Party is not available in Kids.") }
         val s = profileSocialSession() ?: run { error = tr("Inicia sesión antes de unirte a una sala","Sign in before joining a Watch Party"); return }
         require(code.trim().matches(Regex("[0-9]{6}"))) { tr("Usa el código de 6 dígitos","Use the 6-digit code") }
-        if(watchParty!=null && watchParty?.roomCode!=code.trim()) { error=tr("Sal del party actual antes de solicitar otra sesión","Leave your current party before requesting another session"); return }
+        if(watchParty!=null && watchParty?.roomCode!=code.trim()) { error=tr("Sal de la sala actual antes de solicitar otra sesión","Leave your current party before requesting another session"); return }
         val epoch=partyEpoch
         val decision=social.requestAccess(s,code.trim())
         if(partyEpoch!=epoch || !isCurrentSocialSession(s)) return
         if(decision!="approved") {
             pendingPartyCode=if(decision=="pending") code.trim() else null
-            partyStatus=if(decision=="pending") tr("Solicitud enviada · esperando aprobación del host","Request sent · Waiting for host approval") else tr("El host rechazó la solicitud","The host rejected your request")
+            partyStatus=if(decision=="pending") tr("Solicitud enviada · esperando aprobación del anfitrión","Request sent · Waiting for host approval") else tr("El anfitrión rechazó la solicitud","The host rejected your request")
             return
         }
         pendingPartyCode=null
@@ -4592,7 +4602,7 @@ class AppState(context: Context) {
         if(fresh==null) {
             val wasGuest=partyRole==PartyRole.GUEST
             detachParty()
-            partyStatus=tr("El party fue cerrado","The party was closed")
+            partyStatus=tr("La sala fue cerrada","The party was closed")
             partyClosedNotice=wasGuest
             return
         }
@@ -4898,7 +4908,7 @@ class AppState(context: Context) {
                     "f" -> require(row.getDouble("v").isFinite())
                     "s" -> require(row.getString("v").length<=1_800_000)
                     "set" -> {val a=row.getJSONArray("v");require(a.length()<=10000);for(i in 0 until a.length()) a.getString(i)}
-                    else -> error("Invalid saved setting")
+                    else -> error(tr("Ajuste guardado no válido","Invalid saved setting"))
                 }
             }}
         }

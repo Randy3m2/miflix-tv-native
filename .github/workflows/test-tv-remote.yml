@@ -4,6 +4,9 @@ on:
   pull_request:
     paths:
       - 'app/src/androidTest/**'
+      - 'app/src/main/java/com/miflix/native2/ui/TvPartyPlaybackRP265.kt'
+      - 'app/src/main/java/com/miflix/native2/data/PartyClockRP265.kt'
+      - 'app/src/main/java/com/miflix/native2/data/PartyFramesRP265.kt'
       - 'app/src/main/java/com/miflix/native2/ui/NatGeoCarouselScreen.kt'
       - 'app/src/main/java/com/miflix/native2/ui/TvPagingRP264.kt'
       - 'app/src/main/java/com/miflix/native2/ui/TvHomeFeedRP262.kt'
@@ -35,7 +38,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
-      - name: Boot a clean emulator and run the Home tests without account or release credentials
+      - name: Boot a clean emulator and run the Home and Party tests without account or release credentials
         shell: bash
         run: |
           set -euo pipefail

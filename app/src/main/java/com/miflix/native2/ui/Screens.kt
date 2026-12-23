@@ -81,6 +81,9 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.miflix.native2.BuildConfig
 import com.miflix.native2.data.LiveChannel
+import com.miflix.native2.data.PartyFramesRP265
+import com.miflix.native2.data.PartyGuestClockRP265
+import com.miflix.native2.data.PartyHostClockRP265
 import com.miflix.native2.data.TvHomeCatalogRP262
 import com.miflix.native2.data.ThemeStudioRP173
 import com.miflix.native2.model.*
@@ -1966,6 +1969,42 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
     }
 
     val attachedView=remember(player) { java.util.concurrent.atomic.AtomicReference<PlayerView?>() }
+    val tvPartyRoom=state.watchParty?.roomCode?.takeIf {!mobileRP133 && !request.live && state.partyRole!=null}
+    val partyFrames=remember(player,tvPartyRoom,state.partyRole) {PartyFramesRP265()}
+    val guestClock=remember(player,tvPartyRoom,state.partyRole) {PartyGuestClockRP265()}
+    DisposableEffect(player,tvPartyRoom,partyFrames) {
+        val listener=object:Player.Listener {
+            override fun onPositionDiscontinuity(oldPosition:Player.PositionInfo,newPosition:Player.PositionInfo,reason:Int) {
+                if(reason!=Player.DISCONTINUITY_REASON_SEEK && reason!=Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) return
+                val now=android.os.SystemClock.elapsedRealtime()
+                partyFrames.discontinuity(now)
+                guestClock.seekStarted(now)
+            }
+        }
+        if(tvPartyRoom!=null) player.addListener(listener)
+        onDispose {if(tvPartyRoom!=null) player.removeListener(listener)}
+    }
+    LaunchedEffect(player,tvPartyRoom,partyFrames,state.appForeground,mini) {
+        if(tvPartyRoom==null || mini || !state.appForeground) return@LaunchedEffect
+        while(true) {
+            delay(500)
+            if(state.playerRequest?.playbackId!=request.playbackId || state.watchParty?.roomCode!=tvPartyRoom) break
+            if(!firstFrame || !state.appForeground || state.miniPlayer || state.screen!=Screen.PLAYER ||
+                state.isPlaybackParked(request) || state.sourceSelection!=null || playbackError!=null ||
+                player.playerError!=null || player.playbackState==Player.STATE_ENDED) continue
+            val action=player.checkPartyVideoRP265(partyFrames,attachedView.get(),android.os.SystemClock.elapsedRealtime())
+            if(action==PartyFramesRP265.Action.NONE) continue
+            fun explain() {
+                android.widget.Toast.makeText(context,tr("La imagen sigue detenida. Vuelve a abrir el enlace.",
+                    "Video is still frozen. Reopen the stream."),android.widget.Toast.LENGTH_LONG).show()
+            }
+            applyingRemote=true
+            try { player.repairPartyVideoRP265(action,{surfaceGeneration++},::explain) }
+            catch(e:kotlinx.coroutines.CancellationException) {throw e}
+            catch(_:Exception) {explain()}
+            finally {applyingRemote=false}
+        }
+    }
     LaunchedEffect(autoSyncBusyRP206,request.playbackId,player) {
         while(autoSyncBusyRP206) {
             timing.autoSyncRP206.playerPositionMs=player.currentPosition.coerceAtLeast(0)
@@ -2530,6 +2569,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
 
     LaunchedEffect(player, state.partyRole, state.watchParty?.roomCode, request.stream.url,state.appForeground) {
         var previousRemotePlaying: Boolean?=null
+        val hostClock=PartyHostClockRP265()
         while (state.watchParty != null && state.appForeground) {
             delay(500)
             if(state.sessionNeedsSignIn || state.screen!=Screen.PLAYER) continue
@@ -2540,7 +2580,9 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                     kotlinx.coroutines.currentCoroutineContext().ensureActive()
                     if(state.playerRequest?.playbackId!=request.playbackId) break
                     command?.let { player.playWhenReady=it }
-                    runCatching { state.hostPartyUpdate(request, player.currentPosition, player.isPlaying) }
+                    val playing=if(tvPartyRoom!=null) hostClock.publish(android.os.SystemClock.elapsedRealtime(),
+                        player.playWhenReady,player.isPlaying,player.playbackState==Player.STATE_BUFFERING) else player.isPlaying
+                    if(playing!=null) runCatching {state.hostPartyUpdate(request,player.currentPosition,playing)}
                 }
                 PartyRole.GUEST -> {
                     val remote = try { state.refreshParty() } catch(e: kotlinx.coroutines.CancellationException) { throw e } catch(_: Exception) { null } ?: continue
@@ -2553,6 +2595,14 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                     if(state.playerRequest?.playbackId!=request.playbackId) break
                     if(!state.partyFollowHost && remote.hostOnlyControls) continue
                     if(guestPlaybackIntent==remote.playing || System.currentTimeMillis()>=guestIntentUntil) guestPlaybackIntent=null
+                    if(tvPartyRoom!=null) {
+                        if(guestPlaybackIntent!=null || remote.roomCode!=tvPartyRoom || state.partyRole!=PartyRole.GUEST ||
+                            !state.appForeground || state.screen!=Screen.PLAYER || state.isPlaybackParked(request)) continue
+                        applyingRemote=true
+                        try {player.applyPartyGuestRP265(remote,guestClock,partyFrames,android.os.SystemClock.elapsedRealtime())}
+                        finally {applyingRemote=false}
+                        continue
+                    }
                     // Preserve the paused decoder frame. Do not seek to stale host snapshots while
                     // a guest pause/resume request is awaiting acknowledgement, or while paused.
                     // Reconcile position on resume / during playback before applying remote play.

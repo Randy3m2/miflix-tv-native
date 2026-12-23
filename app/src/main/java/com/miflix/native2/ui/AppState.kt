@@ -904,6 +904,16 @@ class AppState(context: Context) {
         } catch(e:CancellationException) {throw e} catch(_:Exception) {if(generation==oscarYearGeneration) oscarYearMessage=tr("No se pudo cargar esta selección.","Could not load this selection.")}
         finally {if(generation==oscarYearGeneration) oscarYearLoading=false}
     }
+    // Local to this TV and profile, independent of Simple Home and mobile density.
+    private var cardLayoutRevision by mutableIntStateOf(0)
+    val compactCardsRP264:Boolean get() {
+        cardLayoutRevision
+        return playbackPrefs.getBoolean("compact_cards_rp264:${ratingsKey()}",false)
+    }
+    fun setCompactCardsRP264(compact:Boolean) {
+        playbackPrefs.edit().putBoolean("compact_cards_rp264:${ratingsKey()}",compact).apply()
+        cardLayoutRevision++
+    }
     private var simpleHomeRevision by mutableIntStateOf(0)
     val simpleHome: Boolean get() {simpleHomeRevision;return playbackPrefs.getBoolean("simple_home:${ratingsKey()}",false)}
     fun saveSimpleHome(enabled: Boolean) {

@@ -113,7 +113,7 @@ jobs:
           RELEASE_APK: ${{ steps.prepare.outputs.apk }}
         run: |
           TAG="native-v${RELEASE_VERSION}"
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "${GITHUB_SHA}" --title "BruniO TV Native ${RELEASE_VERSION}" --notes "Current version: ${RELEASE_VERSION}. 18 more Home categories, unique movies and series across shelves, and Coming soon inside Franchises. Includes the My List improvements from RP261."
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "${GITHUB_SHA}" --title "BruniO TV Native ${RELEASE_VERSION}" --notes "Current version: ${RELEASE_VERSION}. Load up to 20 more titles in each Home row. Switch between large panels and a compact grid with inline trailers under Settings → Appearance. Improved Spanish labels and Up navigation on startup."
           gh release upload "$TAG" "${RELEASE_APK}" update.json --clobber
 
       - name: Update permanent latest channel

@@ -185,6 +185,8 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
         try {val contextual=state.discoveryRun(effectiveMood);discoveryRows=state.freshDiscoveryRows("mood:$effectiveMood",(if(discoveryMood.isEmpty()) state.forYou+contextual else contextual).distinctBy {it.cloudId})} catch(e:kotlinx.coroutines.CancellationException) {throw e} catch(_:Exception) {discoveryError=true} finally {positionRP165.discoveryRows=discoveryRows;positionRP165.discoveryMood=discoveryMood;discoveryLoading=false}
     }
     val featuredFocus=remember { FocusRequester() }
+    val homeHeader=remember {FocusRequester()}
+    val homeHeaderFallback=remember {FocusRequester()}
     var featuredFocused by remember { mutableStateOf(false) }
     val homePreviewAllowed=state.appForeground && !state.miniPlayer &&
         !state.discoveryPreviewActive && !showTrailers && !showAmbientRP199 && !showCinemaHub
@@ -196,6 +198,7 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
     )
     var startupInteractedRP129 by remember(discoveryOwner) {mutableStateOf(false)}
     val genreScroll=positionRP165.rail("genres")
+    var genreLimit by androidx.compose.runtime.saveable.rememberSaveable(discoveryOwner) {mutableIntStateOf(10)}
     val firstGenre=remember {FocusRequester()}
     // RP198: stable focus anchors for vertical rows; never reset Home on D-pad navigation.
     val rowFocusRP198=remember(positionRP165) {mutableMapOf<String,FocusRequester>()}
@@ -239,11 +242,12 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
     val order=com.miflix.native2.data.DailyRotationPolicyRP188.homeOrder(
         TvHomeCatalogRP262.order(listOf("continue","streaming","explore-shortcuts","mood-selector")+savedOrder+defaults)
     )
-    val feed=tvHomeFeedRP262(state,positionRP165,discoveryRows,order,simple,hidden)
-    fun picks(key:String)=feed[key].orEmpty()
+    val feed=tvHomeFeedRP262(state,positionRP165,discoveryRows,order,simple,hidden,effectiveMood)
+    fun picks(key:String)=feed.rows[key].orEmpty()
     val openItem: (MediaSummary) -> Unit={ item -> state.launch { state.open(item) } }
     val openCollection: (CollectionTile) -> Unit={ tile -> state.launch { state.openCollection(tile.id,tile.title) } }
     CompositionLocalProvider(
+        LocalTvPagingRP264 provides feed,
         LocalContentTrailerAllowed provides homePreviewAllowed,
         LocalHomePositionRP165 provides positionRP165,LocalSimpleHome provides simple,LocalHomeReturnFocus provides homeReturn,LocalHomeShelfMotion provides shelfMotion,
         LocalHomeShelfMore provides {key,title,rows ->
@@ -256,11 +260,38 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
             Unit
         }) {
     BoxWithConstraints(Modifier.fillMaxSize().themePageRP186().onPreviewKeyEvent {if(it.type==KeyEventType.KeyDown) {startupInteractedRP129=true;homeReturn.pending=null};false}) {
-        val featuredHeight=(maxHeight * .61f).coerceIn(198.dp,420.dp)
+        val featuredHeight=if(state.compactCardsRP264) (maxHeight*.42f).coerceIn(196.dp,290.dp) else (maxHeight * .61f).coerceIn(198.dp,420.dp)
         val rankedHome=picks(TvHomeCatalogRP262.FEATURED)
+        fun moveUp() {
+            cancelHeaderWork()
+            homeReturn.pending=null
+            val from=positionRP165.rowKey
+            val targets=homeTargetsAboveRP264(positionRP165.sectionKeys,from,rankedHome.isNotEmpty(),picks("continue").isNotEmpty())
+            headerWork.add(scope.launch {
+                // Try the previous *focusable* row. Empty history, late metadata or a detached
+                // lazy node must never consume Up without a way back to the fixed menu.
+                for(key in targets) {
+                    val index=positionRP165.sectionKeys.indexOf(key)
+                    if(index !in 0 until scroll.layoutInfo.totalItemsCount) continue
+                    val target=if(key=="brunio-featured") featuredFocus else rowFocusRP198[key] ?: continue
+                    val attached=scroll.layoutInfo.visibleItemsInfo.any {it.key==key}
+                    if(!attached) scroll.scrollToItem(index)
+                    repeat(if(attached) 2 else 6) {
+                        if(!attached || it>0) withFrameNanos { }
+                        if(runCatching {target.requestFocus()}.getOrDefault(false)) return@launch
+                    }
+                }
+                repeat(6) {
+                    if(runCatching {homeHeader.requestFocus()}.getOrDefault(false) ||
+                        runCatching {homeHeaderFallback.requestFocus()}.getOrDefault(false)) return@launch
+                    withFrameNanos { }
+                }
+            })
+        }
         val heroVisible by remember(scroll) { derivedStateOf { scroll.firstVisibleItemIndex==0 } }
         Column(Modifier.fillMaxSize()) {
         Sidebar(Screen.HOME,state.activeProfile.name,onNavigate,state.unreadNoticeCount,state.activeProfile,
+            homeHeader=homeHeader,homeHeaderFallback=homeHeaderFallback,
             backgroundAlpha=headerShade,onHeaderFocused=null,onEditPicture={ state.profilePhotoEditor=state.activeProfile },kids=state.kidsMode,
             onPassport={state.openPairing(passport=true)},
             onMoveDown=({
@@ -284,7 +315,14 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
         Box(Modifier.weight(1f)) {
         CompositionLocalProvider(LocalBringIntoViewSpec provides homeVerticalFocusSpec(keepVisible=featuredFocused)) {
             LazyColumn(Modifier.fillMaxSize().smoothVerticalDpad { !scroll.isScrollInProgress }
-                .focusRequester(contentFocus).focusGroup(),state=scroll,
+                .onPreviewKeyEvent {event ->
+                    val up=event.nativeKeyEvent.keyCode==android.view.KeyEvent.KEYCODE_DPAD_UP
+                    if(event.type==KeyEventType.KeyDown) {
+                        if(!up) cancelHeaderWork()
+                        else if(event.nativeKeyEvent.repeatCount==0 || headerWork.none {it.isActive}) moveUp()
+                    }
+                    up
+                }.focusRequester(contentFocus).focusGroup(),state=scroll,
                 contentPadding=PaddingValues(top=8.dp,bottom=42.dp)) {
                 item(key="brunio-featured") {
                     BruniOFeaturedHero(state,rankedHome,featuredHeight,heroVisible && homePreviewAllowed,featuredFocus) { focused ->
@@ -344,8 +382,7 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                     } else {
                     SpotlightRail(title=tr("Seguir viendo","Continue Watching"),rows=picks("continue"),showTitle=true,
                         progressFor={ state.progress[it.cloudId]?.percent },onLongClick={state.titleActions(it,true)},
-                        loadMore=if(state.canLoadMoreContinue) {{state.launch {state.loadMoreContinue()}}} else null,
-                        loadingMore=state.continueLoadingMore,onClick=openItem)
+                        onClick=openItem)
                     }
                 }
                 shelf(key="live_favorites") {LiveFavoritesHomeRP205(state)}
@@ -356,8 +393,10 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                     }
                     HomeHorizontalRail {
                     LazyRow(modifier=Modifier.fillMaxWidth().smoothHorizontalDpad().firstCardOnDown(genreScroll,firstGenre),state=genreScroll,contentPadding=PaddingValues(horizontal=34.dp,vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(18.dp)) {
-                        items(state.genres,key={it.id}) { genre -> GenreCard(genre.copy(coverUrl=state.genreCovers[genre.id] ?: genre.coverUrl),fixedBounds=true,modifier=(if(genre.id==state.genres.firstOrNull()?.id) Modifier.focusRequester(firstGenre) else Modifier).then(homeReturnFocus("genre:${genre.id}"))) { state.launch { state.openGenre(genre) } } }
-                        item(key="genres_more") {FocusButton(tr("Ver todos","View all"),modifier=Modifier.width(180.dp).height(136.dp).then(homeReturnFocus("genres:more"))) {onNavigate(Screen.COLLECTIONS)}}
+                        items(state.genres.take(genreLimit),key={it.id}) { genre -> GenreCard(genre.copy(coverUrl=state.genreCovers[genre.id] ?: genre.coverUrl),fixedBounds=true,modifier=(if(genre.id==state.genres.firstOrNull()?.id) Modifier.focusRequester(firstGenre) else Modifier).then(homeReturnFocus("genre:${genre.id}"))) { state.launch { state.openGenre(genre) } } }
+                        if(genreLimit<state.genres.size) item(key="more-genres") {
+                            LoadMoreTile(Modifier.width(180.dp).height(136.dp)) {genreLimit+=20}
+                        } else item(key="genres_more") {FocusButton(tr("Ver todos","View all"),modifier=Modifier.width(180.dp).height(136.dp).then(homeReturnFocus("genres:more"))) {onNavigate(Screen.COLLECTIONS)}}
                     }
                     }
                     Spacer(Modifier.height(8.dp))
@@ -388,16 +427,16 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                         eyebrow=tr("MÁS HISTORIAS PARA TI","MORE STORIES FOR YOU"),onClick=openItem)
                 }
                 if(picks("ranked_movies").isNotEmpty()) shelf(key="ranked_movies") {
-                    SpotlightRail(tr("Top 10 · Películas","Top 10 · Movies"),picks("ranked_movies"),
+                    SpotlightRail(if(picks("ranked_movies").size<=10) tr("Top 10 · Películas","Top 10 · Movies") else tr("Películas en tendencia","Trending movies"),picks("ranked_movies"),
                         ranked=true,eyebrow=tr("TENDENCIAS EN BRUNIO","TRENDING ON BRUNIO"),onClick=openItem)
                 }
                 if(state.familiarHomeMatches && picks("oscar_picks").isNotEmpty()) shelf(key="oscar_picks") {
                     SpotlightRail(tr("Oscar · Ganadoras y nominadas","Oscar · Winners & nominees"),picks("oscar_picks"),
-                        awardLabels=true,eyebrow=tr("SELECCIÓN · PREMIOS ","CURATED · AWARDS ")+com.miflix.native2.data.AwardSelections.latestYear("oscar"),onClick=openItem)
+                        awardLabels=true,eyebrow=tr("SELECCIÓN · PREMIOS ÓSCAR","CURATED · OSCARS"),onClick=openItem)
                 }
                 if(state.familiarHomeMatches && picks("emmy_picks").isNotEmpty()) shelf(key="emmy_picks") {
                     SpotlightRail(tr("Emmy · Series premiadas","Emmy · Award-winning series"),picks("emmy_picks"),
-                        awardLabels=true,eyebrow=tr("SELECCIÓN · PREMIOS ","CURATED · AWARDS ")+com.miflix.native2.data.AwardSelections.latestYear("emmy"),onClick=openItem)
+                        awardLabels=true,eyebrow=tr("SELECCIÓN · PREMIOS EMMY","CURATED · EMMYS"),onClick=openItem)
                 }
                 if(picks("rewatch_favorites").isNotEmpty()) shelf(key="rewatch_favorites") {
                     SpotlightRail(tr("Ojalá olvidarlas para verlas otra vez","Make me forget so I can rewatch"),picks("rewatch_favorites"),
@@ -447,9 +486,7 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                     val titles=picks(theme.key)
                     if(titles.isNotEmpty()) shelf(theme.key) {
                         val title=tr(theme.es,theme.en)
-                        SpotlightRail(title,titles,loadMore={
-                            state.launch {state.openHomeShelf(theme.key,title,titles)}
-                        },onClick=openItem)
+                        SpotlightRail(title,titles,onClick=openItem)
                     }
                 }
                 val orderedSectionsRP165=homeSections.filter {it.key !in hidden &&
@@ -463,28 +500,7 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                         CompositionLocalProvider(LocalHomeShelfKey provides section.key) {
                             HomeShelfFrame(index,scroll,
                                 Modifier.fillMaxWidth()
-                                    .focusRequester(focusTargetRP198)
-                                    .onPreviewKeyEvent {event ->
-                                        if((index!=0 && section.key!="streaming") || event.type!=KeyEventType.KeyDown ||
-                                            event.nativeKeyEvent.keyCode!=android.view.KeyEvent.KEYCODE_DPAD_UP ||
-                                            event.nativeKeyEvent.repeatCount!=0) false
-                                        else {
-                                            val previousIndex=positionRP165.sectionKeys.indexOf(section.key)-1
-                                            val previousKey=positionRP165.sectionKeys.getOrNull(previousIndex)
-                                            val previousFocus=if(previousKey=="brunio-featured") featuredFocus.takeIf { rankedHome.isNotEmpty() } else previousKey?.let {rowFocusRP198[it]}
-                                            if(previousIndex>=0 && previousFocus!=null) {
-                                                scope.launch {
-                                                    scroll.scrollToItem(previousIndex)
-                                                    // The previous lazy shelf can take multiple frames to attach.
-                                                    repeat(6) {
-                                                        withFrameNanos { }
-                                                        if(runCatching {previousFocus.requestFocus()}.getOrDefault(false)) return@launch
-                                                    }
-                                                }
-                                                true
-                                            } else false
-                                        }
-                                    },
+                                    .focusRequester(focusTargetRP198),
                                 section.content)
                         }
                     }
@@ -585,6 +601,10 @@ private fun CollectionRail(title: String, rows: List<CollectionTile>, onClick: (
     val more=LocalHomeShelfMore.current
     val shelfKey=LocalHomeShelfKey.current
     val railScroll=homeRailStateRP165("collection:$shelfKey:$title")
+    var limit by androidx.compose.runtime.saveable.rememberSaveable(shelfKey,title) {
+        mutableIntStateOf(if(shelfKey=="streaming") 5 else 10)
+    }
+    val visible=if(more!=null) rows.take(limit) else rows
     val firstCard=remember {FocusRequester()}
     var selectedTileRP61 by androidx.compose.runtime.saveable.rememberSaveable(title) {mutableStateOf(rows.firstOrNull()?.id)}
     val tileFocusRP61=remember {mutableMapOf<String,FocusRequester>()}
@@ -597,7 +617,7 @@ private fun CollectionRail(title: String, rows: List<CollectionTile>, onClick: (
             contentPadding = PaddingValues(horizontal=8.dp,vertical=8.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            items(rows, key = { it.id }) { tile ->
+            items(visible, key = { it.id }) { tile ->
                 val tileFocus=remember(tile.id) {FocusRequester()}
                 DisposableEffect(tile.id,tileFocus) {
                     tileFocusRP61[tile.id]=tileFocus
@@ -607,7 +627,9 @@ private fun CollectionRail(title: String, rows: List<CollectionTile>, onClick: (
                     CollectionCard(tile) { onClick(tile) }
                 }
             }
-            if(more!=null) item(key="collection_more") {
+            if(more!=null && limit<rows.size) item(key="append-collections") {
+                LoadMoreTile(Modifier.width(180.dp).height(136.dp)) {limit+=20}
+            } else if(more!=null) item(key="collection_more") {
                 FocusButton(tr("Ver todos","View all"),modifier=Modifier.width(180.dp).height(136.dp).then(homeReturnFocus("more:$shelfKey"))) {more(shelfKey,title,emptyList())}
             }
         }
@@ -1443,6 +1465,18 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                     if(category=="playback") item(key="content-warnings-rp31") {
                         SettingsSectionCard(onFocused={visualHelp=null;helpTitle=tr("Avisos de contenido","Content warnings");helpDescription=tr("Muestra una guía breve al empezar cuando haya datos. No retrasa el video y se guarda por perfil.","Show a short guide at playback start when data is available. Playback is not delayed; saved per profile.")}) {
                             SettingsTileRC103(tr("Avisos al iniciar","Warnings at playback start"),tr("Lenguaje, violencia y otras categorías. Se ocultan automáticamente.","Language, violence and other categories. Automatically dismissed."),"lists",checked=state.contentWarningsRP31) {state.saveContentWarningsRP31(!state.contentWarningsRP31)}
+                        }
+                    }
+                    if(category=="appearance" && !BuildConfig.APPLICATION_ID.startsWith("com.brunio.mobile")) item(key="card-layout-rp264") {
+                        SettingsSectionCard {
+                            SettingsHeadingRC103(tr("Vista del catálogo","Catalog layout"),
+                                tr("Elige el tamaño de las tarjetas para este perfil en esta TV.","Choose the card size for this profile on this TV."))
+                            SettingsTileRC103(tr("Paneles grandes","Large panels"),
+                                tr("Una tarjeta destacada con sinopsis y portadas a la derecha.","One featured panel with a synopsis and posters on the right."),
+                                "home",checked=!state.compactCardsRP264) {state.setCompactCardsRP264(false)}
+                            SettingsTileRC103(tr("Cuadrícula compacta","Compact grid"),
+                                tr("Más portadas por fila. El tráiler se reproduce dentro de la tarjeta seleccionada.","More posters per row. Trailers play inside the selected card."),
+                                "lists",checked=state.compactCardsRP264) {state.setCompactCardsRP264(true)}
                         }
                     }
                     if(category=="appearance" && BuildConfig.APPLICATION_ID!="com.brunio.mobile") item(key="launcher-rp167") {TvHomeSettingsRP167(state)}

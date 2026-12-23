@@ -15,6 +15,7 @@ internal class HomePositionRP165 {
     var discoveryMood=""
     val tvShelfPages=mutableStateMapOf<String,List<MediaSummary>>()
     val tvRefilled=mutableSetOf<String>()
+    val expanded=mutableStateMapOf<String,com.miflix.native2.data.HomePageRP264>()
     var tvShelfDate=""
     fun rail(key:String)=rails.getOrPut(key) {LazyListState()}
 }
@@ -23,4 +24,15 @@ internal val LocalHomePositionRP165=staticCompositionLocalOf<HomePositionRP165?>
     val position=LocalHomePositionRP165.current
     val fallback=androidx.compose.foundation.lazy.rememberLazyListState()
     return position?.rail(key) ?: fallback
+}
+
+/** A cold start can insert or remove shelves between a Down press and the following Up. */
+internal fun homeTargetsAboveRP264(
+    keys:List<String>,current:String?,featured:Boolean,hasResume:Boolean,
+):List<String> {
+    val index=keys.indexOf(current)
+    if(index<=0) return emptyList()
+    return keys.take(index).asReversed().distinct().filter {
+        (it!="brunio-featured" || featured) && (it!="continue" || hasResume)
+    }
 }

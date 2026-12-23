@@ -122,18 +122,22 @@ private fun EasyHomeRP79(state:AppState,owner:String) {
     if(state.easyRowsMatchRP80) EasyHomeRowsRP80.rows.forEach {row ->
         pool[row.id]=state.easyRowsRP80[row.id].orEmpty()
     }
-    val feed=com.miflix.native2.data.TvHomeCatalogRP262.allocate(pool,pool.keys.toList(),rowLimit=Int.MAX_VALUE)
+    val positionKey="easy:${state.localExtrasScope()}:${state.interfaceLanguage}"
+    val position=remember(positionKey) {state.homePositionsRP165.getOrPut(positionKey) {HomePositionRP165()}}
+    val initial=com.miflix.native2.data.TvHomeCatalogRP262.allocate(pool,pool.keys.toList())
+    val pager=rememberTvPagingRP264(state,position,initial,pool)
+    val feed=pager.rows
     LazyColumn(Modifier.fillMaxSize().padding(horizontal=30.dp),verticalArrangement=Arrangement.spacedBy(22.dp),contentPadding=PaddingValues(top=16.dp,bottom=32.dp)) {
         item(key="easy-heading") {Text(tr("¿Qué quieres ver?","What would you like to watch?"),color=Color.White,fontSize=32.sp,fontWeight=FontWeight.Bold)}
         if("continue" in feed) item(key="easy-continue") {
-            EasyShelfRP79(tr("Seguir viendo","Continue Watching"),feed.getValue("continue")) {item ->state.launch {state.open(item)}}
+            EasyShelfRP79(tr("Seguir viendo","Continue Watching"),feed.getValue("continue"),pager,"continue") {item ->state.launch {state.open(item)}}
         }
-        if("movies" in feed) item(key="easy-movies") {EasyShelfRP79(tr("Películas populares","Popular movies"),feed.getValue("movies")) {item ->state.launch {state.open(item)}}}
-        if("series" in feed) item(key="easy-series") {EasyShelfRP79(tr("Series populares","Popular series"),feed.getValue("series")) {item ->state.launch {state.open(item)}}}
+        if("movies" in feed) item(key="easy-movies") {EasyShelfRP79(tr("Películas populares","Popular movies"),feed.getValue("movies"),pager,"movies") {item ->state.launch {state.open(item)}}}
+        if("series" in feed) item(key="easy-series") {EasyShelfRP79(tr("Series populares","Popular series"),feed.getValue("series"),pager,"series") {item ->state.launch {state.open(item)}}}
         if(state.easyRowsMatchRP80) EasyHomeRowsRP80.rows.forEach {row ->
             val titles=feed[row.id].orEmpty()
             if(titles.isNotEmpty()) item(key="easy-extra:${row.id}") {
-                EasyShelfRP79(tr(row.spanish,row.english),titles) {item ->state.launch {state.open(item)}}
+                EasyShelfRP79(tr(row.spanish,row.english),titles,pager,row.id) {item ->state.launch {state.open(item)}}
             }
         }
         if(loading || state.easyRowsLoadingRP80) item(key="easy-loading") {Text(tr("Preparando más opciones para ti…","Preparing more choices for you…"),color=Muted,fontSize=22.sp)}
@@ -150,11 +154,15 @@ private fun EasyHomeRP79(state:AppState,owner:String) {
 }
 
 @Composable
-private fun EasyShelfRP79(title:String,rows:List<MediaSummary>,onOpen:(MediaSummary)->Unit) {
+private fun EasyShelfRP79(title:String,rows:List<MediaSummary>,pager:TvPagingRP264,key:String,onOpen:(MediaSummary)->Unit) {
     Column(verticalArrangement=Arrangement.spacedBy(14.dp)) {
         Text(title,color=Color.White,fontSize=26.sp,fontWeight=FontWeight.Bold)
         LazyRow(horizontalArrangement=Arrangement.spacedBy(18.dp),contentPadding=PaddingValues(4.dp)) {
             items(rows,key={it.cloudId}) {item ->EasyCardRP79(item,Modifier.width(180.dp)) {onOpen(item)}}
+            item(key="load-more") {
+                FocusButton(if(key in pager.loading) tr("Cargando…","Loading…") else tr("Cargar más","Load more"),
+                    modifier=Modifier.width(180.dp).height(220.dp)) {pager.more(key)}
+            }
         }
     }
 }

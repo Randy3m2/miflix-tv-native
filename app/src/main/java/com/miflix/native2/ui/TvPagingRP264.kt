@@ -1,0 +1,135 @@
+package com.miflix.native2.ui
+
+import android.widget.Toast
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+import com.miflix.native2.data.AwardSelections
+import com.miflix.native2.data.ContinueWatchingPolicyRP10
+import com.miflix.native2.data.HomePageRP264
+import com.miflix.native2.data.TmdbRepository.GenreSlice
+import com.miflix.native2.model.MediaSummary
+import java.time.LocalDate
+import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+
+internal class TvPagingRP264(
+    val rows:Map<String,List<MediaSummary>>,
+    val loading:Set<String>,
+    val more:(String)->Unit,
+)
+internal val LocalTvPagingRP264=compositionLocalOf<TvPagingRP264?> {null}
+
+private suspend fun AppState.progressPageRP264(page:Int):GenreSlice = coroutineScope {
+    val limit=page*HomePageRP264.SIZE
+    val ids=ContinueWatchingPolicyRP10.ids(progress,limit+1)
+    val known=(continueWatching+kidsContinue).associateBy {it.cloudId}
+    val gate=Semaphore(4)
+    val items=ids.drop(limit-HomePageRP264.SIZE).take(HomePageRP264.SIZE)
+        .map {id -> async {known[id] ?: gate.withPermit {tmdb.byCloudId(id)}}}.awaitAll().filterNotNull()
+    GenreSlice(if(kidsMode) tmdb.kidsFilter(items) else items,ids.size>limit)
+}
+
+private suspend fun AppState.moreTvTitlesRP264(
+    key:String, page:Int, mood:String, seed:String, theme:String, today:String,
+):GenreSlice {
+    if(key=="continue") return progressPageRP264(page)
+    if(kidsMode) {
+        require(key=="movies" || key=="series")
+        return tmdb.kidsPageRP264(key=="series",page)
+    }
+    val raw=when(key) {
+        "oscar_picks","emmy_picks" -> {
+            val kind=key.substringBefore('_')
+            val years=AwardSelections.years(kind)
+            val year=years.getOrNull(page-1) ?: return GenreSlice(emptyList(),false)
+            GenreSlice(tmdb.awardCatalog(kind,year),page<years.size)
+        }
+        "discovery-picks" -> when(mood) {
+            "christmas" -> tmdb.christmasPage(page)
+            "halloween" -> tmdb.homeShelfPage("horror_movies",page,"","")
+            else -> tmdb.moodPage(mood,page)
+        }
+        "for_you" -> {
+            // Extend the personalized pool with recommendations for the profile's seeds.
+            val seeds=seed.split('|').filter {it.isNotBlank()}
+            if(seeds.isEmpty()) tmdb.homeShelfPage("rewatch_favorites",page,"","")
+            else {
+                val i=(page-1)%seeds.size
+                val slice=tmdb.homeShelfPage("because_you_watched",1+(page-1)/seeds.size,seeds[i],"")
+                GenreSlice(slice.rows,slice.hasMore || i<seeds.lastIndex)
+            }
+        }
+        "classics" -> tmdb.homeShelfPage("classic_picks",page,"","")
+        else -> tmdb.homeShelfPage(key,page,seed,theme)
+    }
+    val personal=key=="because_you_watched" || key=="for_you"
+    return GenreSlice(localRecommendations(raw.rows).filter {item ->
+        (item.releaseDate.length!=10 || item.releaseDate<=today) &&
+            (!personal || (item.cloudId !in seed.split('|') && (progress[item.cloudId]?.percent ?: 0.0)<90 &&
+                (ratings[item.cloudId] ?: 6)>4))
+    },raw.hasMore)
+}
+
+@Composable
+internal fun rememberTvPagingRP264(
+    state:AppState,position:HomePositionRP165,base:Map<String,List<MediaSummary>>,
+    candidates:Map<String,List<MediaSummary>>,mood:String="",
+):TvPagingRP264 {
+    val context=LocalContext.current
+    val scope=rememberCoroutineScope()
+    val busy=remember(position) {mutableStateMapOf<String,Boolean>()}
+    val owner=state.localExtrasScope()
+    val language=state.interfaceLanguage
+    val today=remember(state.appForeground) {LocalDate.now().toString()}
+    val history=state.discoveryHistoryKey
+    val theme=state.seasonalTheme
+    val kids=state.kidsMode
+    val easy=state.easyModeRP79
+    val resumeIds=ContinueWatchingPolicyRP10.ids(state.progress,Int.MAX_VALUE)
+    val seed=history.ifEmpty {candidates["for_you"]?.firstOrNull()?.cloudId.orEmpty()}
+    fun id(key:String)=key+"|"+when(key) {
+        "discovery-picks" -> mood
+        "because_you_watched","for_you" -> seed
+        "seasonal" -> theme
+        "continue" -> resumeIds.hashCode().toString()
+        else -> ""
+    }
+    val extra=base.keys.associateWith {key ->
+        val rows=position.expanded[id(key)]?.added.orEmpty()
+        if(key=="continue" || rows.isEmpty()) rows else state.localRecommendations(rows)
+    }
+    val rows=HomePageRP264.display(base,extra)
+    val current by rememberUpdatedState(rows)
+    val currentIds by rememberUpdatedState(base.keys.associateWith(::id))
+    fun notify(message:String)=Toast.makeText(context,message,Toast.LENGTH_SHORT).show()
+    fun load(key:String) {
+        val slot=id(key)
+        if(slot in busy || key !in current) return
+        busy[slot]=true
+        scope.launch {
+            try {
+                val previous=position.expanded[slot] ?: HomePageRP264()
+                val seen=if(key=="continue") setOf("continue") else null
+                val next=previous.extend(candidates[key].orEmpty(),{
+                    current.asSequence().filter {seen==null || it.key in seen}
+                        .flatMap {it.value.asSequence()}.map {it.cloudId}.toHashSet()
+                }) {page ->
+                    state.moreTvTitlesRP264(key,page,mood,if(key=="because_you_watched") history.substringBefore('|') else seed,theme,today)
+                }
+                currentCoroutineContext().ensureActive()
+                if(owner!=state.localExtrasScope() || language!=state.interfaceLanguage || kids!=state.kidsMode ||
+                    easy!=state.easyModeRP79 || currentIds[key]!=slot) return@launch
+                position.expanded.keys.filter {it.startsWith("$key|") && it!=slot}.forEach {position.expanded.remove(it)}
+                position.expanded[slot]=next
+                if(next.added.size==previous.added.size) {
+                    notify(if(next.end) tr("Ya viste todos los títulos disponibles en esta fila.","No more titles in this row.")
+                        else tr("Sin títulos nuevos en este bloque. Pulsa Cargar más para seguir.","No new titles here. Press Load more to keep looking."))
+                }
+            } catch(e:CancellationException) {throw e}
+            catch(_:Exception) {notify(tr("No se pudo cargar la fila. Vuelve a intentarlo.","Could not load this row. Try again."))}
+            finally {busy.remove(slot)}
+        }
+    }
+    return TvPagingRP264(rows,base.keys.filter {id(it) in busy}.toSet(),::load)
+}

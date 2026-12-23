@@ -54,10 +54,8 @@ private suspend fun AppState.moreTvTitlesRP264(
             // Extend the personalized pool with recommendations for the profile's seeds.
             val seeds=seed.split('|').filter {it.isNotBlank()}
             if(seeds.isEmpty()) tmdb.homeShelfPage("rewatch_favorites",page,"","")
-            else {
-                val i=(page-1)%seeds.size
-                val slice=tmdb.homeShelfPage("because_you_watched",1+(page-1)/seeds.size,seeds[i],"")
-                GenreSlice(slice.rows,slice.hasMore || i<seeds.lastIndex)
+            else HomePageRP264.recommendations(seeds,page) {source,n ->
+                tmdb.homeShelfPage("because_you_watched",n,source,"")
             }
         }
         "classics" -> tmdb.homeShelfPage("classic_picks",page,"","")
@@ -82,17 +80,19 @@ internal fun rememberTvPagingRP264(
     val owner=state.localExtrasScope()
     val language=state.interfaceLanguage
     val today=remember(state.appForeground) {LocalDate.now().toString()}
-    val history=state.discoveryHistoryKey
+    val history by remember(state) {derivedStateOf {state.discoveryHistoryKey}}
     val theme=state.seasonalTheme
     val kids=state.kidsMode
     val easy=state.easyModeRP79
-    val resumeIds=ContinueWatchingPolicyRP10.ids(state.progress,Int.MAX_VALUE)
+    val resumeKey by remember(state) {derivedStateOf {
+        ContinueWatchingPolicyRP10.ids(state.progress,Int.MAX_VALUE).hashCode().toString()
+    }}
     val seed=history.ifEmpty {candidates["for_you"]?.firstOrNull()?.cloudId.orEmpty()}
     fun id(key:String)=key+"|"+when(key) {
         "discovery-picks" -> mood
         "because_you_watched","for_you" -> seed
         "seasonal" -> theme
-        "continue" -> resumeIds.hashCode().toString()
+        "continue" -> resumeKey
         else -> ""
     }
     val extra=base.keys.associateWith {key ->
@@ -109,7 +109,9 @@ internal fun rememberTvPagingRP264(
         busy[slot]=true
         scope.launch {
             try {
-                val previous=position.expanded[slot] ?: HomePageRP264()
+                val saved=position.expanded[slot] ?: HomePageRP264()
+                val previous=if(key=="continue" || saved.pending.isEmpty()) saved
+                    else saved.copy(pending=state.localRecommendations(saved.pending))
                 val seen=if(key=="continue") setOf("continue") else null
                 val next=previous.extend(candidates[key].orEmpty(),{
                     current.asSequence().filter {seen==null || it.key in seen}
@@ -123,7 +125,7 @@ internal fun rememberTvPagingRP264(
                 position.expanded.keys.filter {it.startsWith("$key|") && it!=slot}.forEach {position.expanded.remove(it)}
                 position.expanded[slot]=next
                 if(next.added.size==previous.added.size) {
-                    notify(if(next.end) tr("Ya viste todos los títulos disponibles en esta fila.","No more titles in this row.")
+                    notify(if(next.end) tr("No hay más títulos disponibles en esta fila.","No more titles in this row.")
                         else tr("Sin títulos nuevos en este bloque. Pulsa Cargar más para seguir.","No new titles here. Press Load more to keep looking."))
                 }
             } catch(e:CancellationException) {throw e}

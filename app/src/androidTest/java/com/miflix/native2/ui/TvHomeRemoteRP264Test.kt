@@ -23,6 +23,15 @@ class TvHomeRemoteRP264Test {
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(code)
         device.waitForIdle()
     }
+    private fun SemanticsNodeInteraction.checkFocus() {
+        try {
+            assertIsFocused()
+        } catch (e:AssertionError) {
+            val touch=device.runOnIdle {device.activity.window.decorView.isInTouchMode}
+            val active=device.onAllNodes(isFocused()).fetchSemanticsNodes().joinToString {it.config.toString()}
+            throw AssertionError("Touch mode=$touch, focused nodes: $active\n${e.message}",e)
+        }
+    }
     private fun newState()=device.runOnIdle {
         AppState(device.activity.applicationContext).apply {
             tmdb.token=""
@@ -39,17 +48,18 @@ class TvHomeRemoteRP264Test {
             CompositionLocalProvider(LocalContentCarouselState provides state) {HomeScreen(state) {}}
         }
         val header=device.onNodeWithText("Inicio")
-        header.assertIsFocused()
+        header.checkFocus()
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         header.assertIsNotFocused()
         press(KeyEvent.KEYCODE_DPAD_UP)
-        header.assertIsFocused()
+        header.checkFocus()
         press(KeyEvent.KEYCODE_DPAD_DOWN)
+        header.assertIsNotFocused()
         device.runOnIdle {state.trending[0]=film(1)}
         device.waitForIdle()
         press(KeyEvent.KEYCODE_DPAD_UP)
         press(KeyEvent.KEYCODE_DPAD_UP)
-        header.assertIsFocused()
+        header.checkFocus()
     }
 
     @Test fun bothLayoutsAppendTwentyAndKeepDpadFocus() {
@@ -68,8 +78,9 @@ class TvHomeRemoteRP264Test {
                 SpotlightRail("Películas",movies,resetEntryFocus=true,onClick={})
             }
         }
+        device.onNodeWithContentDescription("Pelicula 1").checkFocus()
         repeat(3) {press(KeyEvent.KEYCODE_DPAD_RIGHT)}
-        device.onNodeWithContentDescription("Cargar más").assertIsFocused()
+        device.onNodeWithContentDescription("Cargar más").checkFocus()
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         device.runOnIdle {
             assertEquals(23,count)
@@ -77,11 +88,11 @@ class TvHomeRemoteRP264Test {
             assertTrue(state.compactCardsRP264)
         }
         device.waitForIdle()
-        device.onNodeWithContentDescription("Pelicula 4").assertIsFocused()
+        device.onNodeWithContentDescription("Pelicula 4").checkFocus()
         repeat(20) {press(KeyEvent.KEYCODE_DPAD_RIGHT)}
-        device.onNodeWithContentDescription("Cargar más").assertIsFocused()
+        device.onNodeWithContentDescription("Cargar más").checkFocus()
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         device.runOnIdle {assertEquals(43,count)}
-        device.onNodeWithContentDescription("Pelicula 24").assertIsFocused()
+        device.onNodeWithContentDescription("Pelicula 24").checkFocus()
     }
 }

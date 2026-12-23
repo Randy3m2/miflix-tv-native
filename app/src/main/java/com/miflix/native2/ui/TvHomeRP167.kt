@@ -15,7 +15,7 @@ import kotlinx.coroutines.*
  val favorites=state.favorites.toList()
  val continuing=state.continueWatching.toList()
  val recommended=(state.forYou.toList()+state.trending.toList()).distinctBy {it.cloudId}
- LaunchedEffect(owner,state.kidsMode,state.appForeground,state.screen==Screen.SETTINGS,favorites,continuing.map {it.cloudId},recommended.map {it.cloudId}) {
+ LaunchedEffect(owner,state.interfaceLanguage,state.kidsMode,state.appForeground,state.screen==Screen.SETTINGS,favorites,continuing.map {it.cloudId},recommended.map {it.cloudId}) {
   if(!TvHomeRP167.supported(context))return@LaunchedEffect
   if(state.kidsMode || !TvHomeRP167.enabled(context)) {runCatching {TvHomeRP167.clear(context)};return@LaunchedEffect}
   if(!state.appForeground)return@LaunchedEffect

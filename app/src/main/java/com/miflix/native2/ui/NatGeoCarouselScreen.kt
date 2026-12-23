@@ -133,6 +133,7 @@ internal fun BruniOCategoryTile(label: String,selected: Boolean,modifier: Modifi
 internal val LocalContentCarouselState=staticCompositionLocalOf<AppState?> { null }
 internal val LocalContentTrailerAllowed=staticCompositionLocalOf { true }
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 internal fun ContentCarouselRow(
     state: AppState, shelfId: String, title: String, titles: List<MediaSummary>,
@@ -355,8 +356,11 @@ internal fun ContentCarouselRow(
             }
             }
         }
+        val inputMode=androidx.compose.ui.platform.LocalInputModeManager.current
+        val mobile=LocalMobileBrunioRP133.current
         LaunchedEffect(shelfId,requestInitialFocus,compact) {
             if(!requestInitialFocus) return@LaunchedEffect
+            if(!mobile) inputMode.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard)
             repeat(6) {
                 withFrameNanos { }
                 if(runCatching { tileFocus.requestFocus() }.getOrDefault(false)) return@LaunchedEffect

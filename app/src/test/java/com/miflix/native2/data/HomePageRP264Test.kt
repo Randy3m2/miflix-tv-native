@@ -32,6 +32,26 @@ class HomePageRP264Test {
         assertEquals(listOf(1,2,3,4),requests)
     }
 
+    @Test fun recommendationsKeepPagingWhenTheLastSourceFinishesFirst()=runBlocking {
+        val calls=mutableListOf<Pair<String,Int>>()
+        val next=HomePageRP264().extend(emptyList(),{emptySet()}) {page ->
+            HomePageRP264.recommendations(listOf("A","B"),page) {key,n ->
+                calls.add(key to n)
+                when {
+                    key=="B" -> TmdbRepository.GenreSlice(if(n==1) films(1..2) else emptyList(),false)
+                    n==1 -> TmdbRepository.GenreSlice(films(1..10),true)
+                    else -> TmdbRepository.GenreSlice(films(11..25),false)
+                }
+            }
+        }
+        assertTrue(("A" to 2) in calls)
+        assertEquals(films(1..20),next.added)
+        assertEquals(films(21..25),next.pending)
+        assertTrue(next.end)
+        val afterRefresh=next.extend(films(1..2),{emptySet()}) {error("exhausted")}
+        assertEquals(films(1..25),afterRefresh.added)
+    }
+
     @Test fun duplicateAndEmptyResponsesDoNotLoopOrChangeTheCursorOnFailure()=runBlocking {
         val start=HomePageRP264()
         val failed=runCatching {start.extend(emptyList(),{emptySet()}) {error("offline")}}

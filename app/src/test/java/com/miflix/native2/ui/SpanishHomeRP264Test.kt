@@ -20,6 +20,8 @@ class SpanishHomeRP264Test {
             assertEquals("Inglés",playbackLanguageRP264("en"))
             assertEquals("No hay espacio suficiente para la actualización.",noticeRP264("Not enough storage for the update"))
             assertEquals("Torrentio TB · HTTP 502",noticeRP264("Torrentio TB · HTTP 502"))
+            assertEquals("No se pudo guardar la foto de perfil (HTTP 413). La foto supera el tamaño permitido.",
+                noticeRP264("Avatar upload failed (HTTP 413). Avatar exceeds the storage size limit (512000 bytes)."))
             assertEquals("Desactivado",playbackLanguageRP264("off"))
             assertEquals("Acción",NightGenres.toMap()[28])
             for(theme in TvHomeCatalogRP262.themes) assertEquals(theme.es,spanish[theme.key])

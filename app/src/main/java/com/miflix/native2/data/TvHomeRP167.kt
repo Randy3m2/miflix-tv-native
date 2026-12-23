@@ -44,17 +44,23 @@ internal object TvHomeRP167 {
    val helper=PreviewChannelHelper(c)
    for((role,items) in rows) {
     var id=channel(c,role)
-    if(id>=0 && runCatching {helper.getPreviewChannel(id)}.getOrNull()==null)id=-1
-    if(id<0) {
-     val title=when(role){
+    val existing=if(id>=0) runCatching {helper.getPreviewChannel(id)}.getOrNull() else null
+    val title=when(role){
          "continue"->com.miflix.native2.ui.tr("Seguir viendo","Continue Watching")
          "list"->com.miflix.native2.ui.tr("Mi lista","My List")
          else->com.miflix.native2.ui.tr("Recomendaciones","Recommended")
-     }
+    }
+    if(existing==null) {
      val logo=BitmapFactory.decodeResource(c.resources,R.drawable.brunio_icon)
      id=helper.publishChannel(PreviewChannel.Builder().setDisplayName("BruniO · $title").setDescription(name).setAppLinkIntentUri(Uri.parse(intent(c,role=role))).setLogo(logo).build())
      if(id<0)continue
      p.edit().putLong("channel:$role",id).apply()
+    } else if(existing.displayName.toString()!="BruniO · $title") {
+     // Update the existing channel in place so the launcher keeps its visibility and order.
+     runCatching {
+      val labels=ContentValues().apply {put(TvContractCompat.Channels.COLUMN_DISPLAY_NAME,"BruniO · $title")}
+      c.contentResolver.update(TvContractCompat.buildChannelUri(id),labels,null,null)
+     }
     }
     val old=runCatching {JSONObject(p.getString("programs:$role","{}"))}.getOrDefault(JSONObject());val next=JSONObject()
     for((index,item) in items.distinctBy {it.cloudId}.take(20).withIndex()) {

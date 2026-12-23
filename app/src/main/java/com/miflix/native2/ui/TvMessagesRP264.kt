@@ -20,6 +20,8 @@ internal fun noticeRP264(message:String):String {
         "Invalid avatar dimensions" -> "Las dimensiones de la imagen de perfil no son válidas."
         "Invalid favorites response; local changes are preserved" -> "No se pudieron actualizar los favoritos. Se conservaron los cambios locales."
         "This source cannot be shared" -> "Esta fuente no se puede compartir."
+        "This source has been removed" -> "Esta fuente se eliminó."
+        "Settings backup exceeds 2 MB" -> "La copia de los ajustes supera los 2 MB."
         "Reminder must be in the future" -> "Elige una hora futura para el recordatorio."
         "Timed events require a valid start" -> "Indica una hora de inicio válida."
         "Social features are unavailable in Kids" -> "Las funciones sociales no están disponibles en el perfil infantil."
@@ -76,6 +78,17 @@ internal fun noticeRP264(message:String):String {
         "No aired episodes available" -> "No hay episodios estrenados disponibles."
         "Unknown catalog" -> "No se reconoce el catálogo."
         else -> when {
+            message.startsWith("Avatar upload failed (HTTP ") -> {
+                val status=message.substringAfter("(HTTP ").substringBefore(")").toIntOrNull()
+                val hint=when {
+                    status==401 || "Session expired" in message -> "Vuelve a iniciar sesión."
+                    status==413 || "size limit" in message -> "La foto supera el tamaño permitido."
+                    status==403 || "permissions rejected" in message -> "No tienes permiso para guardar esta foto."
+                    "image/jpeg" in message -> "Usa una imagen JPEG."
+                    else -> "Vuelve a intentarlo más tarde."
+                }
+                "No se pudo guardar la foto de perfil"+(if(status!=null) " (HTTP $status)" else "")+". "+hint
+            }
             message.startsWith("Unable to resolve host") -> "No se pudo encontrar el servidor. Revisa la conexión a Internet."
             message.startsWith("Failed to connect to ") -> "No se pudo conectar al servidor."
             message.startsWith("Download HTTP ") -> "Error de descarga · "+message.removePrefix("Download ")

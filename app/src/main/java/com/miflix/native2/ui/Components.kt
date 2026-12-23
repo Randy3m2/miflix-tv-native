@@ -495,6 +495,7 @@ fun Sidebar(screen: Screen, profileName: String, onNavigate: (Screen) -> Unit) {
     Sidebar(screen,profileName,onNavigate,0)
 }
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun Sidebar(screen: Screen,profileName: String,onNavigate: (Screen) -> Unit,notificationCount: Int,
             profile: com.miflix.native2.model.Profile? = null, backgroundAlpha: Float = 0f, onHeaderFocused: (() -> Unit)? = null, onMoveDown: (() -> Unit)? = null,onEditPicture: (() -> Unit)? = null,kids: Boolean=false,onPassport: (() -> Unit)?=null,claimInitialFocus:Boolean=true,
@@ -543,14 +544,21 @@ fun Sidebar(screen: Screen,profileName: String,onNavigate: (Screen) -> Unit,noti
         Screen.MY_LIST to tr("Mi lista","My List")
     )).filter {guestExitRP150==null || it.first!=Screen.FRIENDS}
     val homeRestoringRP165=LocalHomeReturnFocus.current?.pending!=null
+    val inputMode=androidx.compose.ui.platform.LocalInputModeManager.current
+    val mobile=LocalMobileBrunioRP133.current
     LaunchedEffect(current,owner) {
         // Route changes select the actual destination; leaving the header does not.
         if(navFocusedRP195!=null && navFocusedRP195!=current) navFocusedRP195=current
         if(claim && !homeRestoringRP165) {
+            // Some TV launchers leave Android in touch mode. Focus the tab before the first key.
+            if(!mobile) inputMode.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard)
             val index=navItems.indexOfFirst {it.first==current}
             if(index>=0) navScroll.scrollToItem(index)
-            withFrameNanos { }
-            runCatching {headerTarget.requestFocus()}
+            repeat(6) {
+                withFrameNanos { }
+                if((navFocusedRP195!=null && navFocusedRP195!=current) || profileFocused || assistantFocused || guestExitFocused) return@LaunchedEffect
+                if(runCatching {headerTarget.requestFocus()}.getOrDefault(false)) return@LaunchedEffect
+            }
         }
     }
     var headerHadFocus by remember { mutableStateOf(false) }

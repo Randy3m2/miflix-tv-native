@@ -66,7 +66,7 @@ internal fun AssistantEntryRP156(state:AppState,close:()->Unit,submit:(String)->
     androidx.compose.ui.window.Dialog(onDismissRequest=close,properties=androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)) {
     Box(Modifier.fillMaxSize(),contentAlignment=Alignment.TopEnd) {
         Column(Modifier.padding(top=76.dp,end=24.dp).width(440.dp).background(Color(0xff101010),RoundedCornerShape(20.dp)).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {Text("✦ BruniO Assistant",color=Color.White,fontSize=22.sp,modifier=Modifier.weight(1f));FocusButton("×",onClick=close)}
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {Text(tr("✦ Asistente de BruniO","✦ BruniO Assistant"),color=Color.White,fontSize=22.sp,modifier=Modifier.weight(1f));FocusButton("×",onClick=close)}
             if(keyboard) BasicTextField(text,{text=it.take(500)},modifier=Modifier.fillMaxWidth().focusRequester(focus).background(Color(0xff242424),RoundedCornerShape(12.dp)).padding(16.dp),textStyle=TextStyle(color=Color.White,fontSize=18.sp),cursorBrush=SolidColor(Color.White),singleLine=true,keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),keyboardActions=KeyboardActions(onSearch={finish(text)},onDone={finish(text)}))
             Text(status.ifBlank {if(listening) tr("Escuchando…","Listening…") else tr("Pide una búsqueda o una función de la app.","Ask for a search or an app action.")},color=Muted,fontSize=14.sp)
             Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {

@@ -68,7 +68,7 @@ internal fun F1StatsPanelRP131(state:AppState,repo:F1StatsRP131,compact:Boolean,
         }
         if(choosing) {
             LazyRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-                item {SplitStatsActionRP130("Auto",{selected=null;choosing=false;runCatching {header.requestFocus()}},selected=selected==null)}
+                item {SplitStatsActionRP130(tr("Automático","Auto"),{selected=null;choosing=false;runCatching {header.requestFocus()}},selected=selected==null)}
                 items(sessions,key={it.id}) {row->
                     SplitStatsActionRP130(row.type+" · "+row.date.take(10),
                         {selected=row.id;choosing=false;runCatching {header.requestFocus()}},selected=selected==row.id)

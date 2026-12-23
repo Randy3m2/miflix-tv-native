@@ -61,14 +61,14 @@ internal fun LidomScreen(state:AppState) {
     AppShell(state,Screen.LIVE_TV,{state.screen=it}) {
         LazyVerticalGrid(GridCells.Adaptive(240.dp),Modifier.fillMaxSize().padding(horizontal=32.dp).smoothVerticalDpad { !grid.isScrollInProgress },state=grid,contentPadding=PaddingValues(vertical=18.dp),horizontalArrangement=Arrangement.spacedBy(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
             item(span={GridItemSpan(maxLineSpan)}) {Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                Text("BRUNIO SPORTS",color=Accent,fontSize=13.sp,fontWeight=FontWeight.Bold)
+                Text(tr("DEPORTES BRUNIO","BRUNIO SPORTS"),color=Accent,fontSize=13.sp,fontWeight=FontWeight.Bold)
                 Text("LIDOM 2026–27",color=Color.White,fontSize=32.sp,fontWeight=FontWeight.Black)
                 Text(tr("6 equipos · Fuentes por equipo y partido","6 teams · Sources by team and game"),color=Muted,fontSize=14.sp)
                 Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                     FocusButton(if(onlyFavorites) tr("Todos los equipos","All teams") else tr("★ Favoritos","★ Favorites")) {onlyFavorites=!onlyFavorites}
                     FocusButton(tr("Actualizar partidos","Refresh games")) {refresh++}
-                    FocusButton("PIN Live score") {state.showLiveScoresRP11=true}
-                    FocusButton("SplitScreen") {
+                    FocusButton(tr("Fijar marcador en vivo","PIN Live score")) {state.showLiveScoresRP11=true}
+                    FocusButton(tr("Pantalla dividida","SplitScreen")) {
                         state.launch {
                             state.leaveWatchParty()
                             state.miniPlayer=false;state.playerRequest=null
@@ -182,7 +182,7 @@ internal fun LidomSourcesSheet(state:AppState,repo:LidomRepository,team:LidomTea
     }
     PlayerSideSheet(team.name+" · "+tr("Fuentes","Sources"),close) {
         if(onSplitSelect==null) item {
-            FocusButton(if(splitMode) tr("SplitScreen activado · elige una fuente","SplitScreen on · choose a source") else tr("Abrir en SplitScreen","Open in SplitScreen"),primary=splitMode) {if(!busy) splitMode=!splitMode}
+            FocusButton(if(splitMode) tr("Pantalla dividida activada · elige una fuente","SplitScreen on · choose a source") else tr("Abrir en pantalla dividida","Open in SplitScreen"),primary=splitMode) {if(!busy) splitMode=!splitMode}
         }
         item {
             FocusButton(tr("Actualizar YouTube / fuente por QR","Update YouTube / source by QR"),modifier=Modifier.fillMaxWidth()) {showYoutubeQRRP61=true}
@@ -297,7 +297,7 @@ internal fun LidomMultiViewPickerRP9(state:AppState,initialTeam:String="",select
     var team by remember(owner,initialTeam) {mutableStateOf(repo.team(initialTeam))}
     var configuring by remember {mutableStateOf(false)}
     if(configuring) LidomSourcesSettings(repo,team?.id.orEmpty(),{configuring=false})
-    else if(team==null) PlayerSideSheet(tr("SplitScreen · equipos LIDOM","SplitScreen · LIDOM teams"),close) {
+    else if(team==null) PlayerSideSheet(tr("Pantalla dividida · equipos LIDOM","SplitScreen · LIDOM teams"),close) {
         item {Text(tr("Elige el equipo y después la transmisión que quieres añadir.","Choose a team, then the broadcast to add."),color=Muted)}
         items(repo.teams,key={it.id}) {club ->FocusButton(club.name,modifier=Modifier.fillMaxWidth()) {team=club}}
     }

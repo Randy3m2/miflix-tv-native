@@ -94,8 +94,8 @@ internal fun AssistantPanelRP150(state:AppState,close:()->Unit,guest:()->Unit,sh
                     return@launch
                 }
                 if(identifyRequest) {
-                    if(!allowRemote) {message=if(useGemini && configured) tr("Identificando la descripción…","Identifying the description…") else tr("Activa Gemini en Settings → Assistant para identificar por descripción.","Enable Gemini in Settings → Assistant to identify descriptions.");return@launch}
-                    if(!useGemini || !configured || !ai.readyRP154()) {message=tr("Activa Gemini en Settings → Assistant, o espera a que se libere su límite, para identificar por descripción.","Enable Gemini in Settings → Assistant, or wait for its limit to reset, to identify descriptions.");return@launch}
+                    if(!allowRemote) {message=if(useGemini && configured) tr("Identificando la descripción…","Identifying the description…") else tr("Activa Gemini en Ajustes → Asistente para identificar por descripción.","Enable Gemini in Settings → Assistant to identify descriptions.");return@launch}
+                    if(!useGemini || !configured || !ai.readyRP154()) {message=tr("Activa Gemini en Ajustes → Asistente, o espera a que se libere su límite, para identificar por descripción.","Enable Gemini in Settings → Assistant, or wait for its limit to reset, to identify descriptions.");return@launch}
                     val guesses=withContext(Dispatchers.IO) {ai.identifyRP157(text)}
                     val matches=AssistantCatalogRP157.identify(state.tmdb,guesses)
                     ensureActive();if(generation!=requestGeneration || state.localExtrasScope()!=owner) return@launch
@@ -139,7 +139,7 @@ internal fun AssistantPanelRP150(state:AppState,close:()->Unit,guest:()->Unit,sh
                             val comedy=state.assistantRP150.picks(owner,AssistantPlanRP150(genres=listOf(35),minutes=nightLimit),emptyList(),emptyMap()).firstOrNull()
                             val thriller=state.assistantRP150.picks(owner,AssistantPlanRP150(genres=listOf(53),minutes=nightLimit),emptyList(),emptyMap()).firstOrNull {it.item.cloudId!=comedy?.item?.cloudId}
                             ensureActive();if(generation!=requestGeneration || state.localExtrasScope()!=owner) return@launch
-                            picks=listOfNotNull(comedy,thriller);contextPicks=picks;message=tr("Comedia y thriller · duración total: ","Comedy and thriller · total runtime: ")+picks.sumOf {it.minutes}+" min";return@launch
+                            picks=listOfNotNull(comedy,thriller);contextPicks=picks;message=tr("Comedia y suspenso · duración total: ","Comedy and thriller · total runtime: ")+picks.sumOf {it.minutes}+" min";return@launch
                         }
                         else -> {appCommand=command;return@launch}
                     }
@@ -221,7 +221,7 @@ internal fun AssistantPanelRP150(state:AppState,close:()->Unit,guest:()->Unit,sh
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         Column(Modifier.fillMaxSize().consumeOpeningPress().background(Color.Black).padding(horizontal=if(sharedQuery!=null) 12.dp else 34.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             if(sharedQuery!=null) Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                Text("✦  BruniO Assistant",color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold)
+                Text(tr("✦  Asistente de BruniO","✦  BruniO Assistant"),color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold)
                 FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     if(!state.kidsMode && LocalGuestExitRP150.current==null) AssistantActionRP152(tr("Invitado","Guest"),"friends") {if(state.prepareGuestRP150()) guest()}
                     AssistantActionRP152(tr("Búsqueda normal","Title search")) {close()}
@@ -229,11 +229,11 @@ internal fun AssistantPanelRP150(state:AppState,close:()->Unit,guest:()->Unit,sh
             } else {
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically) {
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
-                    Text("✦  BruniO Assistant",color=Color.White,fontSize=29.sp,fontWeight=FontWeight.Bold)
+                    Text(tr("✦  Asistente de BruniO","✦  BruniO Assistant"),color=Color.White,fontSize=29.sp,fontWeight=FontWeight.Bold)
                     Text(tr("Menos buscar. Más descubrir.","Less searching. More discovering."),color=Color(0xffbcb4cf),fontSize=13.sp)
                 }
                 Text(if(useGemini && configured) "GEMINI" else tr("EN TU TV","ON YOUR TV"),color=Color(0xffc8adff),fontSize=9.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(end=8.dp))
-                if(!state.kidsMode && LocalGuestExitRP150.current==null) AssistantActionRP152(tr("Invitado","Guest"),"friends") {if(state.prepareGuestRP150()) guest() else message=tr("Cierra el reproductor y sal del Party para entrar como invitado.","Close playback and leave the Party to enter guest mode.")}
+                if(!state.kidsMode && LocalGuestExitRP150.current==null) AssistantActionRP152(tr("Invitado","Guest"),"friends") {if(state.prepareGuestRP150()) guest() else message=tr("Cierra el reproductor y sal de la sala para entrar como invitado.","Close playback and leave the Party to enter guest mode.")}
                 AssistantActionRP152("×",onClick=close)
             }
             }
@@ -319,8 +319,8 @@ internal fun GeminiSetupRP150(state:AppState,ai:GeminiAssistantRP150,close:()->U
     }
     PlayerMenuDialog(onDismissRequest=close,fullScreen=true) {
         LazyColumn(Modifier.fillMaxSize().consumeOpeningPress().background(Color.Black).padding(28.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-            item(key="assistant-static-rp150-9") {Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {Text("Gemini · Personal API key",color=Color.White,fontSize=26.sp,modifier=Modifier.weight(1f));FocusButton("×",onClick=close)}}
-            item(key="assistant-static-rp150-10") {Text(tr("Opcional. Escanea el QR y pega tu propia clave de Google AI Studio. Usa un proyecto Free Tier sin facturación: BruniO no puede convertir una clave de pago en gratuita. La clave se cifra en este dispositivo y no se sincroniza.","Optional. Scan and paste your own Google AI Studio key. Use a Free Tier project without billing: BruniO cannot make a paid key free. The key is encrypted on this device and never synced."),color=Muted,fontSize=15.sp)}
+            item(key="assistant-static-rp150-9") {Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {Text(tr("Gemini · Clave de API personal","Gemini · Personal API key"),color=Color.White,fontSize=26.sp,modifier=Modifier.weight(1f));FocusButton("×",onClick=close)}}
+            item(key="assistant-static-rp150-10") {Text(tr("Opcional. Escanea el QR y pega tu propia clave de Google AI Studio. Usa un proyecto del nivel gratuito sin facturación: BruniO no puede convertir una clave de pago en gratuita. La clave se cifra en este dispositivo y no se sincroniza.","Optional. Scan and paste your own Google AI Studio key. Use a Free Tier project without billing: BruniO cannot make a paid key free. The key is encrypted on this device and never synced."),color=Muted,fontSize=15.sp)}
             item(key="assistant-static-rp150-11") {Text(tr("Solo se envía la consulta que escribas. Google puede usar solicitudes del nivel gratuito para mejorar sus productos. Límite local: 20 consultas al día, una cada 20 segundos; las cuotas de Google son independientes.","Only your submitted request is sent. Google may use free-tier requests to improve products. Local cap: 20 requests/day, one per 20 seconds; Google quotas are separate."),color=Muted,fontSize=13.sp)}
             if(qr.isNotBlank()) item(key="assistant-static-rp150-12") {QrCode(qr,190.dp)}
             if(status.isNotBlank()) item(key="assistant-static-rp150-13") {Text(status,color=Color.White)}
@@ -356,7 +356,7 @@ private fun AssistantTextQrRP150(state:AppState,received:(String)->Unit,close:()
     PlayerMenuDialog(onDismissRequest=close,fullScreen=true) {
         LazyColumn(Modifier.fillMaxSize().consumeOpeningPress().background(Color.Black).padding(30.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
             item(key="assistant-static-rp150-15") {Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {Text(tr("Escribe o dicta desde tu celular","Type or dictate from your phone"),color=Color.White,fontSize=26.sp,modifier=Modifier.weight(1f));FocusButton("×",onClick=close)}}
-            item(key="assistant-static-rp150-16") {Text(tr("Escanea el QR. Puedes usar el micrófono del teclado del celular. El texto llegará al campo de BruniO Assistant; después cierra este panel y pulsa Buscar. No se consulta Gemini mientras escribes.","Scan the QR and use your phone keyboard microphone if desired. Text fills BruniO Assistant; then close this panel and select Find. Typing never calls Gemini."),color=Muted,fontSize=15.sp)}
+            item(key="assistant-static-rp150-16") {Text(tr("Escanea el QR. Puedes usar el micrófono del teclado del celular. El texto llegará al campo de Asistente de BruniO; después cierra este panel y pulsa Buscar. No se consulta Gemini mientras escribes.","Scan the QR and use your phone keyboard microphone if desired. Text fills BruniO Assistant; then close this panel and select Find. Typing never calls Gemini."),color=Muted,fontSize=15.sp)}
             if(url.isNotBlank()) item(key="assistant-static-rp150-17") {QrCode(url,190.dp)}
             if(status.isNotBlank()) item(key="assistant-static-rp150-18") {Text(status,color=Muted)}
             item(key="assistant-static-rp150-19") {FocusButton(tr("Listo · volver a mi consulta","Done · back to my request"),onClick=close)}

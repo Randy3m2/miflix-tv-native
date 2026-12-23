@@ -46,7 +46,11 @@ internal object TvHomeRP167 {
     var id=channel(c,role)
     if(id>=0 && runCatching {helper.getPreviewChannel(id)}.getOrNull()==null)id=-1
     if(id<0) {
-     val title=when(role){"continue"->"Continue Watching";"list"->"My List";else->"Recommended"}
+     val title=when(role){
+         "continue"->com.miflix.native2.ui.tr("Seguir viendo","Continue Watching")
+         "list"->com.miflix.native2.ui.tr("Mi lista","My List")
+         else->com.miflix.native2.ui.tr("Recomendaciones","Recommended")
+     }
      val logo=BitmapFactory.decodeResource(c.resources,R.drawable.brunio_icon)
      id=helper.publishChannel(PreviewChannel.Builder().setDisplayName("BruniO · $title").setDescription(name).setAppLinkIntentUri(Uri.parse(intent(c,role=role))).setLogo(logo).build())
      if(id<0)continue

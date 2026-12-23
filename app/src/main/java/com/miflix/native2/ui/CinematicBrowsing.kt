@@ -361,7 +361,7 @@ internal fun CinematicSearchScreen(state: AppState,onBack: () -> Unit,initialAi:
                                 SearchKey("QR",Modifier.weight(1f)) {phoneKeyboardRP136=!phoneKeyboardRP136}
                             }
                             if(state.assistantEnabledRP155 && !state.kidsMode && !easySearchRP80) {
-                                SearchKey("✦ Assistant",Modifier.fillMaxWidth(),selected=aiMode) {
+                                SearchKey(tr("✦ Asistente","✦ Assistant"),Modifier.fillMaxWidth(),selected=aiMode) {
                                     if(aiMode) leaveAssistantRP160() else {normalQueryRP160=query;aiMode=true}
                                 }
                             }

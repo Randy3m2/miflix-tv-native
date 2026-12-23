@@ -12,7 +12,7 @@ internal fun TasteTuning(state:AppState,item:MediaSummary,close:()->Unit) {
     var traits by remember(item.cloudId) {mutableStateOf(state.tasteAspects(item))}
     var working by remember {mutableStateOf(false)}
     PlayerSideSheet(tr("¿Qué te gustó?","What did you love?"),close) {
-        item {CinemaBanner("BRUNIO · TASTE LAB",item.title,tr("Cuéntanos qué se quedó contigo.","Tell us what stayed with you."))}
+        item {CinemaBanner(tr("BRUNIO · TUS PREFERENCIAS","BRUNIO · TASTE LAB"),item.title,tr("Cuéntanos qué se quedó contigo.","Tell us what stayed with you."))}
         items(listOf("plot" to tr("Trama y temas","Plot & themes"),"pace" to tr("Ritmo · temas similares","Pacing · similar themes"),"visual" to tr("Fotografía","Cinematography"),"acting" to tr("Actuaciones","Performances"),"ending" to tr("Giros / finales · temas similares","Twists / endings · similar themes"))) {(id,label) ->
             FeatureActionCard(label,if(id in traits) tr("Guardado en tus preferencias","Saved in your taste profile") else tr("Seleccionar este aspecto","Choose this aspect"),if(id in traits) "✓" else "◇") {traits=if(id in traits) traits-id else traits+id;state.saveTasteAspects(item,traits)}
         }

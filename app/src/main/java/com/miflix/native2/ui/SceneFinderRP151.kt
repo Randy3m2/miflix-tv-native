@@ -54,7 +54,7 @@ internal fun SceneFinderRP151(state:AppState,close:()->Unit) {
     }
     PlayerMenuDialog(onDismissRequest=close,fullScreen=true) {
         Column(Modifier.fillMaxSize().background(Bg).padding(28.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {Text("✦ Scene Finder",fontSize=28.sp,color=Color.White);FocusButton("×",onClick=close)}
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {Text(tr("✦ Buscador de escenas","✦ Scene Finder"),fontSize=28.sp,color=Color.White);FocusButton("×",onClick=close)}
             Text(tr("Encuentra episodios por sus títulos y sinopsis. No analiza el vídeo ni inventa minutos.","Find episodes by their titles and synopses. Does not analyze video or invent timestamps."),color=Muted,fontSize=13.sp)
             Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                 BasicTextField(series,{if(!busy) {series=it.take(120);selected=null;shows=emptyList();results=emptyList()}},textStyle=androidx.compose.ui.text.TextStyle(color=Color.White,fontSize=18.sp),cursorBrush=SolidColor(Accent),modifier=Modifier.weight(1f).background(Panel,RoundedCornerShape(12.dp)).padding(14.dp))

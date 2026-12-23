@@ -43,7 +43,7 @@ internal fun AssistantCommandPanelRP155(state:AppState,command:AssistantCommandR
                 AssistantLiveCatalogRP155.play(state,rows.single());state.assistantQueryRP156=null;close();return@LaunchedEffect
             }
             message=answer.second.ifBlank {if(rows.isEmpty()) tr("No encontré ese canal en tus fuentes configuradas.","That channel was not found in your configured sources.") else tr("Selecciona la opción que quieres reproducir.","Select the option you want to play.")}
-        } catch(e:CancellationException) {throw e} catch(_:Exception) {message=tr("No se pudo consultar la fuente. Revisa Live TV.","Could not query the source. Check Live TV.")} finally {busy=false}
+        } catch(e:CancellationException) {throw e} catch(_:Exception) {message=tr("No se pudo consultar la fuente. Revisa TV en vivo.","Could not query the source. Check Live TV.")} finally {busy=false}
     }
     if(calendar) CalendarDialog(state) {calendar=false}
     if(queue) QueueDialog(state) {queue=false}
@@ -57,11 +57,11 @@ internal fun AssistantCommandPanelRP155(state:AppState,command:AssistantCommandR
             }
             AssistantActionRP155.HELP -> {
                 Text(tr("Puedo abrir las secciones de la app, buscar canales y juegos en vivo, mostrar posiciones, guardar recordatorios, buscar por actor o director, identificar películas y episodios por descripción, recomendar algo parecido, afinar resultados y comparar sin spoilers.","I can open app sections, find channels and live games, show standings, save reminders, search by actor or director, identify movies and episodes from descriptions, find similar titles, refine results and compare without spoilers."),color=Muted,fontSize=14.sp)
-                listOf("Pon el juego de Lakers que está now","Abre la tabla de posiciones de LIDOM","Pon un recordatorio para Vision Quest el viernes","Algo como Interstellar, pero más corto","Esas no, algo más reciente","Compara estas tres sin spoilers","Abre mi lista","Pon subtítulos en español").forEach {Text("• $it",color=Color.White,fontSize=13.sp)}
+                listOf(tr("Pon el partido de los Lakers que está en vivo","Pon el partido de los Lakers que está en vivo"),"Abre la tabla de posiciones de LIDOM","Pon un recordatorio para Vision Quest el viernes","Algo como Interstellar, pero más corto","Esas no, algo más reciente","Compara estas tres sin spoilers","Abre mi lista","Pon subtítulos en español").forEach {Text("• $it",color=Color.White,fontSize=13.sp)}
             }
             AssistantActionRP155.CHANNEL,AssistantActionRP155.GAME -> {
                 rows.forEach {row ->AssistantActionRP152(tr("Reproducir: ","Play: ")+row.channel.name,"play",modifier=Modifier.fillMaxWidth()) {runAction {AssistantLiveCatalogRP155.play(state,row);close()}}}
-                AssistantActionRP152(tr("Ver Live TV","Open Live TV")) {state.screen=Screen.LIVE_TV;close()}
+                AssistantActionRP152(tr("Ver TV en vivo","Open Live TV")) {state.screen=Screen.LIVE_TV;close()}
             }
             AssistantActionRP155.STANDINGS -> {
                 AssistantActionRP152(tr("Abrir posiciones · ","Open standings · ")+command.target) {state.assistantLeagueRP156=command.target;state.normalLiveEntryRP85=false;state.screen=Screen.LIVE_TV;close()}

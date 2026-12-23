@@ -54,6 +54,6 @@ internal object LiveHubPlaybackRP41 {
         }
         val initialGroup=com.miflix.native2.data.FinalPlaylistRP97.initialGroup(com.miflix.native2.data.FinalCatalogRP97.rows())
         (rows.firstOrNull {it.category==initialGroup} ?: rows.firstOrNull())?.let {if(openCustom(it)) return}
-        if(current()) error("No playable TV channel")
+        if(current()) error(tr("No hay canales disponibles para reproducir","No playable TV channel"))
     }
 }

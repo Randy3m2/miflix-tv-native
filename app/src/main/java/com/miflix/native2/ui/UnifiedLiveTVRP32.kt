@@ -122,7 +122,7 @@ internal fun UnifiedLiveTVRP32(state:AppState,modifier:Modifier=Modifier) {
     }
     fun openChannel(entry:TVChannelRP32) {
         if(busy) return
-        if(state.partyRole==PartyRole.GUEST) {message=tr("El host elige el canal.","The host chooses the channel.");return}
+        if(state.partyRole==PartyRole.GUEST) {message=tr("El anfitrión elige el canal.","The host chooses the channel.");return}
         if(entry.provider==CustomChannelsRP45.provider) {
             CustomChannelsRP45.findRP48(context,ownerRP46,entry.channel.id)?.let {channel ->if(!state.kidsMode) {
                 active.firstOrNull()?.let {g ->LiveChannelNavigationRP40.save(state,LiveBrowseSnapshotRP40(

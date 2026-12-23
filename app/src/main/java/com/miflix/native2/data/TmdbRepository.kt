@@ -903,7 +903,7 @@ class TmdbRepository internal constructor(var token:String,private val fetchRP14
             EpisodeSummary(
                 season = season,
                 episode = x.optInt("episode_number", i + 1),
-                title = x.optString("name", "Episode ${i + 1}"),
+                title = x.optString("name", (if(language.startsWith("es")) "Episodio ${i + 1}" else "Episode ${i + 1}")),
                 overview = x.optString("overview"),
                 still = image(x.optString("still_path"), "w500"),
                 rating = x.optDouble("vote_average", 0.0),
@@ -1118,7 +1118,7 @@ class TmdbRepository internal constructor(var token:String,private val fetchRP14
         return MediaSummary(
             id = x.optInt("id"),
             type = type,
-            title = title.ifBlank { "Untitled" },
+            title = title.ifBlank { if(language.startsWith("es")) "Sin título" else "Untitled" },
             overview = x.optString("overview"),
             backdrop = image(x.optString("backdrop_path"), "w1280"),
             poster = image(x.optString("poster_path"), "w500"),

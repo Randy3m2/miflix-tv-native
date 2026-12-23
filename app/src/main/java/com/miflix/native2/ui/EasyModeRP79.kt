@@ -59,7 +59,7 @@ internal fun EasyNavigationRP79(state:AppState,onMoveDown:()->Unit={}) {
             Screen.MY_LIST to tr("Mi lista","My List")).forEach {(screen,label) ->
             FocusButton(label,primary=state.screen==screen,horizontalPadding=16.dp) {state.screen=screen}
         }
-        FocusButton("Live TV",primary=state.screen==Screen.LIVE_TV && !state.easyMlbRP80,horizontalPadding=16.dp) {
+        FocusButton(tr("TV en vivo","Live TV"),primary=state.screen==Screen.LIVE_TV && !state.easyMlbRP80,horizontalPadding=16.dp) {
             state.easyMlbRP80=false;state.liveAutoEntryRP83=true;state.screen=Screen.LIVE_TV
         }
         FocusButton("MLB",primary=state.screen==Screen.LIVE_TV && state.easyMlbRP80,horizontalPadding=16.dp) {

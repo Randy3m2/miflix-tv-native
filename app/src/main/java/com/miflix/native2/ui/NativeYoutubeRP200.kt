@@ -324,7 +324,7 @@ internal fun NativeYoutubeRP200(
                 FocusButton(if(paused) "▶" else "Ⅱ") {paused=!paused;controls=true}
                 FocusButton("−10s") {player.seekTo((player.currentPosition-10000).coerceAtLeast(0));controls=true}
                 FocusButton("+10s") {player.seekTo((player.currentPosition+10000).coerceAtMost(player.duration.coerceAtLeast(0)));controls=true}
-                if(onSplitView!=null) FocusButton("Split View",modifier=Modifier
+                if(onSplitView!=null) FocusButton(tr("Pantalla dividida","Split View"),modifier=Modifier
                     .focusRequester(splitFocus).focusProperties { up=focus },onClick=onSplitView)
                 FocusButton(tr("Cerrar","Close"),onClick=close)
             }

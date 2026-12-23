@@ -30,12 +30,12 @@ import kotlinx.coroutines.*
  var enabled by remember {mutableStateOf(TvHomeRP167.enabled(context))}
  var message by remember {mutableStateOf("")}
  SettingsSectionCard {
-  Text("Android TV Home",color=androidx.compose.ui.graphics.Color.White)
-  if(!TvHomeRP167.supported(context)) Text(tr("Este launcher no ofrece los canales de Android TV. El launcher oficial de Fire TV requiere la integración de catálogo de Amazon.","This launcher does not expose Android TV channels. The stock Fire TV launcher requires Amazon catalog integration."),color=Muted)
+  Text(tr("Inicio de Android TV","Android TV Home"),color=androidx.compose.ui.graphics.Color.White)
+  if(!TvHomeRP167.supported(context)) Text(tr("Esta pantalla de inicio no ofrece los canales de Android TV. La pantalla de inicio oficial de Fire TV requiere la integración de catálogo de Amazon.","This launcher does not expose Android TV channels. The stock Fire TV launcher requires Amazon catalog integration."),color=Muted)
   else {
-   FocusButton(tr("Filas de BruniO: ","BruniO rows: ")+if(enabled) "ON" else "OFF") {enabled=!enabled;TvHomeRP167.setEnabled(context,enabled);state.launch {if(enabled) state.syncTvHomeRP167(context) else TvHomeRP167.clear(context)}}
-   for((role,title) in listOf("continue" to "Continue Watching","list" to "My List","recommendations" to "Recommendations")) FocusButton(tr("Mostrar ","Show ")+title) {if(!TvHomeRP167.requestVisible(context,role)) message=tr("Actualiza las filas y habilítalas desde Personalizar canales en el Home de tu TV.","Refresh the rows and enable them under Customize channels on your TV Home.")}
-   FocusButton(tr("Actualizar filas","Refresh rows")) {state.launch {state.syncTvHomeRP167(context);message=tr("Filas actualizadas. El launcher controla su visibilidad.","Rows updated. The launcher controls their visibility.")}}
+   FocusButton(tr("Filas de BruniO: ","BruniO rows: ")+if(enabled) tr("Activado","ON") else tr("Desactivado","OFF")) {enabled=!enabled;TvHomeRP167.setEnabled(context,enabled);state.launch {if(enabled) state.syncTvHomeRP167(context) else TvHomeRP167.clear(context)}}
+   for((role,title) in listOf("continue" to tr("Seguir viendo","Continue Watching"),"list" to tr("Mi lista","My List"),"recommendations" to tr("Recomendaciones","Recommendations"))) FocusButton(tr("Mostrar ","Show ")+title) {if(!TvHomeRP167.requestVisible(context,role)) message=tr("Actualiza las filas y habilítalas desde Personalizar canales en la pantalla de inicio de tu TV.","Refresh the rows and enable them under Customize channels on your TV Home.")}
+   FocusButton(tr("Actualizar filas","Refresh rows")) {state.launch {state.syncTvHomeRP167(context);message=tr("Filas actualizadas. La pantalla de inicio controla su visibilidad.","Rows updated. The launcher controls their visibility.")}}
   }
   if(message.isNotBlank())Text(message,color=Muted)
  }

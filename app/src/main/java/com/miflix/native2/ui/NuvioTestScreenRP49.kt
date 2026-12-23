@@ -98,7 +98,7 @@ internal fun NuvioTestScreenRP49(state:AppState,modifier:Modifier) {
             if(message.isNotBlank()) {Text(message,color=Muted,fontSize=13.sp);FocusButton(tr("Reintentar","Retry")) {retry++}}
             LazyVerticalGrid(GridCells.Adaptive(240.dp),Modifier.weight(1f),horizontalArrangement=Arrangement.spacedBy(14.dp),verticalArrangement=Arrangement.spacedBy(14.dp),contentPadding=PaddingValues(6.dp,6.dp,6.dp,24.dp)) {
                 items(rows,key={it.type+":"+it.id}) {channel ->HubEventCardRP41(channel.name,channel.poster,channel.description) {
-                    if(state.partyRole==PartyRole.GUEST) message=tr("El host elige el contenido.","The host chooses the content.")
+                    if(state.partyRole==PartyRole.GUEST) message=tr("El anfitrión elige el contenido.","The host chooses the content.")
                     else if(!state.kidsMode) pending=channel
                 }}
                 if(!loading && rows.isEmpty() && message.isBlank()) item(span={GridItemSpan(maxLineSpan)}) {Text(tr("No hay repeticiones en esta categoría.","No replays in this category."),color=Muted)}

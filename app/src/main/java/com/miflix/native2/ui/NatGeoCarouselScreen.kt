@@ -203,6 +203,7 @@ internal fun ContentCarouselRow(
     val publishFocus = LocalPosterFocusRP200.current
     val currentTitle by rememberUpdatedState(selected)
     BoxWithConstraints(modifier.fillMaxWidth()) {
+        val railWidth=maxWidth
         val cardHeight = if(artHeight != Dp.Unspecified) artHeight else (maxWidth * .28125f).coerceAtMost(260.dp)
         val cardWidth = minOf(maxWidth * .50f, cardHeight / .5625f)
         val shape = RoundedCornerShape(15.dp)
@@ -251,8 +252,8 @@ internal fun ContentCarouselRow(
             if(eyebrow!=null) Text(eyebrow,color=Accent,fontSize=11.sp,fontWeight=FontWeight.Bold)
             if(title.isNotBlank()) Text(title,color=Color.White,fontSize=if(compact) 18.sp else 22.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
             if(compact) {
-                val columns=compactColumnsRP264(maxWidth.value)
-                val cell=(maxWidth-8.dp*(columns-1))/columns
+                val columns=compactColumnsRP264(railWidth.value)
+                val cell=(railWidth-8.dp*(columns-1))/columns
                 val slot=compactStartRP264(index,columns,rowTitles.size,loadMore!=null || waiting)
                 val grid=rememberLazyListState(initialFirstVisibleItemIndex=slot)
                 LaunchedEffect(slot,index,rowTitles.size) {grid.scrollToItem(slot)}

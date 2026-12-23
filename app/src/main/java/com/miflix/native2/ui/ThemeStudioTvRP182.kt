@@ -37,13 +37,13 @@ internal fun ThemeStudioTvRP182(state:AppState,close:()->Unit) {
         Column(Modifier.fillMaxWidth(.92f).fillMaxHeight(.92f).background(Bg,RoundedCornerShape(20.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Theme Studio",color=Color.White,fontSize=26.sp,fontWeight=FontWeight.Bold)
+                    Text(tr("Estudio de temas","Theme Studio"),color=Color.White,fontSize=26.sp,fontWeight=FontWeight.Bold)
                     Text(tr("Colores suaves, botones limpios y espacio para tus historias.","Soft colors, clean buttons and room for your stories."),color=Muted,fontSize=13.sp)
                 }
                 FocusButton("×",onClick=close)
             }
             val active=ThemeStudioRP173.presets.firstOrNull {it.id==ThemeRuntimeRP177.id}
-            Text(tr("Activo: ","Active: ")+(active?.title ?: "BruniO"),color=Accent,fontSize=15.sp)
+            Text(tr("Activo: ","Active: ")+(active?.let {nameRP264(it.id,it.title)} ?: "BruniO"),color=Accent,fontSize=15.sp)
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val tileHeight=(maxHeight-12.dp)/2
             LazyVerticalGrid(GridCells.Fixed(3),modifier=Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp),userScrollEnabled=false) {
@@ -58,7 +58,7 @@ internal fun ThemeStudioTvRP182(state:AppState,close:()->Unit) {
                         .border(if(focused) 3.dp else 1.dp,if(focused || selected) Color(preset.focus) else Color(preset.primary).copy(alpha=.6f),shape)
                         .padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                         ThemeSwatchRP185(preset,Modifier.fillMaxWidth().weight(1f))
-                        Text(preset.title,color=Color.White,fontSize=15.sp,fontWeight=FontWeight.Bold,maxLines=1)
+                        Text(nameRP264(preset.id,preset.title),color=Color.White,fontSize=15.sp,fontWeight=FontWeight.Bold,maxLines=1)
                         Text(tr(preset.atmosphere.substringBefore(" · "),preset.atmosphere.substringAfter(" · ")),color=Color(preset.secondary),fontSize=11.sp,maxLines=1)
                     }
                 }
@@ -84,7 +84,7 @@ internal fun AccentColorTvRP182(state:AppState,close:()->Unit) {
                 if(color.matches(Regex("#[0-9a-fA-F]{6}"))) state.saveFocusColor(android.graphics.Color.parseColor(color))
             }
             Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                listOf(0xFFFFFFFF to "White",0xFFB792FF to "Purple",0xFF65BFFF to "Blue",0xFF66E6A0 to "Green",0xFFFFBB66 to "Amber",0xFFFF8FB6 to "Rose").chunked(3).forEach {colors ->
+                listOf(0xFFFFFFFF to tr("Blanco","White"),0xFFB792FF to tr("Morado","Purple"),0xFF65BFFF to tr("Azul","Blue"),0xFF66E6A0 to tr("Verde","Green"),0xFFFFBB66 to tr("Ámbar","Amber"),0xFFFF8FB6 to tr("Rosa","Rose")).chunked(3).forEach {colors ->
                     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         colors.forEach {(value,label)->FocusButton(label) {state.saveFocusColor(value.toInt())}}
                     }
@@ -93,4 +93,15 @@ internal fun AccentColorTvRP182(state:AppState,close:()->Unit) {
             FocusButton(tr("Cerrar","Close"),onClick=close)
         }
     }
+}
+
+private fun nameRP264(id:String,title:String)=when(id) {
+    "default" -> tr("Predeterminado · BruniO",title)
+    "sand" -> tr("Arena",title)
+    "christmas" -> tr("Navidad",title)
+    "summer" -> tr("Verano",title)
+    "storm" -> tr("Tormenta",title)
+    "nature" -> tr("Naturaleza",title)
+    "sea" -> tr("Mar",title)
+    else -> title
 }

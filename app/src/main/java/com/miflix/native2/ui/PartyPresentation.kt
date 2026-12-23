@@ -90,7 +90,7 @@ internal fun PlayerSideSheet(title: String,close: () -> Unit,resetKey:Any?=null,
 @Composable
 internal fun PartyCode(code: String) {
     Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        Text(tr("Código del party","Party code"),color=Muted,fontSize=13.sp)
+        Text(tr("Código de la sala","Party code"),color=Muted,fontSize=13.sp)
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
             code.take(6).forEach {digit ->
                 Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally) {
@@ -127,7 +127,7 @@ internal fun PartyMembersOverlay(state: AppState,modifier: Modifier=Modifier,pla
     val members=state.partyMembers.sortedWith(compareBy<com.miflix.native2.data.SocialPerson> {it.id!=state.watchParty?.hostUserId}.thenBy {it.nickname}).ifEmpty {
         listOf(com.miflix.native2.data.SocialPerson(state.session?.userId.orEmpty(),state.nickname.ifBlank {state.activeProfile.name},state.activeProfile.avatarValue))
     }
-    Row(modifier.semantics {contentDescription=tr("Participantes del party","Party members")}
+    Row(modifier.semantics {contentDescription=tr("Participantes de la sala","Party members")}
         .contentFocusBorder(24.dp).tvClick(onOpen).clickable(onClick=onOpen).padding(5.dp),
         horizontalArrangement=Arrangement.spacedBy((-6).dp),verticalAlignment=Alignment.CenterVertically) {
         members.take(5).forEach {member ->
@@ -159,10 +159,10 @@ internal fun PartyRoomSheet(state: AppState,onCreate: () -> Unit,onRefreshReques
     LaunchedEffect(state.session?.userId) {state.refreshFriendsTab()}
     val room=state.watchParty
     val host=state.partyRole==PartyRole.HOST
-    PlayerSideSheet(tr("Amigos y Party","Friends & Party"),close) {
+    PlayerSideSheet(tr("Amigos y Sala","Friends & Party"),close) {
         if(room==null) {
-            item {Text(tr("Crea un party con lo que estás viendo.","Start a party with what you are watching."),color=Muted)}
-            item {FocusButton(tr("Crear party","Create party"),primary=true,modifier=Modifier.fillMaxWidth(),onClick=onCreate)}
+            item {Text(tr("Crea una sala con lo que estás viendo.","Start a party with what you are watching."),color=Muted)}
+            item {FocusButton(tr("Crear sala","Create party"),primary=true,modifier=Modifier.fillMaxWidth(),onClick=onCreate)}
         } else {
             item {PartyCode(room.roomCode)}
             item {FocusButton(tr("Votar qué ver","Vote on what to watch"),primary=true,modifier=Modifier.fillMaxWidth()) {votingRP151=true}}
@@ -175,9 +175,9 @@ internal fun PartyRoomSheet(state: AppState,onCreate: () -> Unit,onRefreshReques
             }
             if(current!=null && host && state.screen==Screen.PLAYER && (current.item.cloudId!=room.cloudId || current.season!=room.season || current.episode!=room.episode)) item {
                 val label=current.item.title+if(current.season>0) " · S${current.season} E${current.episode}" else ""
-                FocusButton(tr("Cambiar el party a ","Switch party to ")+label,primary=true,modifier=Modifier.fillMaxWidth(),onClick=onSwitchCurrent)
+                FocusButton(tr("Cambiar la sala a ","Switch party to ")+label,primary=true,modifier=Modifier.fillMaxWidth(),onClick=onSwitchCurrent)
             }
-            if(current!=null && (!host || current.item.cloudId!=room.cloudId || current.season!=room.season || current.episode!=room.episode)) item {FocusButton(tr("Ver con el party","Watch with the party"),primary=true,modifier=Modifier.fillMaxWidth(),onClick=onWatchParty)}
+            if(current!=null && (!host || current.item.cloudId!=room.cloudId || current.season!=room.season || current.episode!=room.episode)) item {FocusButton(tr("Ver con la sala","Watch with the party"),primary=true,modifier=Modifier.fillMaxWidth(),onClick=onWatchParty)}
             item {Text("${state.partyMembers.size.coerceAtLeast(1)} "+tr("participantes","members"),color=Muted,fontSize=12.sp)}
             items(state.partyMembers.sortedWith(compareBy<com.miflix.native2.data.SocialPerson> {it.id!=room.hostUserId}.thenBy {it.nickname}),key={it.id}) {member ->
                 Row(Modifier.fillMaxWidth().background(Color(0xFF0A0A10),RoundedCornerShape(28.dp)).padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -193,12 +193,12 @@ internal fun PartyRoomSheet(state: AppState,onCreate: () -> Unit,onRefreshReques
             if(host) item {
                 Column(Modifier.fillMaxWidth().background(Color(0xFF101014),RoundedCornerShape(20.dp)).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Text(tr("Juntos otra vez","Back together"),color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Bold)
-                    Text(tr("Trae a tu amigo al contenido y al momento del party.","Bring your friend back to the party's content and timeline."),color=Muted,fontSize=13.sp)
+                    Text(tr("Trae a tu amigo al contenido y al momento de la sala.","Bring your friend back to the party's content and timeline."),color=Muted,fontSize=13.sp)
                     FocusButton(tr("Traer un amigo de vuelta","Bring friend BACK to the party"),modifier=Modifier.fillMaxWidth()) {bringBack=true}
                 }
             }
             if(host) {
-                item {PartyToggle(tr("Solo yo controlo el party","Only I control party playback"),tr("Los invitados pueden pausar localmente y volver a sincronizarse.","Guests can pause locally and rejoin the host timeline."),room.hostOnlyControls,!state.partyOptionsBusy) {
+                item {PartyToggle(tr("Solo yo controlo la sala","Only I control party playback"),tr("Los invitados pueden pausar localmente y volver a sincronizarse.","Guests can pause locally and rejoin the host timeline."),room.hostOnlyControls,!state.partyOptionsBusy) {
                     state.launch {state.socialAction {state.configureParty(hostOnly=!room.hostOnlyControls)}}
                 }}
                 item {PartyToggle(tr("Compartir mi enlace","Share my stream"),tr("Tus invitados pueden usar tu fuente en vez de elegir otra.","Guests can use your source instead of choosing their own."),room.shareStream,!state.partyOptionsBusy) {
@@ -206,15 +206,15 @@ internal fun PartyRoomSheet(state: AppState,onCreate: () -> Unit,onRefreshReques
                 }}
             }
             if(room.sourceName.isNotBlank()) item {
-                Text(tr("Fuente del host","Host source"),color=Muted,fontSize=12.sp)
+                Text(tr("Fuente del anfitrión","Host source"),color=Muted,fontSize=12.sp)
                 Text(room.sourceName,color=Color.White,fontSize=15.sp,maxLines=2)
                 if(room.sourceSize>0) Text(String.format(java.util.Locale.US,"%.2f GiB",room.sourceSize/1073741824.0),color=Muted,fontSize=12.sp)
             }
-            if(!host && room.shareStream) item {FocusButton(tr("Usar fuente del party","Use party source"),primary=true,modifier=Modifier.fillMaxWidth()) {state.launch {state.socialAction {state.usePartySource();close()}}}}
+            if(!host && room.shareStream) item {FocusButton(tr("Usar fuente de la sala","Use party source"),primary=true,modifier=Modifier.fillMaxWidth()) {state.launch {state.socialAction {state.usePartySource();close()}}}}
             item {Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                 FocusButton(tr("Chat","Chat")) {chat=true};FocusButton(tr("Reacciones","Reactions")) {reactions=true}
             }}
-            item {FocusButton(if(host) tr("Terminar para todos","End for everyone") else tr("Salir del party","Leave party"),destructive=true,modifier=Modifier.fillMaxWidth()) {state.launch {state.leaveWatchParty();close()}}}
+            item {FocusButton(if(host) tr("Terminar para todos","End for everyone") else tr("Salir de la sala","Leave party"),destructive=true,modifier=Modifier.fillMaxWidth()) {state.launch {state.leaveWatchParty();close()}}}
         }
         item {FocusButton(if(state.accessRequestsLoading) tr("Consultando…","Checking…") else tr("Actualizar solicitudes","Refresh requests"),modifier=Modifier.fillMaxWidth()) {if(!state.accessRequestsLoading) onRefreshRequests()}}
         item {Text(tr("Amigos","Friends"),color=Color.White,fontSize=19.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=6.dp))}
@@ -236,10 +236,10 @@ internal fun PartyRoomSheet(state: AppState,onCreate: () -> Unit,onRefreshReques
         state.error?.let {message -> item {Text(message,color=Color(0xFFFFC6C6),fontSize=12.sp)}}
     }
     selectedFriend?.let {friend -> FriendActionsDialog(state,friend,close={selectedFriend=null},onContentOpened={selectedFriend=null;close()})}
-    if(qr && room!=null) PlayerSideSheet(tr("Invitar al party","Invite to party"),{qr=false}) {
+    if(qr && room!=null) PlayerSideSheet(tr("Invitar a la sala","Invite to party"),{qr=false}) {
         item {PartyCode(room.roomCode)}
         item {Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center) {QrCode(partyJoinUrl(room.roomCode),190.dp)}}
-        item {Text(tr("Escanea para ver el contenido y solicitar acceso. El host aprueba las nuevas solicitudes.","Scan to see the title and request access. The host approves new requests."),color=Muted,fontSize=14.sp)}
+        item {Text(tr("Escanea para ver el contenido y solicitar acceso. El anfitrión aprueba las nuevas solicitudes.","Scan to see the title and request access. The host approves new requests."),color=Muted,fontSize=14.sp)}
         item {Text(partyJoinUrl(room.roomCode),color=Color.White,fontSize=12.sp)}
     }
     if(invite && room!=null) PlayerSideSheet(tr("Invitar un amigo","Invite a friend"),{invite=false}) {
@@ -250,9 +250,9 @@ internal fun PartyRoomSheet(state: AppState,onCreate: () -> Unit,onRefreshReques
                 if(friend.id !in sent) state.launch {state.socialAction {state.inviteToParty(friend.id);sent.add(friend.id)}}
             }
         }
-        item {Text(tr("La invitación aparece cuando tu amigo actualiza Friends. Invitarlo autoriza su entrada.","Your friend sees the invitation when they refresh Friends. Inviting them approves their entry."),color=Muted,fontSize=12.sp)}
+        item {Text(tr("La invitación aparece cuando tu amigo actualiza Amigos. Invitarlo autoriza su entrada.","Your friend sees the invitation when they refresh Friends. Inviting them approves their entry."),color=Muted,fontSize=12.sp)}
     }
-    if(bringBack && room!=null && host) PlayerSideSheet(tr("Volver al party","Back to the party"),{bringBack=false}) {
+    if(bringBack && room!=null && host) PlayerSideSheet(tr("Volver a la sala","Back to the party"),{bringBack=false}) {
         val candidates=(state.partyMembers+state.recentPartyMembersRP88+
             state.friendActivity.map {com.miflix.native2.data.SocialPerson(it.id,it.nickname,it.avatar)})
             .distinctBy {it.id}.filter {it.id!=room.hostUserId}
@@ -263,7 +263,7 @@ internal fun PartyRoomSheet(state: AppState,onCreate: () -> Unit,onRefreshReques
                     ProfileAvatar(Profile(friend.id,friend.nickname,friend.avatar),Modifier.size(40.dp))
                     Column(Modifier.weight(1f)) {
                         Text(friend.nickname,color=Color.White,fontSize=18.sp,fontWeight=FontWeight.Bold)
-                        Text(if(state.partyMembers.any {it.id==friend.id}) tr("Sincronizar con el host","Sync with the host") else tr("Invitar a volver","Invite back"),color=Muted,fontSize=12.sp)
+                        Text(if(state.partyMembers.any {it.id==friend.id}) tr("Sincronizar con el anfitrión","Sync with the host") else tr("Invitar a volver","Invite back"),color=Muted,fontSize=12.sp)
                     }
                 }
                 FocusButton(if(state.partyReturnBusyRP88) tr("Enviando…","Sending…") else tr("Traer de vuelta","Bring back"),modifier=Modifier.fillMaxWidth()) {
@@ -271,12 +271,12 @@ internal fun PartyRoomSheet(state: AppState,onCreate: () -> Unit,onRefreshReques
                 }
             }
         }
-        item {Text(tr("Si ya salió del party, recibirá una nueva invitación.","If they left the party, they will receive a new invitation."),color=Muted,fontSize=12.sp)}
+        item {Text(tr("Si ya salió de la sala, recibirá una nueva invitación.","If they left the party, they will receive a new invitation."),color=Muted,fontSize=12.sp)}
         if(state.partyStatus.isNotBlank()) item {Text(state.partyStatus,color=Color.White,fontSize=13.sp)}
     }
     if(confirmShare) PlayerSideSheet(tr("Compartir mi enlace","Share my stream"),{confirmShare=false}) {
         item {Text(tr("El enlace puede incluir acceso de tu proveedor/debrid. Solo los miembros admitidos lo recibirán. Podrían copiarlo mientras sea válido.","The link may include access to your provider/debrid account. Only admitted members can receive it. They could copy it while it remains valid."),color=Color.White,fontSize=17.sp)}
-        item {FocusButton(tr("Compartir con este party","Share with this party"),primary=true,modifier=Modifier.fillMaxWidth()) {confirmShare=false;state.launch {state.socialAction {state.configureParty(share=true)}}}}
+        item {FocusButton(tr("Compartir con esta sala","Share with this party"),primary=true,modifier=Modifier.fillMaxWidth()) {confirmShare=false;state.launch {state.socialAction {state.configureParty(share=true)}}}}
     }
     if(chat) PlayerPartyChatDialog(state) {chat=false}
     if(reactions) PartyActionsDialog(state) {reactions=false}
@@ -299,18 +299,18 @@ internal fun PartyLobby(state: AppState,onBack: () -> Unit) {
     AppShell(state,Screen.WATCH_PARTY,{state.screen=it}) {
         Row(Modifier.fillMaxSize().padding(30.dp),horizontalArrangement=Arrangement.spacedBy(26.dp)) {
             Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(16.dp)) {
-                Text("Watch party",color=Color.White,fontSize=32.sp,fontWeight=FontWeight.Black)
+                Text(tr("Sala compartida","Watch party"),color=Color.White,fontSize=32.sp,fontWeight=FontWeight.Black)
                 Text(tr("Un código. Tus amigos. La misma historia.","One code. Your friends. The same story."),color=Muted,fontSize=15.sp)
-                FocusButton(if(state.watchParty==null) tr("Crear party","Create party") else tr("Abrir mi party","Open my party"),primary=true,modifier=Modifier.fillMaxWidth()) {
+                FocusButton(if(state.watchParty==null) tr("Crear sala","Create party") else tr("Abrir mi sala","Open my party"),primary=true,modifier=Modifier.fillMaxWidth()) {
                     if(state.watchParty!=null) sheet=true
                     else if(!pending) state.launch {pending=true;try {state.socialAction {if(state.createWatchParty(state.playerRequest!=null)!=null) sheet=true}} finally {pending=false}}
                 }
                 NativeTextField(code,{code=it.filter(Char::isDigit).take(6)},tr("Código de 6 dígitos","6-digit code"),modifier=Modifier.fillMaxWidth())
                 if(code.length==6) PartyCode(code)
-                FocusButton(tr("Unirme al party","Join party"),modifier=Modifier.fillMaxWidth()) {
+                FocusButton(tr("Unirme a la sala","Join party"),modifier=Modifier.fillMaxWidth()) {
                     if(!pending) state.launch {pending=true;try {state.socialAction {state.joinWatchParty(code)}} finally {pending=false}}
                 }
-                if(state.pendingPartyCode!=null) Text(tr("Solicitud enviada. Esperando al host.","Request sent. Waiting for the host."),color=Accent)
+                if(state.pendingPartyCode!=null) Text(tr("Solicitud enviada. Esperando al anfitrión.","Request sent. Waiting for the host."),color=Accent)
                 FocusButton(if(state.accessRequestsLoading) tr("Consultando…","Checking…") else tr("Actualizar solicitudes","Refresh requests")) {if(!state.accessRequestsLoading) state.launch {state.socialAction {state.refreshPartyRequests()}}}
                 AccessRequests(state)
                 Text(state.partyStatus,color=Muted,fontSize=13.sp)

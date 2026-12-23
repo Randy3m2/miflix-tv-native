@@ -55,7 +55,7 @@ internal fun CustomChannelActionsRP48(state:AppState,channel:CustomChannelRP45,e
                         if(originalOwner==CustomChannelsRP45.owner(state)) CustomChannelsRP45.remove(context,owner,channel.id)
                         close()
                     }
-                    Text(tr("Se elimina de Others, Live TV y del selector de SplitScreen en este perfil.","Removes it from Others, Live TV and the SplitScreen picker in this profile."),color=Muted,fontSize=12.sp)
+                    Text(tr("Se elimina de Otros, TV en vivo y del selector de pantalla dividida en este perfil.","Removes it from Others, Live TV and the SplitScreen picker in this profile."),color=Muted,fontSize=12.sp)
                 }
                 FocusButton(tr("Cerrar","Close")) {close()}
                 LaunchedEffect(Unit) {withFrameNanos {};runCatching {first.requestFocus()}}

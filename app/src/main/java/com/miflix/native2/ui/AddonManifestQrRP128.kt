@@ -78,7 +78,7 @@ internal fun AddonManifestQrRP128(state:AppState,received:(String)->Unit,close:(
                 .background(Bg,RoundedCornerShape(24.dp)).verticalScroll(rememberScrollState()).padding(24.dp),
                 horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)) {
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                    Text(tr("Add-ons · QR local","Add-ons · Local QR"),color=Color.White,fontSize=24.sp,modifier=Modifier.weight(1f))
+                    Text(tr("Complementos · QR local","Add-ons · Local QR"),color=Color.White,fontSize=24.sp,modifier=Modifier.weight(1f))
                     FocusButton("×",horizontalPadding=16.dp,onClick=close)
                 }
                 Text(tr("Escanea con tu celular y pega el enlace manifest.json. Ambos dispositivos deben estar en la misma red.","Scan with your phone and paste the manifest.json link. Both devices must use the same network."),color=Muted,fontSize=14.sp)

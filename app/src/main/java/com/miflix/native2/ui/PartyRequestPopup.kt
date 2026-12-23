@@ -41,7 +41,7 @@ internal fun PartyRequestPopup(state: AppState) {
             LaunchedEffect(request.id) { withFrameNanos { }; accept.requestFocus() }
             Column(Modifier.width(570.dp).background(Color(0xF51E1E1E),RoundedCornerShape(20.dp)).padding(28.dp)
                 .onPreviewKeyEvent { processing },verticalArrangement=Arrangement.spacedBy(18.dp)) {
-                Text(tr("Solicitud para entrar al Party","Request to join your Party"),color=Color.White,fontSize=24.sp,lineHeight=29.sp)
+                Text(tr("Solicitud para entrar a la sala","Request to join your Party"),color=Color.White,fontSize=24.sp,lineHeight=29.sp)
                 Text("@${request.nickname} ${tr("quiere unirse a tu sesión","wants to join your session")}",color=Color.White,fontSize=18.sp,lineHeight=22.sp)
                 if(processing) Text(tr("Respondiendo…","Responding…"),color=Muted)
                 failure?.let { Text(it,color=Color(0xFFFFA5A5),maxLines=3) }

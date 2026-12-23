@@ -379,7 +379,7 @@ private fun MiFlixNativeAppImplRP150(initialPartyCode: String? = null,initialCon
                 LaunchedEffect(Unit) { withFrameNanos { };confirm.requestFocus() }
                 Column(Modifier.width(480.dp).background(Color(0xFF252525),RoundedCornerShape(20.dp)).padding(28.dp),
                     verticalArrangement=Arrangement.spacedBy(22.dp)) {
-                    Text(tr("El party fue cerrado","The party was closed"),color=Color.White,fontSize=24.sp)
+                    Text(tr("La sala fue cerrada","The party was closed"),color=Color.White,fontSize=24.sp)
                     FocusButton("OK",modifier=Modifier.focusRequester(confirm)) { state.partyClosedNotice=false }
                 }
             }

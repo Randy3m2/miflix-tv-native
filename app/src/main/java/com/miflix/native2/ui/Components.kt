@@ -535,7 +535,7 @@ fun Sidebar(screen: Screen,profileName: String,onNavigate: (Screen) -> Unit,noti
     val pillXRP195=animateFloatAsState(targetXRP195,navMotionRP200,label="navPillXRP195")
     val pillWRP195=animateFloatAsState(targetWRP195,navMotionRP200,label="navPillWidthRP195")
     fun navigateHeader(destination:Screen) {dismissAssistantRP160();HeaderNavigationRP108.policy.navigate(owner,destination.name);onNavigate(destination)}
-    val navItems=(if(kids) listOf(Screen.HOME to "Kids",Screen.SEARCH to tr("Buscar","Search"),Screen.MY_LIST to tr("Mi lista","My List")) else listOf(
+    val navItems=(if(kids) listOf(Screen.HOME to tr("Infantil","Kids"),Screen.SEARCH to tr("Buscar","Search"),Screen.MY_LIST to tr("Mi lista","My List")) else listOf(
         Screen.HOME to tr("Inicio","Home"),
         Screen.SEARCH to tr("Buscar","Search"),
         Screen.FRIENDS to tr("Amigos y salas","Friends & Party"),

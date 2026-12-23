@@ -87,12 +87,12 @@ internal fun AssistantToolPanelRP158(state:AppState,request:AssistantToolRequest
                 AssistantToolRP158.HOME -> {
                     beforeHome=state.savedHomeOrderRP158()
                     val next=AssistantToolsRP158.homeOrder(request.text,state.savedHomeOrderRP158(),HomeRows.map {it.first})
-                    state.saveHomeRowOrder(next);message=tr("Orden del Home guardado. Puedes deshacerlo aquí.","Home order saved. You can undo it here.")+"\n"+next.take(8).joinToString(" → ") {HomeRows.toMap()[it] ?: it}
+                    state.saveHomeRowOrder(next);message=tr("Orden del inicio guardado. Puedes deshacerlo aquí.","Home order saved. You can undo it here.")+"\n"+next.take(8).joinToString(" → ") {HomeRows.toMap()[it] ?: it}
                 }
                 AssistantToolRP158.EVENTS -> {
                     val enabled=!Regex("(?i)cancela|desactiva|quita|cancel|disable").containsMatchIn(request.text)
                     AssistantLocalRP158.event(context,owner,enabled);state.assistantHomeEpochRP158++
-                    message=if(enabled) tr("Regla local: durante octubre, Horror y Seasonal suben después de Continue Watching. Al salir de octubre se usa tu orden normal; no se sobrescribe.","Local rule: during October, Horror and Seasonal move after Continue Watching. Your normal order resumes outside October without being overwritten.") else tr("Regla de Halloween desactivada.","Halloween rule disabled.")
+                    message=if(enabled) tr("Regla local: durante octubre, Terror y Selección de temporada suben después de Seguir viendo. Al salir de octubre se usa tu orden normal; no se sobrescribe.","Local rule: during October, Horror and Seasonal move after Continue Watching. Your normal order resumes outside October without being overwritten.") else tr("Regla de Halloween desactivada.","Halloween rule disabled.")
                 }
                 AssistantToolRP158.ZAP -> {
                     val q=DiscoveryMood.normalize(request.text)
@@ -132,7 +132,7 @@ internal fun AssistantToolPanelRP158(state:AppState,request:AssistantToolRequest
                     message=tr("Historial local · sesiones desde RP158; para títulos anteriores se usa su última fecha de progreso. ","Local history · sessions since RP158; older titles use their latest progress date. ")+picks.size
                 }
                 AssistantToolRP158.AUTOPLAY -> {
-                    require(state.playerRequest?.takeIf {!it.live}!=null && state.partyRole!=PartyRole.GUEST) {tr("Inicia un episodio fuera de un Party invitado primero.","Start an episode outside a guest Party first.")}
+                    require(state.playerRequest?.takeIf {!it.live}!=null && state.partyRole!=PartyRole.GUEST) {tr("Inicia un episodio fuera de una sala como invitado primero.","Start an episode outside a guest Party first.")}
                     val target=request.text.replace(Regex("(?i)^.*?(?:pon(?:me)? (?:uno |un episodio )?(?:de )?|play (?:an episode of )?)"),"").trim()
                     picks=state.tmdb.search(target).filter {it.type=="series"}.take(4)
                     message=tr("Elige la serie: se añade S1 E1 al principio de tu cola para después del contenido actual. Puedes quitarlo desde Cola.","Choose the series: S1 E1 is added at the front of your queue for after the current title. Remove it from Queue to cancel.")
@@ -187,11 +187,11 @@ internal fun AssistantToolPanelRP158(state:AppState,request:AssistantToolRequest
     val toolTitle=when(request.kind) {
         AssistantToolRP158.ANALYZE->tr("Cómo se siente verla","What to expect")
         AssistantToolRP158.JUMP,AssistantToolRP158.BOOKMARK->tr("Mis escenas","My scenes")
-        AssistantToolRP158.HOME->tr("Diseña tu Home","Design your Home")
-        AssistantToolRP158.EVENTS->tr("Home de temporada","Seasonal Home")
+        AssistantToolRP158.HOME->tr("Diseña tu inicio","Design your Home")
+        AssistantToolRP158.EVENTS->tr("Inicio de temporada","Seasonal Home")
         AssistantToolRP158.LIVE_FAVORITES->tr("Canales favoritos","Favorite channels")
         AssistantToolRP158.ZAP->tr("Canales para ti","Channels for you")
-        AssistantToolRP158.MULTIVIEW->"Multiview"
+        AssistantToolRP158.MULTIVIEW->tr("Multivista","Multiview")
         AssistantToolRP158.HISTORY->tr("Tu historial","Your watch history")
         AssistantToolRP158.AUTOPLAY->tr("Después de este episodio","After this episode")
         AssistantToolRP158.TRAILERS->tr("Sesión de tráileres","Trailer session")
@@ -214,7 +214,7 @@ internal fun AssistantToolPanelRP158(state:AppState,request:AssistantToolRequest
                 NativeTextField(indexJson,{indexJson=it.take(50000)},"JSON",modifier=Modifier.fillMaxWidth())
                 FocusButton(tr("Validar y guardar índice","Validate and save index")) {
                     runCatching {
-                        val current=state.assistantSnapshotRP158?.invoke() ?: error("No current video")
+                        val current=state.assistantSnapshotRP158?.invoke() ?: error(tr("No se está reproduciendo ningún video","No current video"))
                         val a=JSONArray(indexJson);require(a.length() in 1..100)
                         val entries=(0 until a.length()).map {a.getJSONObject(it)}.map {row ->current.copy(label=row.getString("label").take(150),position=row.getLong("positionMs"),created=System.currentTimeMillis()+a.length())}
                         require(entries.all {it.label.isNotBlank() && it.position in 0 until current.duration})
@@ -231,8 +231,8 @@ internal fun AssistantToolPanelRP158(state:AppState,request:AssistantToolRequest
                     close();state.launch {
                         try {
                             check(state.localExtrasScope()==owner && state.partyRole!=PartyRole.GUEST)
-                            val item=state.tmdb.byCloudId(mark.cloud) ?: error("Title unavailable")
-                            val ep=if(item.type=="series") state.tmdb.season(item.id,mark.season).firstOrNull {it.episode==mark.episode} ?: error("Episode unavailable") else null
+                            val item=state.tmdb.byCloudId(mark.cloud) ?: error(tr("Título no disponible","Title unavailable"))
+                            val ep=if(item.type=="series") state.tmdb.season(item.id,mark.season).firstOrNull {it.episode==mark.episode} ?: error(tr("Episodio no disponible","Episode unavailable")) else null
                             state.open(item);check(state.localExtrasScope()==owner && state.selected?.cloudId==mark.cloud)
                             state.assistantPendingSceneRP158=owner to mark
                             if(ep!=null) state.playEpisode(ep) else state.playMovie()
@@ -259,7 +259,7 @@ internal fun AssistantToolPanelRP158(state:AppState,request:AssistantToolRequest
         items(picks,key={it.cloudId}) {item ->FocusButton(item.title+" · "+item.year,modifier=Modifier.fillMaxWidth()) {action {
             if(request.kind==AssistantToolRP158.AUTOPLAY) {
                 check(state.partyRole!=PartyRole.GUEST && state.playerRequest?.live==false)
-                val episode=state.tmdb.season(item.id,1).firstOrNull {it.episode>0 && it.airDate.isNotBlank() && it.airDate<=LocalDate.now().toString()} ?: error("No aired episode")
+                val episode=state.tmdb.season(item.id,1).firstOrNull {it.episode>0 && it.airDate.isNotBlank() && it.airDate<=LocalDate.now().toString()} ?: error(tr("Aún no se han emitido episodios","No aired episode"))
                 state.enqueue(item,episode.season,episode.episode)
                 val entry=state.queueEntries.last();repeat(state.queueEntries.lastIndex) {state.moveQueued(entry.id,-1)}
                 notice=tr("S1 E1 añadido al principio de la cola.","S1 E1 added to the front of the queue.")}

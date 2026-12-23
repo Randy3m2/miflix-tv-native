@@ -54,7 +54,7 @@ internal fun CustomChannelsPanelRP45(state:AppState,initialEditRP48:CustomChanne
         BoxWithConstraints(Modifier.fillMaxSize().consumeOpeningPress()) {
             Column(Modifier.align(Alignment.CenterEnd).fillMaxWidth(if(maxWidth<700.dp) .82f else .49f).fillMaxHeight(.92f)
                 .background(Color(0xFC101010),RoundedCornerShape(18.dp)).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                Text(tr("OTHERS · MIS CANALES","OTHERS · MY CHANNELS"),color=Muted,fontSize=12.sp)
+                Text(tr("OTROS · MIS CANALES","OTHERS · MY CHANNELS"),color=Muted,fontSize=12.sp)
                 if(adding) {
                     CustomChannelPairingRP45(state,editing,{revision++},Modifier.weight(1f))
                     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -69,7 +69,7 @@ internal fun CustomChannelsPanelRP45(state:AppState,initialEditRP48:CustomChanne
                     FocusButton(tr("+ Agregar canal por QR","+ Add channel by QR"),modifier=Modifier.fillMaxWidth().focusRequester(first)) {adding=true}
                     LaunchedEffect(Unit) {withFrameNanos {};runCatching {first.requestFocus()}}
                     LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(3.dp)) {
-                        if(rows.isEmpty()) item {Text(tr("Escanea el QR con tu celular, pega la URL del stream; el nombre es opcional. TV y celular deben estar en la misma red.","Scan the QR on your phone, paste the stream URL; the name is optional. TV and phone must be on the same network."),color=Muted,fontSize=14.sp)}
+                        if(rows.isEmpty()) item {Text(tr("Escanea el QR con tu celular, pega la URL de la transmisión; el nombre es opcional. TV y celular deben estar en la misma red.","Scan the QR on your phone, paste the stream URL; the name is optional. TV and phone must be on the same network."),color=Muted,fontSize=14.sp)}
                         items(rows,key={it.id}) {channel ->
                             var focused by remember {mutableStateOf(false)}
                             val play={if(state.partyRole!=PartyRole.GUEST && !state.kidsMode) {close();state.openLivePlayer(CustomChannelsRP45.request(channel))}}
@@ -81,7 +81,7 @@ internal fun CustomChannelsPanelRP45(state:AppState,initialEditRP48:CustomChanne
                                     AsyncImage(channel.logo,channel.name,Modifier.size(48.dp),contentScale=ContentScale.Fit)
                                     Text(CustomChannelsRP45.labelRP50(channel),color=Color.White,fontSize=16.sp,fontWeight=FontWeight.Bold)
                                 }
-                                Text(tr("OTHERS · EN VIVO","OTHERS · LIVE"),color=Muted,fontSize=10.sp)
+                                Text(tr("OTROS · EN VIVO","OTHERS · LIVE"),color=Muted,fontSize=10.sp)
                             }
                         }
                     }

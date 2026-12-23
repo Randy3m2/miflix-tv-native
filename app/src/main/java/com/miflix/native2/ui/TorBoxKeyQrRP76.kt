@@ -86,7 +86,7 @@ internal fun TorBoxKeyQrRP76(state:AppState,received:(String)->Unit,close:()->Un
                 }
                 if(message.isNotBlank()) Text(message,color=Color.White,fontSize=14.sp)
                 FocusButton(tr("Nuevo QR","New QR")) {revision++}
-                FocusButton(tr("Volver a Settings","Back to Settings"),onClick=close)
+                FocusButton(tr("Volver a Ajustes","Back to Settings"),onClick=close)
                 Text(tr("Solo rellena el campo de la TV. No guarda ni activa el motor hasta que tú lo decidas. No usa Supabase.",
                     "Only fills the TV field. It does not save or enable the engine until you choose to. No Supabase calls."),color=Muted,fontSize=12.sp)
             }

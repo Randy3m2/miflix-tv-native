@@ -177,8 +177,8 @@ internal fun LiveScoreOverlayRP11(state:AppState) {
         val unpinFocus=remember {FocusRequester()}
         Dialog(onDismissRequest={actions=false}) {
             Column(Modifier.consumeOpeningPress().width(300.dp).background(Panel,RoundedCornerShape(22.dp)).padding(22.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                Text("Live Scores",color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold)
-                FocusButton(tr("Quitar marcador · Unpin","Unpin"),modifier=Modifier.focusRequester(unpinFocus)) {pin.pin(null);actions=false;interacting=false;moving=false}
+                Text(tr("Marcadores en vivo","Live Scores"),color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold)
+                FocusButton(tr("Quitar marcador","Unpin"),modifier=Modifier.focusRequester(unpinFocus)) {pin.pin(null);actions=false;interacting=false;moving=false}
                 FocusButton(tr("Mover marcador","Move score")) {actions=false;interacting=false;moving=true}
                 FocusButton(tr("Ver partidos","Browse games")) {actions=false;interacting=false;state.showLiveScoresRP11=true}
                 FocusButton(tr("Cerrar","Close")) {actions=false}
@@ -221,7 +221,7 @@ private fun ScorePinManagerRP11(state:AppState,pin:ScorePinStateRP11,onMove:()->
         catch(e:CancellationException) {throw e} catch(_:Exception) {message=tr("No se pudo consultar el proveedor. Reintenta en unos momentos.","Could not reach the provider. Try again shortly.")}
         finally {loading=false}
     }
-    PlayerSideSheet("Live Scores",close) {
+    PlayerSideSheet(tr("Marcadores en vivo","Live Scores"),close) {
         item {
             Text(tr("Marcador flotante dentro de BruniO. Actualiza cada 30 segundos durante el juego; sin consultas a Supabase.",
                 "Floating score inside BruniO. Updates every 30 seconds during games; no Supabase requests."),color=Muted,fontSize=13.sp)
@@ -263,7 +263,7 @@ private fun ScorePinManagerRP11(state:AppState,pin:ScorePinStateRP11,onMove:()->
                 Text(game.away.name+" · "+game.home.name,color=Muted,fontSize=12.sp)
                 Text(scorePhaseRP11(game),color=Muted,fontSize=12.sp)
                 val isPinned=pin.pinned?.let {it.id==game.id && it.league==game.league}==true
-                FocusButton(if(isPinned) tr("Quitar marcador · Unpin","Unpin") else tr("Fijar marcador · Pin","Pin live score"),primary=!isPinned) {
+                FocusButton(if(isPinned) tr("Quitar marcador","Unpin") else tr("Fijar marcador","Pin live score"),primary=!isPinned) {
                     if(isPinned) pin.pin(null) else {pin.saveEnabled(true);pin.pin(game)}
                     close()
                 }

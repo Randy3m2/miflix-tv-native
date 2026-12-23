@@ -43,10 +43,10 @@ internal object AssistantLiveCatalogRP155 {
             val opponent=if(matches(g.home.name+" "+g.home.short,normalized)) g.away else g.home
             opponent.name.split(" ").lastOrNull()?.let {DiscoveryMood.normalize(it) in DiscoveryMood.normalize(r.channel.name+" "+r.channel.description)}==true || opponent.short.lowercase() in r.channel.name.lowercase()
         }}.take(12)
-        return choices to if(choices.isEmpty()) tr("El marcador confirma el juego, pero tu fuente configurada no devolvió un enlace identificable. Puedes revisar Live TV.","The scoreboard confirms the game, but your configured source returned no identifiable event. Check Live TV.") else games.joinToString {"${it.away.short} ${it.away.score} · ${it.home.short} ${it.home.score} · ${it.phase}"}
+        return choices to if(choices.isEmpty()) tr("El marcador confirma el juego, pero tu fuente configurada no devolvió un enlace identificable. Puedes revisar TV en vivo.","The scoreboard confirms the game, but your configured source returned no identifiable event. Check Live TV.") else games.joinToString {"${it.away.short} ${it.away.score} · ${it.home.short} ${it.home.score} · ${it.phase}"}
     }
     suspend fun resolveRP158(state:AppState,choice:AssistantLiveRP155):PlayerRequest {
-        check(state.partyRole!=com.miflix.native2.model.PartyRole.GUEST) {"The party host controls playback"}
+        check(state.partyRole!=com.miflix.native2.model.PartyRole.GUEST) {tr("El anfitrión controla la reproducción","The party host controls playback")}
         choice.custom?.let {return CustomChannelsRP45.request(it)}
         val snapshot=state.localExtrasScope();val manifest=state.calendarLiveManifest(choice.provider)
         val streams=LiveRepository().streams(manifest,choice.channel);require(streams.isNotEmpty())

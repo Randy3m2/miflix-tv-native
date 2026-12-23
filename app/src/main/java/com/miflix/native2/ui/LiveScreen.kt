@@ -100,7 +100,7 @@ private fun LegacyLiveScreenRP41(state: AppState) {
             channels.forEach { channelNumber(it) }
             offset = channels.size
             canLoadMore = selected.paginated && channels.isNotEmpty()
-            if (channels.isEmpty()) message = "No channels or events in this category right now."
+            if (channels.isEmpty()) message = tr("No hay canales ni eventos disponibles en esta categoría por ahora.","No channels or events in this category right now.")
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             message = e.message.orEmpty() }
@@ -108,7 +108,7 @@ private fun LegacyLiveScreenRP41(state: AppState) {
     }
     fun play(channel: LiveChannel, stream: StreamChoice) {
         category?.let {c ->LiveChannelNavigationRP40.save(state,LiveBrowseSnapshotRP40(
-            BrowserCategoryRP34(provider,c,if(sports) "Sports" else "Nauta"),channels.filter {search.isBlank() || liveSearchKey(it.name).contains(liveSearchKey(search)) || channelNumber(it).toString()==search.trim()}.map {BrowserChannelRP34(provider,it)},search,offset,canLoadMore))}
+            BrowserCategoryRP34(provider,c,if(sports) tr("Deportes","Sports") else "Nauta"),channels.filter {search.isBlank() || liveSearchKey(it.name).contains(liveSearchKey(search)) || channelNumber(it).toString()==search.trim()}.map {BrowserChannelRP34(provider,it)},search,offset,canLoadMore))}
         sources = emptyList(); sourceChannel = null
         val item = MediaSummary(channel.id.hashCode(), "live", channel.name, channel.description, null, channel.poster, 0.0, tr("EN VIVO","LIVE"))
         state.openLivePlayer(PlayerRequest(item, stream, 0, 0, 0L, live = true, liveChannelId = channel.id, liveProvider = provider, liveType=channel.type))
@@ -141,7 +141,7 @@ private fun LegacyLiveScreenRP41(state: AppState) {
                 item { FocusButton(tr("Canales de TV","TV Channels"),primary=!sports) { provider="tv";state.liveProviderTab=provider;state.liveCategoryId=null } }
                 item { FocusButton(tr("Deportes en vivo","Live Sports"),primary=sports) { provider="sports";state.liveProviderTab=provider;state.liveCategoryId=null } }
                 item { FocusButton(tr("★ Favoritos","★ Favorites")) { showFavorites=true } }
-                item { FocusButton("Live Scores") {state.showLiveScoresRP11=true} }
+                item { FocusButton(tr("Marcadores en vivo","Live Scores")) {state.showLiveScoresRP11=true} }
             }
             if(sports) {Spacer(Modifier.height(10.dp));Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {FocusButton("⚾ LIDOM 2026–27",primary=true) {state.screen=Screen.LIDOM};FocusButton(tr("Configurar deportes","Configure sports")) {editManifest=true}}}
             if(!sports) key(state.session?.userId,state.activeProfile.id) {UnifiedLiveTVRP32(state,Modifier.weight(1f))}

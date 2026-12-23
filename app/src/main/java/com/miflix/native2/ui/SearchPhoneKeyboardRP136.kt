@@ -65,5 +65,5 @@ private fun SearchPhoneQrImageRP136(url:String) {
             android.graphics.Bitmap.createBitmap(pixels,size,size,android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
         }
     }
-    image?.let {androidx.compose.foundation.Image(it,contentDescription="QR · Phone keyboard",modifier=Modifier.size(144.dp))}
+    image?.let {androidx.compose.foundation.Image(it,contentDescription=tr("QR · Teclado del celular","QR · Phone keyboard"),modifier=Modifier.size(144.dp))}
 }

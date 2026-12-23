@@ -49,7 +49,7 @@ internal fun M3UListsPanelRP61(state:AppState,close:()->Unit) {
         BoxWithConstraints(Modifier.fillMaxSize().consumeOpeningPress()) {
             Column(Modifier.align(Alignment.CenterEnd).fillMaxWidth(if(maxWidth<700.dp) .82f else .49f).fillMaxHeight(.94f)
                 .background(Color(0xFC101010),RoundedCornerShape(18.dp)).padding(22.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                Text(tr("LIVE TV · TUS LISTAS","LIVE TV · YOUR PLAYLISTS"),color=Muted,fontSize=12.sp)
+                Text(tr("TV EN VIVO · TUS LISTAS","LIVE TV · YOUR PLAYLISTS"),color=Muted,fontSize=12.sp)
                 if(adding) M3UPairingRP61(state,{},Modifier.weight(1f))
                 else LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                     items(lists,key={it.first}) {list ->
@@ -93,7 +93,7 @@ private fun M3UPairingRP61(state:AppState,saved:()->Unit,modifier:Modifier) {
             else {
                 server=M3UListServerRP61(endpoint.address as Inet4Address,endpoint.prefixLength,"","") {name,url,playlist ->
                     val prepared=try {M3UListsRP61.prepare(name,url,playlist)} catch(e:Exception) {
-                        main.post {if(alive.get()) message=e.message ?: "No se pudo importar / Import failed"}
+                        main.post {if(alive.get()) message=e.message ?: tr("No se pudo importar","Import failed")}
                         null
                     }
                     if(prepared==null) false else {
@@ -107,7 +107,7 @@ private fun M3UPairingRP61(state:AppState,saved:()->Unit,modifier:Modifier) {
                         } finally {latch.countDown()}
                     }
                     val ok=latch.await(3,TimeUnit.SECONDS) && accepted.get() && alive.get() && M3UListsRP61.save(context,owner,prepared)
-                    if(ok) main.post {if(alive.get()) {currentSaved();message=tr("✓ Lista guardada en Live TV.","✓ Playlist saved in Live TV.")}}
+                    if(ok) main.post {if(alive.get()) {currentSaved();message=tr("✓ Lista guardada en TV en vivo.","✓ Playlist saved in Live TV.")}}
                     ok
                     }
                 }

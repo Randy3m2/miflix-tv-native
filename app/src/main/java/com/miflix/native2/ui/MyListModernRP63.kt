@@ -13,6 +13,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import com.miflix.native2.model.MediaSummary
+import com.miflix.native2.data.FavoriteSyncRP164
+import com.miflix.native2.data.MyListPageRP261
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -29,40 +31,63 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 
 @Composable
-internal fun ModernMyListScreenRP63(state:AppState,onBack:()->Unit) {
-    BackHandler(onBack=onBack)
-    val owner="${state.session?.userId}:${state.activeProfile.id}"
-    LaunchedEffect(owner,state.appForeground) {if(state.appForeground) state.refreshFavoritesRP164()}
-    var order by rememberSaveable(owner) {mutableStateOf("last_added")}
-    val favorites=state.favorites.filter {it.matches(Regex("^tmdb:(movie|series):[0-9]+$"))}
-    val byDate=if(order=="oldest") favorites.asReversed() else favorites
-    val idsByType=byDate.partition { it.startsWith("tmdb:series:") }
-    val ids=buildList {
-        repeat(maxOf(idsByType.first.size,idsByType.second.size)) { index ->
-            idsByType.first.getOrNull(index)?.let { add(it) }
-            idsByType.second.getOrNull(index)?.let { add(it) }
+internal fun MyListSyncRP261(state:AppState) {
+    val owner=state.myListKey
+    LaunchedEffect(owner,state.appForeground) {
+        if(!state.appForeground || state.session==null) return@LaunchedEffect
+        while(state.appForeground && owner==state.myListKey) {
+            state.refreshFavoritesRP164()
+            kotlinx.coroutines.delay(45_000L)
         }
     }
-    val alphabetical=order=="alphabetical"
-    LaunchedEffect(owner,ids,state.myListLimit,alphabetical) {state.loadMyListPage(owner,ids,allTitles=alphabetical)}
-    val cached=state.myListTitles.associateBy {it.cloudId}
-    val titles=(if(alphabetical) ids else ids.take(state.myListLimit)).mapNotNull {cached[it]}
+}
+
+@Composable
+internal fun ModernMyListScreenRP63(state:AppState,onBack:()->Unit) {
+    BackHandler(onBack=onBack)
+    val owner=state.myListKey
+    MyListSyncRP261(state)
+    var order by rememberSaveable(owner) {mutableStateOf("last_added")}
     val filterKey=state.localCatalogKeyRC100(tr("Mi lista","My List"))
-    var filters by remember(filterKey) {mutableStateOf(false)}
+    var filters by remember(owner,filterKey) {mutableStateOf(false)}
+    val prefs=if(state.localExtras.enabled("filters"))
+        state.localExtras.preference(state.localExtrasScope(),"filter:$filterKey") else null
+    val filterSignature=prefs?.toString().orEmpty()
+    val alphabetical=order=="alphabetical"
+    val gridMode=state.kidsMode || state.easyModeRP79
+    val needsAll=alphabetical || state.kidsMode || (prefs!=null && (
+        prefs.optString("type").isNotBlank() || prefs.optString("year").isNotBlank() ||
+        prefs.optString("sort").isNotBlank() || prefs.optBoolean("unwatched",false)))
+    var seriesLimit by rememberSaveable(owner,order,filterSignature) {mutableIntStateOf(MyListPageRP261.ROW)}
+    var movieLimit by rememberSaveable(owner,order,filterSignature) {mutableIntStateOf(MyListPageRP261.ROW)}
+    var gridLimit by rememberSaveable(owner,order,filterSignature) {mutableIntStateOf(FavoriteSyncRP164.PAGE)}
+    fun window(ordered:List<String>)=if(gridMode) MyListPageRP261.grid(ordered,gridLimit)
+        else MyListPageRP261.rows(ordered,seriesLimit,movieLimit)
+
+    val favorites=state.favorites.filter(FavoriteSyncRP164::valid).distinct()
+    val ids=if(order=="oldest") favorites.asReversed() else favorites
+    val datePage=window(ids)
+    // Only global sorts and filters need metadata beyond the two visible windows.
+    val requested=if(needsAll || filters) ids else datePage.ids
+    LaunchedEffect(owner,requested) {state.loadMyListPage(owner,requested)}
+    val cached=state.myListRows(owner).associateBy {it.cloudId}
+    val titles=requested.mapNotNull {cached[it]}
     if(filters) LocalCatalogFiltersRC100(state,filterKey,titles) {filters=false}
     val filtered=localCatalogRC100(state,filterKey,titles)
     val locale=java.util.Locale.forLanguageTag(state.tmdb.language)
-    val collator=remember(locale) { java.text.Collator.getInstance(locale).apply { strength=java.text.Collator.PRIMARY } }
-    val dateOrder=byDate.withIndex().associate { it.value to it.index }
-    val visible=if(alphabetical) filtered.sortedWith { a,b -> collator.compare(a.title,b.title) }
-        else filtered.sortedBy { dateOrder[it.cloudId] }
-    val rows=visible.partition { it.type=="series" }
-    val pendingIds=if(alphabetical) emptyList() else ids.filterNot { it in cached }
-    val loadNext: () -> Unit = { if(!state.myListLoading) state.myListLimit=ids.size }
-    val seriesMore=rows.first.isNotEmpty() && pendingIds.any { it.startsWith("tmdb:series:") }
-    val movieMore=rows.second.isNotEmpty() && pendingIds.any { it.startsWith("tmdb:movie:") }
+    val collator=remember(locale) {java.text.Collator.getInstance(locale).apply {strength=java.text.Collator.PRIMARY}}
+    val ordered=if(alphabetical) filtered.sortedWith {a,b->collator.compare(a.title,b.title)} else filtered
+    val page=if(needsAll) window(ordered.map {it.cloudId}) else datePage
+    val visible=page.ids.mapNotNull {cached[it]}
+    val rows=visible.partition {it.type=="series"}
+    val nextSeries:()->Unit={seriesLimit+=MyListPageRP261.ROW}
+    val nextMovies:()->Unit={movieLimit+=MyListPageRP261.ROW}
+    // Keep the focused slot until the requested page has arrived, even for a final partial page.
+    val pending=page.ids.filterNot {it in cached}
+    val seriesMore=page.moreSeries || pending.any {it.startsWith("tmdb:series:")}
+    val movieMore=page.moreMovies || pending.any {it.startsWith("tmdb:movie:")}
     val grid=rememberLazyGridState()
-    LaunchedEffect(owner,order) {grid.scrollToItem(0)}
+    LaunchedEffect(owner,order,filterSignature) {grid.scrollToItem(0)}
     BrowseReturnScope("mylist:$owner:$order") {
         AppShell(state,Screen.MY_LIST,{state.screen=it}) {
             Column(Modifier.fillMaxSize().padding(top=6.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
@@ -81,7 +106,7 @@ internal fun ModernMyListScreenRP63(state:AppState,onBack:()->Unit) {
                         "alphabetical" to "A–Z"
                     ).forEach { (id,label) ->
                         MyListAction(label,order==id) {
-                            if(order!=id) {state.myListLimit=30;order=id}
+                            order=id
                         }
                     }
                 }
@@ -89,19 +114,19 @@ internal fun ModernMyListScreenRP63(state:AppState,onBack:()->Unit) {
                     val cellWidth=((maxWidth-80.dp)/7).coerceAtLeast(1.dp)
                     val carouselHeight=minOf((maxWidth-68.dp)*.28125f,(maxHeight-136.dp).coerceAtLeast(96.dp))
                     val posterHeight=cellWidth*1.5f
-                    val initialLoading=state.myListLoading || (ids.isNotEmpty() && titles.isEmpty() && state.myListMessage.isBlank())
+                    val initialLoading=state.myListLoading
                     LazyVerticalGrid(GridCells.Fixed(7),state=grid,modifier=Modifier.fillMaxSize().smoothVerticalDpad {!grid.isScrollInProgress},
                         horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(start=4.dp,end=4.dp,top=6.dp,bottom=22.dp)) {
-                        if(!state.kidsMode && !state.easyModeRP79) {
+                        if(!gridMode) {
                             if(rows.first.isNotEmpty()) item(key="mylist-series",span={GridItemSpan(maxLineSpan)}) {
                                 ContentCarouselRow(state,"mylist:$owner:$order:series",tr("Series","Series"),rows.first,
                                     artHeight=carouselHeight,progressFor={state.progress[it.cloudId]?.percent},onLongClick={state.titleActions(it)},
-                                    loadMore=loadNext.takeIf { seriesMore },loadingMore=state.myListLoading,keepLoadCardUntilRight=true) {item -> state.launch {state.open(item)}}
+                                    loadMore=nextSeries.takeIf { seriesMore },loadingMore=state.myListLoading,keepLoadCardUntilRight=true) {item -> state.launch {state.open(item)}}
                             }
                             if(rows.second.isNotEmpty()) item(key="mylist-movies",span={GridItemSpan(maxLineSpan)}) {
                                 ContentCarouselRow(state,"mylist:$owner:$order:movies",tr("Películas","Movies"),rows.second,
                                     artHeight=carouselHeight,progressFor={state.progress[it.cloudId]?.percent},onLongClick={state.titleActions(it)},
-                                    loadMore=loadNext.takeIf { movieMore },loadingMore=state.myListLoading,keepLoadCardUntilRight=true) {item -> state.launch {state.open(item)}}
+                                    loadMore=nextMovies.takeIf { movieMore },loadingMore=state.myListLoading,keepLoadCardUntilRight=true) {item -> state.launch {state.open(item)}}
                             }
                         } else {
                         items(visible,key={it.cloudId}) {item ->
@@ -122,17 +147,16 @@ internal fun ModernMyListScreenRP63(state:AppState,onBack:()->Unit) {
                                 }
                                 if(state.favoritesSyncMessageRP164.isNotBlank()) Text(state.favoritesSyncMessageRP164,color=Muted,fontSize=12.sp)
                                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                                    if(!state.myListLoading && !alphabetical && ids.size>state.myListLimit &&
-                                        (state.kidsMode || state.easyModeRP79 || (!seriesMore && !movieMore))) {
-                                        MyListAction(tr("Cargar más","Load more"),onClick=loadNext)
+                                    if(!state.myListLoading && page.moreGrid) {
+                                        MyListAction(tr("Cargar más","Load more")) {gridLimit+=FavoriteSyncRP164.PAGE}
                                     }
                                     if(!state.myListLoading && state.myListMessage.isNotBlank()) {
                                         MyListAction(tr("Reintentar","Retry")) {
-                                            state.launch {state.loadMyListPage(owner,ids,allTitles=alphabetical)}
+                                            state.launch {state.loadMyListPage(owner,requested)}
                                         }
                                     }
                                     MyListAction(tr("Actualizar lista","Refresh list")) {
-                                        state.launch {runCatching {state.refreshFavoritesRP164()}.onFailure {state.myListMessage=it.message.orEmpty()}}
+                                        state.launch {state.refreshFavoritesRP164()}
                                     }
                                 }
                             }

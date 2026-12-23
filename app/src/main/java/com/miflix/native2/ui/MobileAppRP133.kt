@@ -19,6 +19,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import androidx.tv.material3.Text
 import com.miflix.native2.R
+import com.miflix.native2.data.FavoriteSyncRP164
+import com.miflix.native2.data.MyListPageRP261
 
 @Composable
 internal fun MobileAppRP133(state:AppState,destination:Screen) {
@@ -103,24 +105,30 @@ internal fun MobileAppRP133(state:AppState,destination:Screen) {
 
 @Composable
 private fun MobileMyListRP133(state:AppState) {
-    val owner="${state.session?.userId}:${state.activeProfile.id}"
+    val owner=state.myListKey
     val context=androidx.compose.ui.platform.LocalContext.current
     var showCollectionsRP204 by remember {mutableStateOf(false)}
     if(showCollectionsRP204) MobileCollectionsRP204(state) {showCollectionsRP204=false}
     val permission=androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {state.configureReleaseAlertsRP164()}
-    LaunchedEffect(owner,state.appForeground) {if(state.appForeground) state.refreshFavoritesRP164()}
-    LaunchedEffect(owner,state.favorites.toList(),state.myListLimit) {state.loadMyListPage(owner,state.favorites.toList())}
+    MyListSyncRP261(state)
+    var limit by rememberSaveable(owner) {mutableIntStateOf(FavoriteSyncRP164.PAGE)}
+    var retry by remember(owner) {mutableIntStateOf(0)}
+    val ids=state.favorites.filter(FavoriteSyncRP164::valid).distinct()
+    val page=MyListPageRP261.grid(ids,limit)
+    LaunchedEffect(owner,page.ids,retry) {state.loadMyListPage(owner,page.ids)}
+    val cached=state.myListRows(owner).associateBy {it.cloudId}
+    val rows=page.ids.mapNotNull {cached[it]}
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            MobileButtonRP133(tr("Actualizar","Refresh"),"refresh",Modifier.weight(1f)) {state.launch {state.refreshFavoritesRP164();state.loadMyListPage(owner,state.favorites.toList())}}
+            MobileButtonRP133(tr("Actualizar","Refresh"),"refresh",Modifier.weight(1f)) {state.launch {state.refreshFavoritesRP164();retry++}}
             MobileButtonRP133("Trakt","list",Modifier.weight(1f)) {state.launch {state.traktImport();state.refreshFavoritesRP164()}}
             MobileButtonRP133(tr("Colecciones","Collections"),"list",Modifier.weight(1f)) {showCollectionsRP204=true}
             if(!com.miflix.native2.data.ReleaseAlertsRP164.allowed(context)) MobileButtonRP133(tr("Activar avisos","Enable alerts"),"bell",Modifier.weight(1f)) {if(android.os.Build.VERSION.SDK_INT>=33) permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)}
         }
         if(state.favoritesSyncMessageRP164.isNotBlank()) Text(state.favoritesSyncMessageRP164,color=Muted,modifier=Modifier.padding(horizontal=16.dp))
         if(state.myListMessage.isNotBlank()) Text(state.myListMessage,color=Muted,modifier=Modifier.padding(horizontal=16.dp))
-        Box(Modifier.weight(1f)) {MobileCatalogGridRP133(state,tr("Mi lista","My list"),state.myListTitles,
-            more=if(state.myListLimit<state.favorites.size) ({state.myListLimit+=30}) else null)}
+        Box(Modifier.weight(1f)) {MobileCatalogGridRP133(state,tr("Mi lista","My list"),rows,
+            more=if(page.moreGrid && !state.myListLoading) ({limit+=FavoriteSyncRP164.PAGE}) else null)}
     }
 }
 

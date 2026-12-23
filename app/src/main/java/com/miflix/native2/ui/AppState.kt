@@ -3227,7 +3227,7 @@ class AppState(context: Context) {
     suspend fun openHomeShelf(key: String,title: String,rows: List<MediaSummary>,mood:String="") {
         if(kidsMode) return
         genreGeneration++;currentGenre=GenreDefinition(if(mood.isNotBlank()) "mood:$mood" else "home:$key",title,0,0);genreTitle=if(key=="ranked_movies") tr("Más películas populares","More popular movies") else title
-        genreReturnScreen=Screen.HOME
+        genreReturnScreen=if(key==TvHomeCatalogRP262.UPCOMING && screen==Screen.COLLECTIONS) Screen.COLLECTIONS else Screen.HOME
         homeShelfSeed=discoveryHistoryKey.split("|").firstOrNull {it.isNotBlank()}.orEmpty()
         homeShelfTheme=seasonalTheme
         genreItems.clear();genreBacklog.clear();genrePageNumber=0

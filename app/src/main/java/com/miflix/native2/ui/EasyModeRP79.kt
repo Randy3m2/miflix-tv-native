@@ -117,15 +117,21 @@ private fun EasyHomeRP79(state:AppState,owner:String) {
     var loading by remember(owner) {mutableStateOf(true)}
     LaunchedEffect(owner) {try {state.loadEasyHomeRP79()} finally {loading=false}}
     LaunchedEffect(owner) {state.loadEasyRowsRP80()}
+    val pool=linkedMapOf("continue" to state.continueWatching.toList(),
+        "movies" to state.movies.toList(),"series" to state.series.toList())
+    if(state.easyRowsMatchRP80) EasyHomeRowsRP80.rows.forEach {row ->
+        pool[row.id]=state.easyRowsRP80[row.id].orEmpty()
+    }
+    val feed=com.miflix.native2.data.TvHomeCatalogRP262.allocate(pool,pool.keys.toList(),rowLimit=Int.MAX_VALUE)
     LazyColumn(Modifier.fillMaxSize().padding(horizontal=30.dp),verticalArrangement=Arrangement.spacedBy(22.dp),contentPadding=PaddingValues(top=16.dp,bottom=32.dp)) {
         item(key="easy-heading") {Text(tr("¿Qué quieres ver?","What would you like to watch?"),color=Color.White,fontSize=32.sp,fontWeight=FontWeight.Bold)}
-        if(state.continueWatching.isNotEmpty()) item(key="easy-continue") {
-            EasyShelfRP79(tr("Seguir viendo","Continue Watching"),state.continueWatching.toList()) {item ->state.launch {state.open(item)}}
+        if("continue" in feed) item(key="easy-continue") {
+            EasyShelfRP79(tr("Seguir viendo","Continue Watching"),feed.getValue("continue")) {item ->state.launch {state.open(item)}}
         }
-        item(key="easy-movies") {EasyShelfRP79(tr("Películas populares","Popular movies"),state.movies.toList()) {item ->state.launch {state.open(item)}}}
-        item(key="easy-series") {EasyShelfRP79(tr("Series populares","Popular series"),state.series.toList()) {item ->state.launch {state.open(item)}}}
+        if("movies" in feed) item(key="easy-movies") {EasyShelfRP79(tr("Películas populares","Popular movies"),feed.getValue("movies")) {item ->state.launch {state.open(item)}}}
+        if("series" in feed) item(key="easy-series") {EasyShelfRP79(tr("Series populares","Popular series"),feed.getValue("series")) {item ->state.launch {state.open(item)}}}
         if(state.easyRowsMatchRP80) EasyHomeRowsRP80.rows.forEach {row ->
-            val titles=state.easyRowsRP80[row.id].orEmpty()
+            val titles=feed[row.id].orEmpty()
             if(titles.isNotEmpty()) item(key="easy-extra:${row.id}") {
                 EasyShelfRP79(tr(row.spanish,row.english),titles) {item ->state.launch {state.open(item)}}
             }

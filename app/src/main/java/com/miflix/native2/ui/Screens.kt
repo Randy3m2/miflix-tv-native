@@ -81,6 +81,7 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.miflix.native2.BuildConfig
 import com.miflix.native2.data.LiveChannel
+import com.miflix.native2.data.TvHomeCatalogRP262
 import com.miflix.native2.data.ThemeStudioRP173
 import com.miflix.native2.model.*
 import kotlinx.coroutines.delay
@@ -226,12 +227,20 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
         }
     }
     val headerShade by remember { derivedStateOf { if(scroll.firstVisibleItemIndex>0) .88f else (scroll.firstVisibleItemScrollOffset/320f).coerceIn(0f,.88f) } }
-    LaunchedEffect(state.interfaceLanguage) { delay(550); state.loadHomeExtras(); runCatching { state.loadComingSoon() } }
+    LaunchedEffect(discoveryOwner) { delay(550); state.loadHomeExtras() }
     LaunchedEffect(Unit) { state.loadDiscoveryArt() }
     // Refresh the calendar policy on foreground entry; no periodic catalog polling.
     LaunchedEffect(state.appForeground,state.interfaceLanguage) {
         if(state.appForeground) state.loadSeasonalProgramming()
     }
+    val hidden=state.hiddenHomeRows
+    val savedOrder=state.homeRowOrder.filterNot {it=="discovery-controls"}
+    val defaults=HomeRows.map {it.first}.filterNot {it in TvHomeCatalogRP262.byKey}
+    val order=com.miflix.native2.data.DailyRotationPolicyRP188.homeOrder(
+        TvHomeCatalogRP262.order(listOf("continue","streaming","explore-shortcuts","mood-selector")+savedOrder+defaults)
+    )
+    val feed=tvHomeFeedRP262(state,positionRP165,discoveryRows,order,simple,hidden)
+    fun picks(key:String)=feed[key].orEmpty()
     val openItem: (MediaSummary) -> Unit={ item -> state.launch { state.open(item) } }
     val openCollection: (CollectionTile) -> Unit={ tile -> state.launch { state.openCollection(tile.id,tile.title) } }
     CompositionLocalProvider(
@@ -248,8 +257,7 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
         }) {
     BoxWithConstraints(Modifier.fillMaxSize().themePageRP186().onPreviewKeyEvent {if(it.type==KeyEventType.KeyDown) {startupInteractedRP129=true;homeReturn.pending=null};false}) {
         val featuredHeight=(maxHeight * .61f).coerceIn(198.dp,420.dp)
-        val rankedHome=(state.localRecommendations(state.trending)+state.localRecommendations(state.movies))
-            .distinctBy { it.cloudId }.take(10)
+        val rankedHome=picks(TvHomeCatalogRP262.FEATURED)
         val heroVisible by remember(scroll) { derivedStateOf { scroll.firstVisibleItemIndex==0 } }
         Column(Modifier.fillMaxSize()) {
         Sidebar(Screen.HOME,state.activeProfile.name,onNavigate,state.unreadNoticeCount,state.activeProfile,
@@ -312,8 +320,8 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                         art=state.moodArtworkRC102()
                     )
                 }
-                if(state.localRecommendations(discoveryRows).isNotEmpty()) shelf(key="discovery-picks") {
-                    SpotlightRail(moodTitle(effectiveMood),state.localRecommendations(discoveryRows),eyebrow=if(discoveryMood.isEmpty()) tr("PARA ESTE MOMENTO","FOR THIS MOMENT") else tr("TU ÁNIMO · TU SELECCIÓN","YOUR MOOD · YOUR PICKS"),onClick=openItem)
+                if(picks("discovery-picks").isNotEmpty()) shelf(key="discovery-picks") {
+                    SpotlightRail(moodTitle(effectiveMood),picks("discovery-picks"),eyebrow=if(discoveryMood.isEmpty()) tr("PARA ESTE MOMENTO","FOR THIS MOMENT") else tr("TU ÁNIMO · TU SELECCIÓN","YOUR MOOD · YOUR PICKS"),onClick=openItem)
                 }
                 if(discoveryError) shelf(key="discovery-retry") {
                     FeatureActionCard(tr("No se pudo cargar la selección","Could not load picks"),tr("Presiona para reintentar","Press to retry"),modifier=Modifier.padding(40.dp)) {discoveryRetry++}
@@ -329,12 +337,12 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                     }
                 }
                 shelf(key="continue") {
-                    if(state.continueWatching.isEmpty()) Column(Modifier.fillMaxWidth().padding(horizontal=40.dp,vertical=18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                    if(picks("continue").isEmpty()) Column(Modifier.fillMaxWidth().padding(horizontal=40.dp,vertical=18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                         Text(tr("Seguir viendo","Continue Watching"),color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold)
                         val loading = !state.continueHomeReadyRP129 && state.tmdb.token.isNotBlank()
                         Text(if(loading) tr("Cargando tu progreso…","Loading your progress…") else tr("Lo que empieces a ver aparecerá aquí.","Titles you start watching will appear here."),color=Muted,fontSize=14.sp)
                     } else {
-                    SpotlightRail(title=tr("Seguir viendo","Continue Watching"),rows=state.continueWatching,showTitle=true,
+                    SpotlightRail(title=tr("Seguir viendo","Continue Watching"),rows=picks("continue"),showTitle=true,
                         progressFor={ state.progress[it.cloudId]?.percent },onLongClick={state.titleActions(it,true)},
                         loadMore=if(state.canLoadMoreContinue) {{state.launch {state.loadMoreContinue()}}} else null,
                         loadingMore=state.continueLoadingMore,onClick=openItem)
@@ -354,9 +362,9 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                     }
                     Spacer(Modifier.height(8.dp))
                 } }
-                if(!state.kidsMode) shelf(key="comfort_comedies") {
-                    if(state.comfortComedyMatch && state.comfortComedyPicks.isNotEmpty()) {
-                        SpotlightRail(tr("Comedias para desconectar","Comfort comedies"),state.comfortComedyPicks.take(25),
+                if(picks("comfort_comedies").isNotEmpty() || !state.comfortComedyMatch || state.comfortComedyPicks.isEmpty()) shelf(key="comfort_comedies") {
+                    if(picks("comfort_comedies").isNotEmpty()) {
+                        SpotlightRail(tr("Comedias para desconectar","Comfort comedies"),picks("comfort_comedies"),
                             eyebrow=tr("TUS FAVORITAS · RISAS · BUENA COMPAÑÍA","FAMILIAR FAVORITES · LAUGHS · GOOD COMPANY"),onClick=openItem)
                     } else Column(Modifier.padding(horizontal=40.dp,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                         Text(tr("Comedias para desconectar","Comfort comedies"),color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold)
@@ -364,9 +372,9 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                         if(!state.comfortComedyLoading) FocusButton(tr("Ver comedias","Explore comedies")) {state.launch {state.loadComfortComedyHome()}}
                     }
                 }
-                shelf(key="novelas") {
-                    if(state.novelasMatch && state.localRecommendations(state.novelasPicks).isNotEmpty()) {
-                        SpotlightRail(tr("Novelas que atrapan","Telenovelas to fall for"),state.localRecommendations(state.novelasPicks).take(25),
+                if(picks("novelas").isNotEmpty() || !state.novelasMatch || state.novelasPicks.isEmpty()) shelf(key="novelas") {
+                    if(state.novelasMatch && picks("novelas").isNotEmpty()) {
+                        SpotlightRail(tr("Novelas que atrapan","Telenovelas to fall for"),picks("novelas"),
                             eyebrow=tr("GRANDES AMORES · SECRETOS · HISTORIAS INOLVIDABLES","BIG LOVE · SECRETS · UNFORGETTABLE STORIES"),onClick=openItem)
                     } else Column(Modifier.padding(horizontal=40.dp,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                         Text(tr("Novelas que atrapan","Telenovelas to fall for"),color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold)
@@ -374,64 +382,60 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                         if(!state.novelasLoading) FocusButton(tr("Ver novelas","Explore telenovelas")) {state.launch {state.loadNovelasHome()}}
                     }
                 }
-                if(state.localRecommendations(state.forYou).isNotEmpty()) shelf(key="for_you") { SpotlightRail(title=tr("Para ti · según lo que ves","For you · Based on what you watch"),rows=state.localRecommendations(state.forYou),onClick=openItem) }
-                if(state.becauseWatchedMatches && state.localRecommendations(state.becauseWatchedPicks).isNotEmpty()) shelf(key="because_you_watched") {
-                    SpotlightRail(tr("Porque viste ","Because you watched ")+state.becauseWatchedTitle,state.localRecommendations(state.becauseWatchedPicks),
+                if(picks("for_you").isNotEmpty()) shelf(key="for_you") { SpotlightRail(title=tr("Para ti · según lo que ves","For you · Based on what you watch"),rows=picks("for_you"),onClick=openItem) }
+                if(state.becauseWatchedMatches && picks("because_you_watched").isNotEmpty()) shelf(key="because_you_watched") {
+                    SpotlightRail(tr("Porque viste ","Because you watched ")+state.becauseWatchedTitle,picks("because_you_watched"),
                         eyebrow=tr("MÁS HISTORIAS PARA TI","MORE STORIES FOR YOU"),onClick=openItem)
                 }
-                if(!simple && state.localRecommendations(state.trending).isNotEmpty()) shelf(key="ranked_movies") {
-                    SpotlightRail(tr("Top 10 · Películas","Top 10 · Movies"),
-                        (state.localRecommendations(state.trending)+state.localRecommendations(state.movies)).filter {it.type=="movie"}.distinctBy {it.cloudId}.take(10),
+                if(picks("ranked_movies").isNotEmpty()) shelf(key="ranked_movies") {
+                    SpotlightRail(tr("Top 10 · Películas","Top 10 · Movies"),picks("ranked_movies"),
                         ranked=true,eyebrow=tr("TENDENCIAS EN BRUNIO","TRENDING ON BRUNIO"),onClick=openItem)
                 }
-                if(state.familiarHomeMatches && state.localRecommendations(state.oscarPicks).isNotEmpty()) shelf(key="oscar_picks") {
-                    SpotlightRail(tr("Oscar · Ganadoras y nominadas","Oscar · Winners & nominees"),state.localRecommendations(state.oscarPicks),
+                if(state.familiarHomeMatches && picks("oscar_picks").isNotEmpty()) shelf(key="oscar_picks") {
+                    SpotlightRail(tr("Oscar · Ganadoras y nominadas","Oscar · Winners & nominees"),picks("oscar_picks"),
                         awardLabels=true,eyebrow=tr("SELECCIÓN · PREMIOS ","CURATED · AWARDS ")+com.miflix.native2.data.AwardSelections.latestYear("oscar"),onClick=openItem)
                 }
-                if(state.familiarHomeMatches && state.localRecommendations(state.emmyPicks).isNotEmpty()) shelf(key="emmy_picks") {
-                    SpotlightRail(tr("Emmy · Series premiadas","Emmy · Award-winning series"),state.localRecommendations(state.emmyPicks),
+                if(state.familiarHomeMatches && picks("emmy_picks").isNotEmpty()) shelf(key="emmy_picks") {
+                    SpotlightRail(tr("Emmy · Series premiadas","Emmy · Award-winning series"),picks("emmy_picks"),
                         awardLabels=true,eyebrow=tr("SELECCIÓN · PREMIOS ","CURATED · AWARDS ")+com.miflix.native2.data.AwardSelections.latestYear("emmy"),onClick=openItem)
                 }
-                if(!simple && (state.localRecommendations(state.topRated).isNotEmpty() || state.localRecommendations(state.bestSeries).isNotEmpty())) shelf(key="rewatch_favorites") {
-                    val films=state.localRecommendations(state.topRated).filter {it.rating>=8.0}.distinctBy {it.cloudId}.take(10)
-                    val shows=state.localRecommendations(state.bestSeries).filter {it.rating>=8.0}.distinctBy {it.cloudId}.take(10)
-                    val rewatch=(0 until maxOf(films.size,shows.size)).flatMap {index ->listOfNotNull(films.getOrNull(index),shows.getOrNull(index))}
-                    SpotlightRail(tr("Ojalá olvidarlas para verlas otra vez","Make me forget so I can rewatch"),rewatch,
+                if(picks("rewatch_favorites").isNotEmpty()) shelf(key="rewatch_favorites") {
+                    SpotlightRail(tr("Ojalá olvidarlas para verlas otra vez","Make me forget so I can rewatch"),picks("rewatch_favorites"),
                         eyebrow=tr("PELÍCULAS Y SERIES · HISTORIAS INOLVIDABLES","MOVIES & SERIES · UNFORGETTABLE STORIES"),onClick=openItem)
                 }
-                if(state.familiarHomeMatches && state.localRecommendations(state.romancePicks).isNotEmpty()) shelf(key="romance_picks") {
-                    SpotlightRail(tr("Historias de amor","Romance & love stories"),state.localRecommendations(state.romancePicks),onClick=openItem)
+                if(state.familiarHomeMatches && picks("romance_picks").isNotEmpty()) shelf(key="romance_picks") {
+                    SpotlightRail(tr("Historias de amor","Romance & love stories"),picks("romance_picks"),onClick=openItem)
                 }
-                if(state.familiarHomeMatches && state.localRecommendations(state.koreanPicks).isNotEmpty()) shelf(key="korean_picks") {
-                    SpotlightRail(tr("Dramas coreanos","K-dramas"),state.localRecommendations(state.koreanPicks),onClick=openItem)
+                if(state.familiarHomeMatches && picks("korean_picks").isNotEmpty()) shelf(key="korean_picks") {
+                    SpotlightRail(tr("Dramas coreanos","K-dramas"),picks("korean_picks"),onClick=openItem)
                 }
-                if(state.familiarHomeMatches && state.localRecommendations(state.classicPicks).isNotEmpty()) shelf(key="classic_picks") {
-                    SpotlightRail(tr("Clásicos de siempre","Timeless classics"),state.localRecommendations(state.classicPicks),onClick=openItem)
+                if(state.familiarHomeMatches && picks("classic_picks").isNotEmpty()) shelf(key="classic_picks") {
+                    SpotlightRail(tr("Clásicos de siempre","Timeless classics"),picks("classic_picks"),onClick=openItem)
                 }
                 if(!simple) shelf(key="franchises_home") {
-                    CollectionRail(tr("Franquicias","Franchises"),com.miflix.native2.data.FranchiseCatalogRP29.brands.map { (brand,label) -> CollectionTile("franchise:$brand",label,"") }) { tile ->
-                        state.launch { state.openFranchise(tile.id.substringAfter(":")) }
+                    CollectionRail(tr("Franquicias","Franchises"),franchiseTilesRP262()) {tile ->
+                        state.launch {state.openFranchiseTileRP262(tile)}
                     }
                 }
-                if(state.localRecommendations(state.seasonalItems).isNotEmpty()) shelf(key="seasonal") {
-                    SpotlightRail(seasonalTitle(state.seasonalTheme),state.localRecommendations(state.seasonalItems),onClick=openItem,
+                if(picks("seasonal").isNotEmpty()) shelf(key="seasonal") {
+                    SpotlightRail(seasonalTitle(state.seasonalTheme),picks("seasonal"),onClick=openItem,
                         eyebrow=tr("SELECCIÓN DE TEMPORADA","SEASONAL SPOTLIGHT"))
                 }
-                shelf(key="movies") { SpotlightRail(title=tr("Películas populares","Popular · Movies"),rows=state.localRecommendations(state.movies),onClick=openItem) }
-                shelf(key="series") { SpotlightRail(title=tr("Series populares","Popular · Series"),rows=state.localRecommendations(state.series),onClick=openItem) }
-                if(!simple) shelf(key="top") { SpotlightRail(title=tr("Mejor valorados","Top Rated"),rows=state.localRecommendations(state.topRated),onClick=openItem) }
-                if(!simple) shelf(key="now_playing") { SpotlightRail(tr("Estrenos en cartelera","Now playing"),state.localRecommendations(state.newMovies),onClick=openItem) }
-                if(!simple) shelf(key="best_series") { SpotlightRail(tr("Series mejor valoradas","Top rated series"),state.localRecommendations(state.bestSeries),onClick=openItem) }
-                if(!simple) shelf(key="action") { SpotlightRail(tr("Acción para esta noche","Action tonight"),state.localRecommendations(state.action),onClick=openItem) }
-                if(!simple) shelf(key="scifi") { SpotlightRail(tr("Ciencia ficción","Science fiction"),state.localRecommendations(state.sciFi),onClick=openItem) }
-                shelf(key="comedy") { SpotlightRail(tr("Algo para reír","Time for a comedy"),state.localRecommendations(state.comedy),onClick=openItem) }
-                if(!simple) shelf(key="thrillers") { SpotlightRail(tr("Suspenso y misterio","Thrillers & mystery"),state.localRecommendations(state.thrillers),onClick=openItem) }
-                if(state.holidayHomeMatches && state.localRecommendations(state.horrorPicks).isNotEmpty()) shelf(key="horror_movies") {
-                    SpotlightRail(tr("Terror","Horror"),state.localRecommendations(state.horrorPicks),onClick=openItem)
+                if(picks("movies").isNotEmpty()) shelf(key="movies") { SpotlightRail(title=tr("Películas populares","Popular · Movies"),rows=picks("movies"),onClick=openItem) }
+                if(picks("series").isNotEmpty()) shelf(key="series") { SpotlightRail(title=tr("Series populares","Popular · Series"),rows=picks("series"),onClick=openItem) }
+                if(picks("top").isNotEmpty()) shelf(key="top") { SpotlightRail(title=tr("Mejor valorados","Top Rated"),rows=picks("top"),onClick=openItem) }
+                if(picks("now_playing").isNotEmpty()) shelf(key="now_playing") { SpotlightRail(tr("Estrenos en cartelera","Now playing"),picks("now_playing"),onClick=openItem) }
+                if(picks("best_series").isNotEmpty()) shelf(key="best_series") { SpotlightRail(tr("Series mejor valoradas","Top rated series"),picks("best_series"),onClick=openItem) }
+                if(picks("action").isNotEmpty()) shelf(key="action") { SpotlightRail(tr("Acción para esta noche","Action tonight"),picks("action"),onClick=openItem) }
+                if(picks("scifi").isNotEmpty()) shelf(key="scifi") { SpotlightRail(tr("Ciencia ficción","Science fiction"),picks("scifi"),onClick=openItem) }
+                if(picks("comedy").isNotEmpty()) shelf(key="comedy") { SpotlightRail(tr("Algo para reír","Time for a comedy"),picks("comedy"),onClick=openItem) }
+                if(picks("thrillers").isNotEmpty()) shelf(key="thrillers") { SpotlightRail(tr("Suspenso y misterio","Thrillers & mystery"),picks("thrillers"),onClick=openItem) }
+                if(state.holidayHomeMatches && picks("horror_movies").isNotEmpty()) shelf(key="horror_movies") {
+                    SpotlightRail(tr("Terror","Horror"),picks("horror_movies"),onClick=openItem)
                 }
-                shelf(key="christmas_movies") {
-                    if(state.holidayHomeMatches && state.localRecommendations(state.christmasPicks).isNotEmpty()) {
-                        SpotlightRail(tr("Películas navideñas","Christmas Movies"),state.localRecommendations(state.christmasPicks),
+                if(picks("christmas_movies").isNotEmpty() || !state.holidayHomeMatches || state.christmasPicks.isEmpty()) shelf(key="christmas_movies") {
+                    if(state.holidayHomeMatches && picks("christmas_movies").isNotEmpty()) {
+                        SpotlightRail(tr("Películas navideñas","Christmas Movies"),picks("christmas_movies"),
                             eyebrow=tr("UN POCO DE MAGIA NAVIDEÑA","A LITTLE CHRISTMAS MAGIC"),onClick=openItem)
                     } else Column(Modifier.padding(horizontal=40.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                         Text(tr("Películas navideñas","Christmas Movies"),color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold)
@@ -439,18 +443,18 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                         if(!state.holidayHomeLoading) FocusButton(tr("Reintentar","Retry")) {state.launch {state.loadHolidayHome()}}
                     }
                 }
-                if(!simple && (state.localRecommendations(state.comingMovies).isNotEmpty() || state.localRecommendations(state.comingSeries).isNotEmpty())) shelf(key="coming_soon_home") {
-                    SpotlightRail(tr("Próximamente","Coming soon"),(state.localRecommendations(state.comingMovies)+state.localRecommendations(state.comingSeries)).distinctBy { it.cloudId }.take(30),onClick={ state.launch { state.open(it,upcoming=true) } })
+                for(theme in TvHomeCatalogRP262.themes) {
+                    val titles=picks(theme.key)
+                    if(titles.isNotEmpty()) shelf(theme.key) {
+                        val title=tr(theme.es,theme.en)
+                        SpotlightRail(title,titles,loadMore={
+                            state.launch {state.openHomeShelf(theme.key,title,titles)}
+                        },onClick=openItem)
+                    }
                 }
-                // RP194: migrate RP193's missing Mood key into the visible Home order.
-                // New visual shortcuts and Mood stay near the top even for older saved orders.
-                val homeOrderRP194=(listOf("continue","explore-shortcuts","mood-selector")+
-                    state.homeRowOrder.filterNot {it=="discovery-controls"}+
-                    homeSections.map {it.key}).distinct()
-                val priority = listOf("continue", "streaming")
-                val order = priority + com.miflix.native2.data.DailyRotationPolicyRP188.homeOrder(homeOrderRP194).filterNot { it in priority }
-                val orderedSectionsRP165=homeSections.filter {it.key !in state.hiddenHomeRows &&
-                    (it.key!="discovery-retry" || "discovery-picks" !in state.hiddenHomeRows)}.sortedWith(compareBy<HomeSection> {order.indexOf(it.key).let {i ->if(i<0) Int.MAX_VALUE else i}})
+                val orderedSectionsRP165=homeSections.filter {it.key !in hidden &&
+                    (it.key!="discovery-retry" || "discovery-picks" !in hidden)}
+                    .sortedBy {section -> order.indexOf(section.key).let {if(it<0) Int.MAX_VALUE else it}}
                 positionRP165.sectionKeys=listOf("brunio-featured")+orderedSectionsRP165.map {it.key}
                 orderedSectionsRP165.forEach {section ->
                     val index=shelfIndex++
@@ -565,6 +569,15 @@ private fun MediaRail(
     onClick: (MediaSummary) -> Unit
 ) {
     SpotlightRail(title,rows,landscape,progressFor,onLongClick=onLongClick,onClick=onClick)
+}
+
+private fun franchiseTilesRP262():List<CollectionTile> =
+    listOf(CollectionTile(TvHomeCatalogRP262.UPCOMING,tr("Próximamente","Coming soon"),"")) +
+        com.miflix.native2.data.FranchiseCatalogRP29.brands.map {(brand,label)->CollectionTile("franchise:$brand",label,"")}
+
+private suspend fun AppState.openFranchiseTileRP262(tile:CollectionTile) {
+    if(tile.id==TvHomeCatalogRP262.UPCOMING) openHomeShelf(tile.id,tile.title,emptyList())
+    else openFranchise(tile.id.substringAfter(":"))
 }
 
 @Composable
@@ -696,8 +709,8 @@ fun CollectionsScreen(state: AppState, onBack: () -> Unit) {
             item {
                 Text(tr("Franquicias","Franchises"),color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(start=34.dp,bottom=12.dp))
                 LazyRow(Modifier.fillMaxWidth(),contentPadding=PaddingValues(horizontal=28.dp,vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(16.dp)) {
-                    items(com.miflix.native2.data.FranchiseCatalogRP29.brands) { (brand,label) ->
-                        Box(homeReturnFocus("franchise:$brand")) {CollectionCard(CollectionTile("franchise:$brand",label,"")) { state.launch { state.openFranchise(brand) } }}
+                    items(franchiseTilesRP262(),key={it.id}) { tile ->
+                        Box(homeReturnFocus(tile.id)) {CollectionCard(tile) {state.launch {state.openFranchiseTileRP262(tile)}}}
                     }
                 }
                 Spacer(Modifier.height(24.dp))

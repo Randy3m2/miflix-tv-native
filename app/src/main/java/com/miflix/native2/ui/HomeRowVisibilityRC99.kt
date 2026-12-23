@@ -39,9 +39,8 @@ internal fun HomeRowVisibilityRC99(state:AppState,close:()->Unit) {
         "comedy" to tr("Algo para reír","Time for a comedy"),
         "thrillers" to tr("Suspenso y misterio","Thrillers & mystery"),
         "horror_movies" to tr("Películas de terror","Horror movies"),
-        "christmas_movies" to tr("Películas navideñas","Christmas movies"),
-        "coming_soon_home" to tr("Próximamente","Coming soon")
-    )
+        "christmas_movies" to tr("Películas navideñas","Christmas movies")
+    ) + com.miflix.native2.data.TvHomeCatalogRP262.themes.map {it.key to tr(it.es,it.en)}
     val hidden=state.hiddenHomeRows
     val order=state.homeRowOrder
     val sorted=rows.sortedBy {order.indexOf(it.first).let {i -> if(i<0) Int.MAX_VALUE else i}}

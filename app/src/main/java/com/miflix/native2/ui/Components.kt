@@ -397,7 +397,19 @@ fun CollectionCard(
                     "franchise:game_of_thrones" -> R.drawable.franchise_game_of_thrones
                     else -> null
                 }
-                if(franchisePhoto!=null) Box(Modifier.fillMaxSize()) {
+                if(tile.id==com.miflix.native2.data.TvHomeCatalogRP262.UPCOMING) {
+                    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.linearGradient(
+                        listOf(Color(0xFF472842),Color(0xFF231C41),Color(0xFF10172A))))) {
+                        Column(Modifier.align(Alignment.Center),horizontalAlignment=Alignment.CenterHorizontally,
+                            verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                            Box(Modifier.width(42.dp).height(36.dp).border(2.dp,Color.White,RoundedCornerShape(6.dp))) {
+                                Box(Modifier.fillMaxWidth().height(9.dp).background(Color(0xFFFF9981),RoundedCornerShape(topStart=6.dp,topEnd=6.dp)))
+                                Text("•••",color=Color.White,fontSize=17.sp,modifier=Modifier.align(Alignment.Center).padding(top=6.dp))
+                            }
+                            Text(tile.title,color=Color.White,fontWeight=FontWeight.Bold,fontSize=20.sp,maxLines=1)
+                        }
+                    }
+                } else if(franchisePhoto!=null) Box(Modifier.fillMaxSize()) {
                     Image(painterResource(franchisePhoto),tile.title,modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
                     Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(
                         listOf(Color.Transparent,Color(0x33000000),Color(0xE6000000)))))

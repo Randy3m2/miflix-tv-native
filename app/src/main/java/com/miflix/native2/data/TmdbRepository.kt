@@ -542,7 +542,7 @@ class TmdbRepository internal constructor(var token:String,private val fetchRP14
         result
     }
     private val homeShelfPages=PlaybackLinkCache<String,GenreSlice>(48) {System.currentTimeMillis()}
-    fun pageableHomeShelf(key: String): Boolean=key in setOf("comfort_comedies","novelas","movies","series","ranked_movies","top","best_series","now_playing",
+    fun pageableHomeShelf(key: String): Boolean=key in TvHomeCatalogRP262.byKey || key in setOf("comfort_comedies","novelas","movies","series","ranked_movies","top","best_series","now_playing",
         "rewatch_favorites","romance_picks","korean_picks","classic_picks","action","scifi","comedy","thrillers","horror_movies","christmas_movies","seasonal","because_you_watched","coming_soon_home")
     suspend fun homeShelfPage(key: String,page: Int,seed: String,theme: String): GenreSlice = coroutineScope {
         require(page in 1..500)
@@ -550,7 +550,9 @@ class TmdbRepository internal constructor(var token:String,private val fetchRP14
         if(key=="novelas") return@coroutineScope novelaPage(page)
         if(key=="christmas_movies" || (key=="seasonal" && theme=="christmas")) return@coroutineScope christmasPage(page)
         val locale=language
-        val cacheKey="$locale:$key:$page:$seed:$theme"
+        val themeRow=TvHomeCatalogRP262.byKey[key]
+        val today=java.time.LocalDate.now().toString()
+        val cacheKey=if(themeRow!=null) "$locale:$key:$page:$today" else "$locale:$key:$page:$seed:$theme"
         homeShelfPages.get(cacheKey)?.let {return@coroutineScope it}
         suspend fun part(path: String,type: String,filters: Map<String,String> = emptyMap()): GenreSlice {
             val params=linkedMapOf("language" to locale,"page" to page.toString(),"include_adult" to "false")
@@ -559,7 +561,10 @@ class TmdbRepository internal constructor(var token:String,private val fetchRP14
             return GenreSlice(parseList(result,type,20),page<result.optInt("total_pages",page).coerceAtMost(500))
         }
         fun genre(id: Int)=mapOf("with_genres" to "$id","sort_by" to "popularity.desc")
-        val slice=when(key) {
+        val slice=if(themeRow!=null) {
+            if(themeRow.series) part("/discover/tv","series",themeRow.filters(today))
+            else part("/discover/movie","movie",themeRow.filters(today))
+        } else when(key) {
             "movies","ranked_movies" -> part("/movie/popular","movie")
             "series" -> part("/tv/popular","series")
             "top" -> part("/movie/top_rated","movie")
@@ -596,7 +601,12 @@ class TmdbRepository internal constructor(var token:String,private val fetchRP14
                 val shows=async {if(key=="rewatch_favorites") part("/tv/top_rated","series") else part("/discover/tv","series",
                     mapOf("first_air_date.gte" to start,"first_air_date.lte" to end,"sort_by" to "popularity.desc"))}
                 val m=movies.await();val t=shows.await()
-                GenreSlice((m.rows+t.rows).filter {key!="rewatch_favorites" || it.rating>=8.0}.distinctBy {it.cloudId},m.hasMore || t.hasMore)
+                val combined=if(key==TvHomeCatalogRP262.UPCOMING) {
+                    (0 until maxOf(m.rows.size,t.rows.size)).flatMap {index ->
+                        listOfNotNull(m.rows.getOrNull(index),t.rows.getOrNull(index))
+                    }
+                } else (m.rows+t.rows).filter {it.rating>=8.0}
+                GenreSlice(combined.distinctBy {it.cloudId},m.hasMore || t.hasMore)
             }
             else -> GenreSlice(emptyList(),false)
         }

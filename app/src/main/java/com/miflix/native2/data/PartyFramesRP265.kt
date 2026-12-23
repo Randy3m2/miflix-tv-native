@@ -48,6 +48,7 @@ internal class PartyFramesRP265 {
         }
         if(paused) {
             if(pauseSince<0L) pauseSince=now
+            lastFrames=frames
             resetSamples()
             return Action.NONE
         }
@@ -58,7 +59,8 @@ internal class PartyFramesRP265 {
         }
         val longPause=pauseSince>=0L && now-pauseSince>=30_000L
         pauseSince=-1L
-        if(longPause && stage==0) return repair(now)
+        // Leave a healthy TV alone if it already delivered a new frame after resuming.
+        if(longPause && stage==0 && (!surfaceValid || frames==lastFrames)) return repair(now)
         val gap=now-lastTime
         val delta=position-lastPosition
         val advancing=lastTime>=0L && gap in 1..2_000L && delta in 1..(gap*4+200)

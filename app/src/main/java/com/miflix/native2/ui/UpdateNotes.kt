@@ -631,8 +631,8 @@ internal object UpdateNotes {
         "RP263: Cada película y serie aparece una sola vez en Inicio. Seguir viendo tiene prioridad y las filas cortas buscan más títulos de su categoría." to
             "RP263: Each movie and show appears once on Home. Continue Watching takes priority and short rows look for more titles in the same category."
     ) else listOf(
-        "RP265 mejora la sincronización de las salas al retroceder o reanudar después de una pausa larga." to
-            "RP265 improves Watch Party sync after rewinding or resuming a long pause.",
+        "RP265: Mejoramos la sincronización de las salas al retroceder o reanudar después de una pausa larga." to
+            "RP265: Improved Watch Party sync after rewinding or resuming a long pause.",
         "Si el audio avanza y la imagen se detiene, la TV intenta recuperar el video sin cerrar la sala." to
             "When audio continues but video freezes, the affected TV attempts to restore the picture without leaving the room."
     )

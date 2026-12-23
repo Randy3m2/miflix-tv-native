@@ -78,4 +78,15 @@ class PartyPlaybackRP265Test {
         assertEquals(Action.REBIND,longPause.sample(601_000,5000,12,true,true,false,true))
         assertEquals(Action.NONE,longPause.sample(601_500,5500,23,true,true,false,true))
     }
+
+    @Test fun healthyPeerDoesNotRebindOrSeekWhenTheOtherPlayerIsRecovering() {
+        val healthy=PartyFramesRP265()
+        val guest=PartyFramesRP265()
+        for(viewer in listOf(healthy,guest)) viewer.sample(0,8000,25,true,false,true,true)
+        assertEquals(Action.NONE,healthy.sample(31_000,8300,32,true,true,false,true))
+        assertEquals(Action.REBIND,guest.sample(31_000,8300,25,true,true,false,true))
+        assertTrue(healthy.canCorrect(31_100))
+        assertFalse(guest.canCorrect(31_100))
+        assertTrue(guest.canCorrect(35_000))
+    }
 }

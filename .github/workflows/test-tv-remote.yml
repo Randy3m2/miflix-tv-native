@@ -76,6 +76,8 @@ jobs:
           }
           tail -20 "$RUNNER_TEMP/test.log"
           grep -h '<testsuite ' app/build/outputs/androidTest-results/connected/debug/*.xml | cut -c1-400 || true
+          grep -h '<testcase ' app/build/outputs/androidTest-results/connected/debug/*.xml | cut -c1-280
+          grep -q 'guestRewindPauseAndLocalVideoRepairOnBothSides' app/build/outputs/androidTest-results/connected/debug/*.xml
       - name: Print failures from the emulator
         if: failure()
         run: |

@@ -355,7 +355,7 @@ internal fun ContentCarouselRow(
             }
             }
         }
-        LaunchedEffect(shelfId,requestInitialFocus) {
+        LaunchedEffect(shelfId,requestInitialFocus,compact) {
             if(!requestInitialFocus) return@LaunchedEffect
             repeat(6) {
                 withFrameNanos { }

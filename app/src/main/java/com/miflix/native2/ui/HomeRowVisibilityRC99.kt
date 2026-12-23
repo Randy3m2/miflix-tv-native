@@ -36,6 +36,7 @@ internal fun localizedHomeRowsRP264()=listOf(
         "continue" to tr("Seguir viendo","Continue Watching"),
         "live_favorites" to tr("Canales favoritos · TV en vivo","Favorite live channels"),
         "streaming" to tr("Plataformas","Streaming"),
+        "comfort_comedies" to tr("Comedias para desconectar","Comfort comedies"),
         "novelas" to tr("Novelas que atrapan","Telenovelas to fall for"),
         "genres_home" to tr("Explorar por género","Browse by genre"),
         "for_you" to tr("Para ti","For you"),

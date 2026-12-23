@@ -79,9 +79,7 @@ internal fun rememberMobileNowPlayingRP162(state:AppState):MobileNowPlayingState
 private suspend fun ensureActiveNowPlayingRP162() {currentCoroutineContext().ensureActive()}
 
 @Composable
-internal fun MobileNowPlayingRowRP162(state:AppState,value:MobileNowPlayingStateRP162,filter:String) {
-    // Live TV remains visible in All; Movies/Series narrow the shelf like Continue Watching.
-    val cards=value.cards.filter {filter.isBlank() || it.media?.type==filter}
+internal fun MobileNowPlayingRowRP162(state:AppState,cards:List<MobileNowPlayingCardRP162>) {
     if(cards.isEmpty()) return
     Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically) {

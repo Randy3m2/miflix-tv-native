@@ -352,7 +352,7 @@ private fun HubSportsRP41(state:AppState,section:String,modifier:Modifier,dayRP1
         }
         if(iptvWarningRP43.isNotBlank()) Text(iptvWarningRP43,color=Muted,fontSize=12.sp)
         if(nautaWarningRP42.isNotBlank()) Text(nautaWarningRP42,color=Muted,fontSize=12.sp)
-        if(message.isNotBlank()) {Text(message,color=Muted);FocusButton(tr("Reintentar","Retry")) {retry++}}
+        if(message.isNotBlank()) {Text(noticeRP264(message),color=Muted);FocusButton(tr("Reintentar","Retry")) {retry++}}
         }
         }
             items(displayedRP42,key={it.key}) {event ->HubEventCardRP41(event.channel.name,event.channel.poster,when {event.provider=="nauta"->if(f1ChannelRP42(event.channel.name)) tr("TV en vivo · F1","Live TV · F1") else tr("TV en vivo · DAZN","Live TV · DAZN");event.provider in IptvRepository.sources->"IPTV · "+IptvRepository.sources[event.provider]?.first.orEmpty();else->listOf(SportsBrowsePolicyRP121.startLabel(event.channel.startsAtRP121),event.channel.description).filter {it.isNotBlank()}.joinToString(" · ")},sportLogoRP138=if(MotoGpCalendarRP138.matches(event.channel.name+" "+event.category.name+" "+event.category.genre.orEmpty())) CalendarSourcesRP120.logo("MOTOGP") else "",onHoldRP48={tune(event,manual=true)}) {tune(event)}}
@@ -437,7 +437,7 @@ private fun HubLidomRP41(state:AppState,modifier:Modifier) {
             FocusButton(tr("Ajustes","Settings")) {configure=true}
         }
         if(loading) Text(tr("Cargando partidos…","Loading games…"),color=Muted)
-        if(message.isNotBlank()) {Text(message,color=Muted);FocusButton(tr("Reintentar","Retry")) {retry++}}
+        if(message.isNotBlank()) {Text(noticeRP264(message),color=Muted);FocusButton(tr("Reintentar","Retry")) {retry++}}
         LazyVerticalGrid(GridCells.Adaptive(260.dp),Modifier.weight(1f),horizontalArrangement=Arrangement.spacedBy(14.dp),verticalArrangement=Arrangement.spacedBy(14.dp),contentPadding=PaddingValues(4.dp,4.dp,4.dp,30.dp)) {
             items(games,key={"game:${it.id}"}) {game ->
                 var focused by remember {mutableStateOf(false)}

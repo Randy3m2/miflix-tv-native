@@ -1685,7 +1685,7 @@ fun PairDeviceScreen(state: AppState, onBack: () -> Unit) {
             state.pairingRequest?.let { req ->
                 QrCode(req.url, 260.dp)
                 Spacer(Modifier.height(16.dp))
-                Text(state.pairingStatus, color = Color.White, fontSize = 15.sp, lineHeight=18.sp)
+                Text(noticeRP264(state.pairingStatus), color = Color.White, fontSize = 15.sp, lineHeight=18.sp)
                 Text(tr("Caduca en unos 10 minutos","Expires in about 10 minutes"), color = Muted, fontSize = 12.sp, lineHeight=15.sp)
             } ?: Text(state.pairingStatus.ifBlank { tr("Preparando…","Preparing…") }, color = Color.White, fontSize = 16.sp, lineHeight=19.sp)
             Spacer(Modifier.height(24.dp))
@@ -1932,7 +1932,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                 verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 val message=(startup.exceptionOrNull() as? UnsupportedBluRayLayout)?.message
                     ?: tr("No se pudo abrir este enlace.","This source could not be opened.")
-                Text(message,color=Color.White)
+                Text(noticeRP264(message),color=Color.White)
                 if(!request.live && !state.easyModeRP79) FocusButton(tr("Elegir otro enlace","Choose another source"),primary=true) {
                     state.launch { state.playerSources(request,request.resumeMs) }
                 }
@@ -3391,7 +3391,7 @@ fun SourcePickerOverlay(state: AppState, selection: SourceSelection) {
                     items(groups,key={it.id}) {group ->FocusButton(group.label,primary=addonFilter==group.id) {addonFilter=group.id}}
                 }
                 val status = sourceProviderStatus(selection, addonFilter, groups, visibleStreams.size)
-                if (status.isNotBlank()) Text(status, color=Muted, fontSize=14.sp, lineHeight=18.sp,
+                if (status.isNotBlank()) Text(noticeRP264(status), color=Muted, fontSize=14.sp, lineHeight=18.sp,
                     maxLines=3, overflow=TextOverflow.Ellipsis)
                 Spacer(Modifier.height(10.dp))
                 LazyColumn(Modifier.weight(1f),state=linkScroll,verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 30.dp)) {
@@ -3581,7 +3581,7 @@ private fun AddonLimitButtonRP8(state:AppState,manifest:String) {
                 }
             }
             NativeTextField(custom,{custom=it.filter {c ->c.isDigit()}.take(4)},tr("Personalizado · 1 a 1000","Custom · 1 to 1000"),modifier=Modifier.fillMaxWidth())
-            if(error.isNotBlank()) Text(error,color=Color.White)
+            if(error.isNotBlank()) Text(noticeRP264(error),color=Color.White)
             FocusButton(tr("Aplicar","Apply")) {
                 val n=custom.toIntOrNull()
                 if(n==null || n !in 1..1000) error=tr("Escribe un número entre 1 y 1000.","Enter a number from 1 to 1000.")

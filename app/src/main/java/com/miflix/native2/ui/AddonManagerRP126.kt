@@ -69,7 +69,7 @@ private fun AddonManagerContentRP126(state:AppState,close:()->Unit) {
                     state.saveProfileAddonInheritance(!state.profileAddonsInherited)
                 }
             }
-            if(message.isNotBlank()) Text(message,color=Color.White,fontSize=13.sp)
+            if(message.isNotBlank()) Text(noticeRP264(message),color=Color.White,fontSize=13.sp)
             LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(bottom=20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 if(manifests.isEmpty()) item {Text(tr("Agrega tu primer complemento con su enlace manifest.json.","Add your first add-on using its manifest.json link."),color=Muted)}
                 items(manifests,key={it}) {url ->
@@ -124,7 +124,7 @@ private fun AddonManagerContentRP126(state:AppState,close:()->Unit) {
                 }}
                 item {FocusButton(tr("Cancelar","Cancel")) {if(!busy) confirmRemove=false}}
             }
-            if(message.isNotBlank()) item {Text(message,color=Color.White)}
+            if(message.isNotBlank()) item {Text(noticeRP264(message),color=Color.White)}
         }
     }
 }
@@ -175,7 +175,7 @@ private fun AddonInstallRP126(state:AppState,close:()->Unit,initialQr:Boolean=fa
                 }}
             }}
         }
-        if(status.isNotBlank()) item {Text(status,color=Color.White,fontSize=13.sp)}
+        if(status.isNotBlank()) item {Text(noticeRP264(status),color=Color.White,fontSize=13.sp)}
     }
     if(showQr) AddonManifestQrRP128(state,received={value ->
         input=value;preview=null

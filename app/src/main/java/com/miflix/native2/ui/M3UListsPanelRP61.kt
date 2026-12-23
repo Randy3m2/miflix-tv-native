@@ -123,7 +123,7 @@ private fun M3UPairingRP61(state:AppState,saved:()->Unit,modifier:Modifier) {
             if(now<server.until) {QrCode(server.url,180.dp);Text(tr("QR válido por ","QR valid for ")+((server.until-now)/1000).coerceAtLeast(0)+"s",color=Muted,fontSize=12.sp)}
             else Text(tr("QR vencido. Genera uno nuevo.","QR expired. Generate a new one."),color=Muted)
         }
-        if(message.isNotBlank()) Text(message,color=Color.White,fontSize=13.sp)
+        if(message.isNotBlank()) Text(noticeRP264(message),color=Color.White,fontSize=13.sp)
         FocusButton(tr("Nuevo QR","New QR")) {revision++}
         Text(tr("Guardado en este perfil de esta TV. Los enlaces temporales pueden caducar.","Saved to this profile on this TV. Temporary links can expire."),color=Muted,fontSize=11.sp)
     }

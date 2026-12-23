@@ -46,7 +46,7 @@ jobs:
             if grep -Fq "$candidate" "$RUNNER_TEMP/sdk-images"; then image="$candidate"; break; fi
           done
           echo "Testing remote navigation on $image"
-          sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'emulator' "$image"
+          sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'emulator' "$image" > "$RUNNER_TEMP/sdk.log" 2>&1 || { tail -c 1500 "$RUNNER_TEMP/sdk.log"; exit 1; }
           echo no | avdmanager create avd -n brunioTv -k "$image" --force
           if [[ -e /dev/kvm ]]; then sudo chown "$(id -u)" /dev/kvm; fi
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
@@ -64,9 +64,17 @@ jobs:
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
-          gradle :app:connectedDebugAndroidTest --stacktrace
+          adb shell getprop ro.build.version.sdk
+          gradle :app:connectedDebugAndroidTest --console=plain --warning-mode none > "$RUNNER_TEMP/test.log" 2>&1 || {
+            grep -E '^e: |FAILED|^Caused by:|Exception:|AssertionError|[0-9]+ tests' "$RUNNER_TEMP/test.log" | cut -c1-500 | tail -60 || true
+            tail -c 4200 "$RUNNER_TEMP/test.log"
+            adb logcat -b crash -d -t 50 || true
+            exit 1
+          }
+          tail -20 "$RUNNER_TEMP/test.log"
+          grep -h '<testsuite ' app/build/outputs/androidTest-results/connected/debug/*.xml | cut -c1-400 || true
       - name: Print failures from the emulator
         if: failure()
         run: |
           tail -20 "$RUNNER_TEMP/boot.log" || true
-          find app/build/outputs/androidTest-results -name '*.xml' -exec head -c 3500 {} \; || true
+          find app/build/outputs/androidTest-results -name '*.xml' -exec head -c 9500 {} \; || true

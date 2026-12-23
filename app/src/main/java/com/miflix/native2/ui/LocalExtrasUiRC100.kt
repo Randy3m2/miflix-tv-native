@@ -107,7 +107,7 @@ internal fun LocalExtrasSettingsRC100(state:AppState,close:()->Unit) {
                 SettingsTileRC103(tr("Importar JSON","Import JSON"),tr("Elige un respaldo para revisar y restaurar.","Choose a backup to review and restore."),"backup") {runCatching {restore.launch(arrayOf("application/json","text/plain","application/octet-stream"))}.onFailure {status=tr("Esta TV no tiene selector de archivos compatible.","This TV has no compatible file picker.")}}
             } else Text(tr("Procesando respaldo…","Processing backup…"),color=Color.White,fontSize=14.sp)
         }
-        if(status.isNotBlank()) Text(status,color=Color.White)
+        if(status.isNotBlank()) Text(noticeRP264(status),color=Color.White)
     }
 }
 
@@ -123,7 +123,7 @@ internal fun LocalListsRC100(state:AppState,adding:MediaSummary?,initialListId:S
     val current=rows.firstOrNull {it.optString("id")==selected}
     val currentItems=remember(owner,selected,extras.revision) {current?.let {extras.listItems(it)} ?: emptyList()}
     LocalListsPanelRC104(if(adding!=null) tr("Añadir a una colección","Add to a collection") else current?.optString("name") ?: tr("Tus listas, tus historias","Your lists, your stories"),close) {
-        if(message.isNotBlank()) Text(message,color=Color.White,fontSize=14.sp)
+        if(message.isNotBlank()) Text(noticeRP264(message),color=Color.White,fontSize=14.sp)
         if(current==null) {
             SettingsHeadingRC103(tr("Dale un nombre a tu colección","Give your collection a name"),if(adding==null) tr("Agrupa películas y series para cada ocasión.","Group movies and series for every occasion.") else tr("Crea una lista o elige una para guardar este título.","Create a list or choose one to save this title."))
             NativeTextField(name,{name=it.take(60)},tr("Ej.: Noches de suspenso","E.g. Thriller nights"),modifier=Modifier.fillMaxWidth())

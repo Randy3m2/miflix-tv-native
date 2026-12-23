@@ -36,5 +36,5 @@ internal fun FinalM3USettingsRP97(state:AppState) {
             }
         }
     }
-    if(message.isNotBlank()) Text(message,color=Color.White,fontSize=13.sp)
+    if(message.isNotBlank()) Text(noticeRP264(message),color=Color.White,fontSize=13.sp)
 }

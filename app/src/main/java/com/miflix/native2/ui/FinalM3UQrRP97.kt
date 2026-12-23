@@ -106,7 +106,7 @@ private fun FinalM3UPairingRP97(state:AppState,saved:(String)->Unit,modifier:Mod
             if(now<server.until) {QrCode(server.url,180.dp);Text(tr("QR válido por ","QR valid for ")+((server.until-now)/1000).coerceAtLeast(0)+"s",color=Muted,fontSize=12.sp)}
             else Text(tr("QR vencido. Genera uno nuevo.","QR expired. Generate a new one."),color=Muted)
         }
-        if(message.isNotBlank()) Text(message,color=Color.White,fontSize=13.sp)
+        if(message.isNotBlank()) Text(noticeRP264(message),color=Color.White,fontSize=13.sp)
         FocusButton(tr("Nuevo QR","New QR")) {revision++}
         Text(tr("Configuración guardada en esta TV. No usa Supabase.","Settings saved on this TV. No Supabase calls."),color=Muted,fontSize=11.sp)
     }

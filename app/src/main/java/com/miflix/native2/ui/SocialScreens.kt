@@ -153,7 +153,7 @@ fun FriendsScreen(state: AppState) {
                         }
                         previewError?.let { Text(tr("No se pudo actualizar parte de la información. Pulsa Actualizar.","Some information could not refresh. Select Refresh."),color=Muted,fontSize=12.sp) }
                     }
-                    if(state.partyStatus.isNotBlank()) item { Text(state.partyStatus,color=Muted) }
+                    if(state.partyStatus.isNotBlank()) item { Text(noticeRP264(state.partyStatus),color=Muted) }
                 }
             
                     }

@@ -18,12 +18,15 @@ class SpanishHomeRP264Test {
             assertEquals("Películas populares",spanish["movies"])
             assertEquals("Asistente",SettingsCategories.first {it.id=="ai"}.spanish)
             assertEquals("Inglés",playbackLanguageRP264("en"))
+            assertEquals("No hay espacio suficiente para la actualización.",noticeRP264("Not enough storage for the update"))
+            assertEquals("Torrentio TB · HTTP 502",noticeRP264("Torrentio TB · HTTP 502"))
             assertEquals("Desactivado",playbackLanguageRP264("off"))
             assertEquals("Acción",NightGenres.toMap()[28])
             for(theme in TvHomeCatalogRP262.themes) assertEquals(theme.es,spanish[theme.key])
             UiLanguage.code="en"
             assertEquals(english,localizedHomeRowsRP264().toMap())
             assertEquals("Action",NightGenres.toMap()[28])
+            assertEquals("Invalid APK",noticeRP264("Invalid APK"))
         } finally {UiLanguage.code=old}
     }
 }

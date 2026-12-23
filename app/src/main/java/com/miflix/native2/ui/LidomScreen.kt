@@ -87,7 +87,7 @@ internal fun LidomScreen(state:AppState) {
                     FocusButton(tr("Siguiente","Next")+" ›") {date=lidomMoveDate(date,1)}
                 }
                 if(loading) Text(tr("Cargando calendario…","Loading schedule…"),color=Muted)
-                if(message.isNotBlank()) Text(message,color=Muted)
+                if(message.isNotBlank()) Text(noticeRP264(message),color=Muted)
                 if(!loading && message.isBlank() && games.isEmpty()) Text(tr("No hay partidos publicados para esta fecha.","No published games for this date."),color=Muted)
                 Text(tr("El estado del partido no confirma qué canal lo transmite. Las fuentes iniciales corresponden al equipo local.","Game status does not confirm a broadcast. Game selection opens the home team's sources."),color=Muted,fontSize=12.sp)
             }}
@@ -231,7 +231,7 @@ internal fun LidomSourcesSheet(state:AppState,repo:LidomRepository,team:LidomTea
             Text(source.note,color=Muted,fontSize=11.sp)
         }
         if(busy) item {Text(tr("Comprobando opciones…","Checking options…"),color=Muted)}
-        if(error.isNotBlank()) item {Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {Text(error,color=Color(0xFFFFC6C6));FocusButton(tr("Cerrar","Dismiss")) {error=""}}}
+        if(error.isNotBlank()) item {Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {Text(noticeRP264(error),color=Color(0xFFFFC6C6));FocusButton(tr("Cerrar","Dismiss")) {error=""}}}
         item {FocusButton(tr("Agregar / editar fuentes","Add / edit sources"),modifier=Modifier.fillMaxWidth(),onClick=settings)}
     }
     if(showYoutubeQRRP61) LidomYoutubeQRSheetRP61(state,repo,team,{sourceRevisionRP61++}) {showYoutubeQRRP61=false}
@@ -281,7 +281,7 @@ private fun LidomSourceEditor(repo:LidomRepository,source:LidomSource,close:()->
             item {NativeTextField(name,{name=it},tr("Nombre","Name"),modifier=Modifier.fillMaxWidth())}
             item {Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {(listOf("YOUTUBE","HLS","DASH")+if(source.aliases.isNotEmpty()) listOf("TV") else emptyList()).forEach {type ->FocusButton(type,primary=kind==type) {kind=type}}}}
             item {NativeTextField(url,{url=it},"URL",modifier=Modifier.fillMaxWidth())}
-            if(error.isNotBlank()) item {Text(error,color=Color(0xFFFFC6C6))}
+            if(error.isNotBlank()) item {Text(noticeRP264(error),color=Color(0xFFFFC6C6))}
             item {FocusButton(tr("Guardar","Save")) {try {repo.save(source.copy(name=name.trim(),url=url.trim(),kind=kind));close()} catch(e:Exception) {error=e.message.orEmpty()}}}
             item {FocusButton(tr("Cancelar","Cancel"),onClick=close)}
         }

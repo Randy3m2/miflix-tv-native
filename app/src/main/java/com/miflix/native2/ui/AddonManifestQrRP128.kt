@@ -88,7 +88,7 @@ internal fun AddonManifestQrRP128(state:AppState,received:(String)->Unit,close:(
                         Text(tr("Válido por ","Valid for ")+((server.until-now)/1000).coerceAtLeast(0)+"s",color=Muted,fontSize=12.sp)
                     } else Text(tr("QR vencido. Genera uno nuevo.","QR expired. Generate a new one."),color=Muted)
                 }
-                if(message.isNotBlank()) Text(message,color=Color.White,fontSize=14.sp)
+                if(message.isNotBlank()) Text(noticeRP264(message),color=Color.White,fontSize=14.sp)
                 FocusButton(tr("Volver al formulario","Back to form"),onClick=close)
                 FocusButton(tr("Nuevo QR","New QR")) {revision++}
                 Text(tr("El QR solo rellena el enlace. La comprobación y la instalación se confirman en la TV.","The QR only fills the link. Checking and installation are confirmed on the TV."),color=Muted,fontSize=12.sp)

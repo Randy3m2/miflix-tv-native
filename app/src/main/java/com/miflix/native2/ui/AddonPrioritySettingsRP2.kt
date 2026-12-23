@@ -36,7 +36,7 @@ internal fun AddonPrioritySettingsRP2(state:AppState,close:()->Unit) {
             FocusButton(tr("Inglés","English"),primary=language=="en",modifier=Modifier.settingsHelpRC103(tr("Orden para inglés","English order"),tr("Edita la prioridad usada cuando el audio preferido es inglés. No cambia tu idioma de reproducción.","Edit the priority used for English audio. This does not change your playback language."),"tracks",tr("Inglés","English"))) {language="en";moved=null}
         }
         Text(if(language=="es") tr("Audio español primero. Después se aplica este orden entre complementos; inglés queda como alternativa.","Spanish audio comes first. This add-on order applies within that group; English remains a fallback.") else tr("Audio inglés primero. Comet primero y Mandanguita TV segunda por defecto; puedes cambiar el orden aquí.","English audio comes first. Comet first and Mandanguita TV second by default; you can change the order here."),color=Muted,fontSize=14.sp,lineHeight=20.sp)
-        if(status.isNotBlank()) Text(status,color=Muted,fontSize=13.sp)
+        if(status.isNotBlank()) Text(noticeRP264(status),color=Muted,fontSize=13.sp)
         if(state.addonOrderLoading) Text(tr("Comprobando tus complementos…","Checking your add-ons…"),color=Color.White,fontSize=15.sp)
         else {
             if(rows.isEmpty()) SettingsHeadingRC103(tr("Aún no hay fuentes","No sources yet"),tr("Añade un manifiesto en Complementos de reproducción. Los complementos de catálogo no aparecen aquí.","Add a manifest in Stream Add-ons. Catalog-only add-ons do not appear here."))

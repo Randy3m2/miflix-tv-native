@@ -22,6 +22,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
+import com.miflix.native2.data.MobileHomeCatalogRP263
+import com.miflix.native2.data.MobileShelfRP263
 import com.miflix.native2.model.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collect
@@ -73,38 +75,75 @@ internal fun MobileHomeRP133(state:AppState) {
     }
     val nowPlayingRP162=rememberMobileNowPlayingRP162(state)
     val kids=state.kidsMode
-    val rows=if(kids) listOf(tr("Películas","Movies") to state.kidsMovies.toList(),tr("Series","Series") to state.kidsSeries.toList())
-        else if(state.easyModeRP79) listOf(tr("Películas populares","Popular movies") to state.movies.toList(),tr("Series populares","Popular series") to state.series.toList())+EasyHomeRowsRP80.rows.map {tr(it.spanish,it.english) to state.easyRowsRP80[it.id].orEmpty()}
-        else listOf(tr("Películas populares","Popular movies") to state.movies.toList(),tr("Series populares","Popular series") to state.series.toList(),
-            tr("Top 10 · Películas","Top 10 · Movies") to state.topRated.toList(),tr("Top 10 · Series","Top 10 · Series") to state.bestSeries.toList(),
-            tr("Para ti","For you") to state.forYou.toList(),tr("Novelas que atrapan","Telenovelas") to state.novelasPicks.toList(),
-            tr("Clásicos de siempre","Timeless classics") to state.classicPicks.toList(),tr("Acción","Action") to state.action.toList(),
-            tr("Ciencia ficción","Sci-fi") to state.sciFi.toList(),tr("Comedia","Comedy") to state.comedy.toList(),
-            tr("Suspenso","Thrillers") to state.thrillers.toList(),tr("Porque viste…","Because you watched…") to state.becauseWatchedPicks.toList(),
-            tr("Nuevas películas","New movies") to state.newMovies.toList(),tr("Romance","Romance") to state.romancePicks.toList(),
-            tr("Terror","Horror") to state.horrorPicks.toList(),tr("Selección de temporada","Seasonal picks") to state.seasonalItems.toList(),
-            "Netflix" to state.netflix.toList(),"Disney+" to state.disney.toList(),"Prime Video" to state.prime.toList(),"Max" to state.hbo.toList())
-    fun filtered(items:List<MediaSummary>)=state.localRecommendations(items).filter {filter.isEmpty() || it.type==filter}
-    val continueRows=filtered(if(kids) state.kidsContinue.toList() else state.continueWatching.toList())
-    val hero=filtered(state.trending.toList()+state.movies.toList()).firstOrNull()
-    val mobileKeysRP205=listOf(
-        "movies","series","ranked_movies","best_series","for_you","novelas",
-        "classic_picks","action","scifi","comedy","thrillers","because_you_watched",
-        "now_playing","romance_picks","horror_movies","seasonal",
-        "platform_netflix","platform_disney","platform_prime","platform_max"
-    )
-    val preferredOrderRP205=state.homeRowOrder
-    val hiddenRP205=state.hiddenHomeRows
-    val visibleRowsRP205=rows.take(more).mapIndexed {index,pair->
-        Triple(mobileKeysRP205.getOrElse(index) {"mobile:$index"},pair.first,filtered(pair.second))
-    }.filter {(key,_,items)->items.isNotEmpty() && key !in hiddenRP205}
-        .let {sections->
-            if(!kids && !state.easyModeRP79 && "live_favorites" !in hiddenRP205)
-                sections+Triple("live_favorites",tr("Mis canales favoritos","Favorite live channels"),emptyList<MediaSummary>())
-            else sections
-        }.sortedWith(compareBy {section->
-            preferredOrderRP205.indexOf(section.first).let {if(it<0) Int.MAX_VALUE else it}
-        })
+    val easy=state.easyModeRP79
+    val owner=state.localExtrasScope()
+    val extra=remember(owner,state.interfaceLanguage,kids,easy) {
+        mutableStateMapOf<String,List<MediaSummary>>()
+    }
+    val hidden=state.hiddenHomeRows
+    fun filtered(items:List<MediaSummary>)=state.localRecommendations(items)
+        .filter {it.id>0 && (filter.isEmpty() || it.type==filter)}
+    val continueRows=if ("continue" in hidden) emptyList() else
+        filtered(if(kids) state.kidsContinue.toList() else state.continueWatching.toList()).distinctBy {it.cloudId}
+    val reserved=continueRows.mapTo(hashSetOf()) {it.cloudId}
+    val playing=nowPlayingRP162.cards.filter {card ->
+        // Keep live channels on All. A visible resume card takes priority over the same TV title.
+        val id=card.media?.cloudId ?: card.presence.cloud
+        (filter.isEmpty() || card.media?.type==filter) && (!id.startsWith("tmdb:") || reserved.add(id))
+    }
+    fun row(key:String,label:String,items:List<MediaSummary>) =
+        MobileShelfRP263(key,label,if(key in hidden) emptyList()
+            else state.localRecommendations(items+extra[key].orEmpty()))
+    val rows=when {
+        kids -> listOf(
+            row("movies",tr("Películas","Movies"),state.kidsMovies),
+            row("series",tr("Series","Series"),state.kidsSeries),
+        )
+        easy -> listOf(
+            row("movies",tr("Películas populares","Popular movies"),state.movies),
+            row("series",tr("Series populares","Popular series"),state.series),
+        )+EasyHomeRowsRP80.rows.map {row(it.id,tr(it.spanish,it.english),state.easyRowsRP80[it.id].orEmpty())}
+        else -> listOf(
+            row("movies",tr("Películas populares","Popular movies"),state.movies),
+            row("series",tr("Series populares","Popular series"),state.series),
+            row("ranked_movies",tr("Top 10 · Películas","Top 10 · Movies"),state.topRated),
+            row("best_series",tr("Top 10 · Series","Top 10 · Series"),state.bestSeries),
+            row("for_you",tr("Para ti","For you"),state.forYou),
+            row("novelas",tr("Novelas que atrapan","Telenovelas"),state.novelasPicks),
+            row("classic_picks",tr("Clásicos de siempre","Timeless classics"),state.classicPicks),
+            row("action",tr("Acción","Action"),state.action),
+            row("scifi",tr("Ciencia ficción","Sci-fi"),state.sciFi),
+            row("comedy",tr("Comedia","Comedy"),state.comedy),
+            row("thrillers",tr("Suspenso","Thrillers"),state.thrillers),
+            row("because_you_watched",tr("Porque viste…","Because you watched…"),state.becauseWatchedPicks),
+            row("now_playing",tr("Nuevas películas","New movies"),state.newMovies),
+            row("romance_picks",tr("Romance","Romance"),state.romancePicks),
+            row("horror_movies",tr("Terror","Horror"),state.horrorPicks),
+            row("seasonal",tr("Selección de temporada","Seasonal picks"),state.seasonalItems),
+            row("platform_netflix","Netflix",state.netflix),
+            row("platform_disney","Disney+",state.disney),
+            row("platform_prime","Prime Video",state.prime),
+            row("platform_max","Max",state.hbo),
+            MobileShelfRP263("live_favorites",tr("Mis canales favoritos","Favorite live channels"),emptyList()),
+        )
+    }
+    val featured=if(kids) state.kidsMovies+state.kidsSeries else state.trending+state.movies
+    val feed=MobileHomeCatalogRP263.select(rows,filtered(featured),reserved,state.homeRowOrder,hidden,filter,more)
+    val hero=feed.hero
+    val pending=feed.refill.filterNot {it in extra}
+    LaunchedEffect(owner,state.interfaceLanguage,kids,easy,state.appForeground,state.tmdb.token.isNotBlank(),pending) {
+        if(kids || easy || !state.appForeground || state.tmdb.token.isBlank() || pending.isEmpty()) return@LaunchedEffect
+        delay(900)
+        // A single bounded batch per pass. Changed filters or profiles cancel pending work.
+        val pages=pending.take(3).map {key -> async {
+            val endpoint=if(key=="ranked_movies") "top" else key
+            val items=try {state.tmdb.homeShelfPage(endpoint,2,"","").rows}
+                catch(e:CancellationException) {throw e}
+                catch(_:Exception) {emptyList()}
+            key to items
+        }}.awaitAll()
+        extra.putAll(pages)
+    }
     LazyColumn(verticalArrangement=Arrangement.spacedBy(22.dp),contentPadding=PaddingValues(bottom=24.dp)) {
         if(!kids && !state.easyModeRP79) item("home-studio-rp205") {
             MobileButtonRP133(tr("✦ Personalizar Home","✦ Customize Home"),"grid",
@@ -115,13 +154,13 @@ internal fun MobileHomeRP133(state:AppState) {
                 MobileButtonRP133(label,selected=filter==key) {filter=key}
             }
         }}
-        if(nowPlayingRP162.cards.any {filter.isBlank() || it.media?.type==filter}) item("now-playing-rp162") {MobileNowPlayingRowRP162(state,nowPlayingRP162,filter)}
+        if(playing.isNotEmpty()) item("now-playing-rp162") {MobileNowPlayingRowRP162(state,playing)}
         // Reserved first shelf: late metadata cannot anchor the list below Continue Watching.
         item("continue") {
             if(continueRows.isNotEmpty()) MobileRailRP133(state,tr("Seguir viendo","Continue Watching"),continueRows,true,
                 loadMore=if(state.canLoadMoreContinue) {{state.launch {state.loadMoreContinue()}}} else null,
                 loadingMore=state.continueLoadingMore)
-            else if(!state.continueHomeReadyRP129 && !kids) Text(tr("Preparando Seguir viendo…","Loading Continue Watching…"),color=Muted,modifier=Modifier.padding(horizontal=16.dp))
+            else if("continue" !in hidden && !state.continueHomeReadyRP129 && !kids) Text(tr("Preparando Seguir viendo…","Loading Continue Watching…"),color=Muted,modifier=Modifier.padding(horizontal=16.dp))
         }
         if(hero!=null) item("hero") {
             Box(Modifier.padding(horizontal=16.dp).fillMaxWidth().height(280.dp).clip(RoundedCornerShape(18.dp)).background(MobilePanelRP133)) {
@@ -152,9 +191,9 @@ internal fun MobileHomeRP133(state:AppState) {
                 }
             }
         }
-        visibleRowsRP205.forEach { (key,title,items)->
+        feed.rows.forEach { (key,title,items)->
             if(key=="live_favorites") item(key) {LiveFavoritesHomeRP205(state,mobile=true)}
-            else item(key) {MobileRailRP133(state,title,items,topTen=title.startsWith("Top 10"))}
+            else item(key) {MobileRailRP133(state,title,items,topTen=key=="ranked_movies" || key=="best_series")}
         }
         if(!kids && !state.easyModeRP79) item("franchises") {
             Column(Modifier.padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -166,7 +205,7 @@ internal fun MobileHomeRP133(state:AppState) {
                 }
             }
         }
-        if(more<rows.size) item("more") {MobileButtonRP133(tr("Cargar más","Load more"),"plus",Modifier.padding(horizontal=16.dp).fillMaxWidth()) {more+=5}}
+        if(feed.hasMore) item("more") {MobileButtonRP133(tr("Cargar más","Load more"),"plus",Modifier.padding(horizontal=16.dp).fillMaxWidth()) {more+=5}}
     }
 }
 

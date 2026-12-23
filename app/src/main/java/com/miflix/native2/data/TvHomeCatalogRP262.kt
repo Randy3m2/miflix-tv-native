@@ -66,10 +66,12 @@ internal object TvHomeCatalogRP262 {
         order: List<String>,
         hidden: Set<String> = emptySet(),
         rowLimit: Int = 20,
+        reserved: Set<String> = emptySet(),
+        leadingLimits: Map<String,Int> = mapOf(FEATURED to 10,"ranked_movies" to 10),
     ): Map<String,List<MediaSummary>> {
-        val seen=hashSetOf<String>()
+        val seen=reserved.toHashSet()
         val result=linkedMapOf<String,MutableList<MediaSummary>>()
-        val keys=(listOf("continue",FEATURED,"ranked_movies")+order).distinct()
+        val keys=(listOf("continue")+leadingLimits.keys+order).distinct()
             .filter {it !in hidden && it!=UPCOMING && !candidates[it].isNullOrEmpty()}
         val feeds=keys.associateWith {candidates.getValue(it).iterator()}
         fun next(key: String): Boolean {
@@ -84,10 +86,9 @@ internal object TvHomeCatalogRP262 {
         }
         // Keep every in-progress item. The entire rotating hero owns its picks, even off screen.
         while (next("continue")) { /* no card limit on playback history */ }
-        repeat(10) {next(FEATURED)}
-        repeat(10) {next("ranked_movies")}
+        for ((key,limit) in leadingLimits) repeat(limit) {next(key)}
         // Share overlapping catalogs fairly instead of letting the broadest category take everything.
-        val others=keys.filterNot {it=="continue" || it==FEATURED || it=="ranked_movies"}
+        val others=keys.filterNot {it=="continue" || it in leadingLimits}
         repeat(minOf(rowLimit,candidates.values.maxOfOrNull {it.size} ?: 0)) {
             for (key in others) next(key)
         }

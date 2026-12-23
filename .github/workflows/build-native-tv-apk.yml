@@ -30,7 +30,10 @@ concurrency:
 
 jobs:
   build:
-    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+    # Both apps use UpdateNotes.kt. Test TV on the PR, keep its published APK on mobile-only merges.
+    if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) &&
+      (github.event_name != 'push' || !contains(github.event.head_commit.message, '[mobile-only]'))
     runs-on: ubuntu-latest
     env:
       MIFLIX_TMDB_TOKEN: ${{ secrets.MIFLIX_TMDB_TOKEN }}

@@ -627,13 +627,16 @@ internal object UpdateNotes {
         "En Series y Películas, elige Cargar más al final de cada fila. Pulsa Derecha u OK para ver los siguientes títulos." to
             "Choose Load more at the end of the Series or Movies row. Press Right or OK to see the next titles."
     )
-    val changes=if(mobileReleaseRP135) rp261Changes else listOf(
+    val changes=if(mobileReleaseRP135) listOf(
+        "RP263: Cada película y serie aparece una sola vez en Inicio. Seguir viendo tiene prioridad y las filas cortas buscan más títulos de su categoría." to
+            "RP263: Each movie and show appears once on Home. Continue Watching takes priority and short rows look for more titles in the same category."
+    ) else listOf(
         "RP262: Inicio incorpora 18 categorías. Cada película y serie aparece una sola vez, con prioridad para Seguir viendo." to
             "RP262: Home adds 18 categories. Each movie and series appears once, with Continue Watching taking priority.",
         "Entra en Franquicias y elige Próximamente para explorar los futuros estrenos." to
             "Open Franchises and choose Coming soon to browse upcoming releases."
     )
-    private val previousRp261Changes=if(mobileReleaseRP135) emptyList() else rp261Changes
+    private val previousRp261Changes=rp261Changes
     private val previousRp260Changes = if(mobileReleaseRP135) rp257Changes else listOf(
         "RP260: La TV muestra enlaces en cuanto llegan y ordena la lista una sola vez. Los fallos temporales tienen un reintento." to
             "RP260: TV shows links as they arrive and sorts the list once. Temporary failures get one retry.",

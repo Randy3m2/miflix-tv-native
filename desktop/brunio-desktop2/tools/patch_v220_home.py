@@ -16,16 +16,8 @@ def apply(root: Path) -> None:
          "import com.nuvio.app.features.brunio.BrunioTmdb\n"
          "import com.nuvio.app.features.brunio.BrunioHomeExtras\n"
          "import com.nuvio.app.features.brunio.BrunioRatingsRecommendations")
-    once(repo,
-         """                val results = responses.flatMap { it.first }
-                val failedFeeds = responses.count { it.second != null }""",
-         """                val results = responses.flatMap { it.first }
-                val failedFeeds = responses.count { it.second != null }""")
-    once(repo,
-         """                    sections = results,
-                    errorMessage = if (results.isNotEmpty()) null else when {""",
-         """                    sections = results,
-                    errorMessage = if (results.isNotEmpty()) null else when {""")
+    once(repo, "heroItems = results.flatMap { it.items }.distinctBy { it.id }.take(14),",
+         "heroItems = com.nuvio.app.features.brunio.BrunioHomeSelection.featured(results),")
     once(repo,
          """                        else -> "TMDB no devolvió resultados. Pulsa Reintentar."
                     },
@@ -69,4 +61,28 @@ def apply(root: Path) -> None:
                                 )
                             })
                         }
-                        homeUiState.sections.forEach { section ->""")
+                        displayHome.sections.forEach { section ->""")
+    once(home, "    val homeHeroState = rememberHomeHeroState(homeUiState.heroItems)\n", "")
+    anchor = "    val hasContinueWatchingRows = continueWatchingItems.isNotEmpty() || upcomingItems.isNotEmpty()"
+    once(home, anchor, anchor + """
+    val displayHome = remember(
+        homeUiState, continueWatchingItems, upcomingItems,
+        continueWatchingPreferences.isVisible, homeSettingsUiState.heroEnabled,
+    ) {
+        if (!BrunioCloud.enabled) homeUiState else {
+            val reserved = if (continueWatchingPreferences.isVisible) {
+                (continueWatchingItems + upcomingItems).mapTo(mutableSetOf()) { it.parentMetaId }
+            } else emptySet<String>()
+            com.nuvio.app.features.brunio.BrunioHomeSelection.visible(
+                homeUiState, reserved, homeSettingsUiState.heroEnabled,
+            )
+        }
+    }
+    val homeHeroState = rememberHomeHeroState(displayHome.heroItems)""")
+    for condition in (
+        "hasHeroItems = homeUiState.heroItems.isNotEmpty(),",
+        "homeUiState.heroItems.isEmpty() &&\n        isResolvingHeroSources",
+        "homeUiState.heroItems.isNotEmpty() -> HomeHeroSection(",
+        "homeUiState.sections.isEmpty() && homeUiState.heroItems.isEmpty() &&",
+    ):
+        once(home, condition, condition.replace("homeUiState.heroItems", "displayHome.heroItems"))

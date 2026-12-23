@@ -108,9 +108,19 @@ class TvHomeRemoteRP264Test {
         }
     }
 
-    @Test fun removingFromContinueRealignsSidePostersAndReturnsToHeaderWhenEmpty() {
+    @Test fun removingFromContinueRealignsSidePostersAndReturnsToHeaderWhenEmpty() =
+        checkRemovalFocus(withHero=false)
+
+    @Test fun removingFromContinueReturnsToTheHeroWhenPresent() =
+        checkRemovalFocus(withHero=true)
+
+    private fun checkRemovalFocus(withHero:Boolean) {
         val state=newState()
         seedResume(state,false,4)
+        if(withHero) device.runOnIdle {
+            state.activeProfile=state.activeProfile.copy(id="resume-hero")
+            state.trending[0]=film(90)
+        }
         device.setContent {
             CompositionLocalProvider(LocalContentCarouselState provides state) {HomeScreen(state) {}}
             state.contextTitle?.let {title ->
@@ -125,6 +135,10 @@ class TvHomeRemoteRP264Test {
         }
         device.onNodeWithText("Inicio").checkFocus()
         press(KeyEvent.KEYCODE_DPAD_DOWN)
+        if(withHero) {
+            device.onNodeWithText("▶  Reproducir").checkFocus()
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+        }
         device.onNodeWithContentDescription("Pelicula 1").checkFocus()
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
         device.onNodeWithContentDescription("Pelicula 2").checkFocus()
@@ -139,6 +153,12 @@ class TvHomeRemoteRP264Test {
         remove(3)
         device.onNodeWithContentDescription("Pelicula 1").checkFocus()
         remove(1)
+        val expected=if(withHero) "▶  Reproducir" else "Inicio"
+        device.waitUntil(timeoutMillis=3000) {
+            device.onAllNodes(hasText(expected) and isFocused()).fetchSemanticsNodes().isNotEmpty()
+        }
+        device.onNodeWithText(expected).checkFocus()
+        if(withHero) press(KeyEvent.KEYCODE_DPAD_UP)
         device.onNodeWithText("Inicio").checkFocus()
     }
 

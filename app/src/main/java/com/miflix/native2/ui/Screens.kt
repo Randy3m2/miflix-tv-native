@@ -139,7 +139,7 @@ internal fun AppShell(state: AppState, screen: Screen, onNavigate: (Screen) -> U
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class,androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
     val simple=state.simpleHome
@@ -262,10 +262,9 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize().themePageRP186().onPreviewKeyEvent {if(it.type==KeyEventType.KeyDown) {startupInteractedRP129=true;homeReturn.pending=null};false}) {
         val featuredHeight=if(state.compactCardsRP264) (maxHeight*.42f).coerceIn(196.dp,290.dp) else (maxHeight * .61f).coerceIn(198.dp,420.dp)
         val rankedHome=picks(TvHomeCatalogRP262.FEATURED)
-        fun moveUp() {
+        fun moveUp(from:String?=positionRP165.rowKey) {
             cancelHeaderWork()
             homeReturn.pending=null
-            val from=positionRP165.rowKey
             val targets=homeTargetsAboveRP264(positionRP165.sectionKeys,from,rankedHome.isNotEmpty(),picks("continue").isNotEmpty())
             headerWork.add(scope.launch {
                 // Try the previous *focusable* row. Empty history, late metadata or a detached
@@ -291,17 +290,25 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
         val hasResume=picks("continue").isNotEmpty()
         var hadResume by remember(positionRP165) {mutableStateOf(hasResume)}
         var menuActive by remember(positionRP165) {mutableStateOf(false)}
+        var editingResume by remember(positionRP165) {mutableStateOf(false)}
+        val homeWindow=androidx.compose.ui.platform.LocalWindowInfo.current
         LaunchedEffect(positionRP165,hasResume,state.contextTitle==null) {
-            if(state.contextTitle!=null) return@LaunchedEffect
+            if(state.contextTitle!=null) {
+                if(hasResume) editingResume=state.contextContinue
+                return@LaunchedEffect
+            }
+            val dismissedHere=editingResume
+            editingResume=false
             val removedLast=hadResume && !hasResume
             hadResume=hasResume
-            if(removedLast && !menuActive && positionRP165.rowKey=="continue") {
-                // The last card and its focus target have left the tree. Wait for the dialog
-                // to close, then use the same safe path as Up, without claiming focus elsewhere.
+            if(removedLast && (dismissedHere || (!menuActive && positionRP165.rowKey=="continue"))) {
+                // Android may transfer focus to the profile avatar as soon as the dialog
+                // disappears. Wait for the Home window and restore from the dismissed row.
                 positionRP165.focusKey=null
                 homeFocusKey=null
+                if(dismissedHere) snapshotFlow {homeWindow.isWindowFocused}.first {it}
                 withFrameNanos { }
-                if(!menuActive && positionRP165.rowKey=="continue") moveUp()
+                if(dismissedHere || (!menuActive && positionRP165.rowKey=="continue")) moveUp("continue")
             }
         }
         val heroVisible by remember(scroll) { derivedStateOf { scroll.firstVisibleItemIndex==0 } }

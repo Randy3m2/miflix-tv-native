@@ -217,20 +217,58 @@ def install(destination: Path) -> None:
         refreshIntent: TrackingRefreshIntent = TrackingRefreshIntent.AUTOMATIC,
     ) {
         if (BrunioCloud.enabled) {
-            applyBrunioSnapshot(BrunioMediaStateWire.favoriteItems(BrunioCloud.loadProfileState(profileId)))
+            try {
+                syncBrunioFavorites(profileId)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                log.e(error) { "Unable to refresh BruniO favorites" }
+            }
             return
         }
         val operationToken''')
     once(library, '''    fun ensureLoaded() {
         ensureTrackingProvidersRegistered()''',
-        '''    fun applyBrunioSnapshot(items: List<LibraryItem>) {
-        ensureLoaded()
-        val profileId = ProfileRepository.activeProfileId
-        val token = activeOperationToken(profileId) ?: return
-        val pull = localState.markPullStarted(token) ?: return
-        val result = localState.applyServerItems(pull, items) ?: return
-        persist(result.snapshot)
-        publish()
+        '''    internal suspend fun syncBrunioFavorites(
+        profileId: Int,
+        pendingOnly: Boolean = false,
+    ): kotlinx.serialization.json.JsonObject? {
+        val user = (AuthRepository.state.value as? AuthState.Authenticated)
+            ?.takeUnless { it.isAnonymous }?.userId ?: return null
+        val profile = BrunioCloud.profileId(profileId) ?: return null
+        val token = activeOperationToken(profileId) ?: return null
+        fun current() = isActiveOperation(token) && BrunioCloud.ownsProfiles(user) &&
+            (AuthRepository.state.value as? AuthState.Authenticated)?.userId == user &&
+            BrunioCloud.profileId(profileId) == profile
+
+        return nuvioSyncMutex.withLock {
+            if (!current()) return@withLock null
+            val pull = localState.markPullStarted(token) ?: return@withLock null
+            if (pendingOnly && !pull.hasPendingPush) return@withLock null
+            val state = if (pull.hasPendingPush) {
+                BrunioStateWriter.saveFavorites(
+                    profileId, user, profile,
+                    pull.pendingUpsertKeys.asReversed().map { it.contentId },
+                    pull.pendingDeleteKeys.map { it.contentId },
+                )
+            } else BrunioCloud.loadProfileState(profileId)
+            if (!current()) return@withLock null
+
+            // A toggle during the request must still be pending after this response.
+            val latest = localState.markPullStarted(token) ?: return@withLock null
+            if (pull.hasPendingPush && latest.pendingUpsertKeys == pull.pendingUpsertKeys &&
+                latest.pendingDeleteKeys == pull.pendingDeleteKeys
+            ) {
+                localState.markPushCompleted(latest)?.let(::persist)
+            }
+            val items = BrunioMediaStateWire.libraryItems(state, latest.items)
+            val result = localState.applyServerItems(pull, items) ?: return@withLock null
+            if (!current()) return@withLock null
+            persist(result.snapshot)
+            publish()
+            com.nuvio.app.features.brunio.BrunioLibraryHydrator.refresh(profileId, result.snapshot.items)
+            state
+        }
     }
 
     fun ensureLoaded() {

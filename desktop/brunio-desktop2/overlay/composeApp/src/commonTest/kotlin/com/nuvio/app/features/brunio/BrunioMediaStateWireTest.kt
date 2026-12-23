@@ -1,12 +1,38 @@
 package com.nuvio.app.features.brunio
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class BrunioMediaStateWireTest {
+    @Test
+    fun syncSendsOnlyExplicitEditsForOneProfile() {
+        val delta = BrunioMediaStateWire.favoriteDelta(
+            "family", listOf("tmdb:movie:2", "tmdb:movie:2", "tmdb:series:3", "tmdb:series:3:s1e1"),
+            listOf("tmdb:series:3", "tmdb:series:3", "invalid"),
+        )
+        assertEquals(setOf("p_profile", "p_adds", "p_removes"), delta.keys)
+        assertEquals(JsonPrimitive("family"), delta["p_profile"])
+        assertEquals(JsonArray(listOf(JsonPrimitive("tmdb:movie:2"))), delta["p_adds"])
+        assertEquals(JsonArray(listOf(JsonPrimitive("tmdb:series:3"))), delta["p_removes"])
+    }
+
+    @Test
+    fun mergedLibraryRetainsOtherDevicesEditsAndLocalArtwork() {
+        val ids = (1..112).map { "tmdb:movie:$it" } + (1..60).map { "tmdb:series:$it" }
+        fun state(list: List<String>) = JsonObject(mapOf("favorites" to JsonArray(list.map(::JsonPrimitive))))
+        val old = BrunioMediaStateWire.favoriteItems(state(listOf("tmdb:movie:999", ids.last())))
+            .map { it.copy(poster = "cached") }
+        val updated = BrunioMediaStateWire.libraryItems(state(ids), old)
+        assertEquals(ids, updated.map { it.id })
+        assertEquals("cached", updated.last().poster)
+    }
+
     @Test
     fun readsBrunioFavoritesWithStableTmdbIds() {
         val state = Json.parseToJsonElement(

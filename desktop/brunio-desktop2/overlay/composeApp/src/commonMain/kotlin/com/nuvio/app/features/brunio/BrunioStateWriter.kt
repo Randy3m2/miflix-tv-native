@@ -3,13 +3,13 @@ package com.nuvio.app.features.brunio
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.network.SupabaseProvider
-import com.nuvio.app.features.library.LibraryItem
 import com.nuvio.app.features.profiles.ProfilePushPayload
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.rpc
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -22,14 +22,7 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlin.time.Clock
 
-/**
- * BruniO-compatible writers. Each mutation re-reads the freshest user state,
- * merges only its own fields, and upserts to the existing BruniO table. They
- * NEVER call Nuvio sync_* RPCs or store private TMDB/add-on keys in Nuvio sync.
- *
- * Cross-device write races need a backend JSONB merge RPC for full atomicity;
- * this matches the existing BruniO PC REST upsert contract in the meantime.
- */
+/** Profile favorites and playback updates share BruniO's atomic profile merge. */
 internal object BrunioStateWriter {
     private val writer = Mutex()
     private val cloudIdPattern = Regex("^tmdb:(movie|series):[0-9]+$")
@@ -59,15 +52,19 @@ internal object BrunioStateWriter {
         }
     }
 
-    suspend fun saveFavorites(profileIndex: Int, local: Collection<LibraryItem>) = writer.withLock {
-        val (user, profile) = context(profileIndex)
-        val remote = BrunioCloud.loadProfileState(profileIndex)
-        val preserved = (remote["favorites"] as? JsonArray).orEmpty()
-            .mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
-            .filterNot(cloudIdPattern::matches)
-        val current = local.map(LibraryItem::id).filter(cloudIdPattern::matches)
-        val merged = (preserved + current).distinct().take(5000)
-        save(user, profile, JsonObject(remote + ("favorites" to JsonArray(merged.map(::JsonPrimitive)))))
+    suspend fun saveFavorites(
+        profileIndex: Int,
+        expectedUser: String,
+        expectedProfile: String,
+        adds: List<String>,
+        removes: List<String>,
+    ): JsonObject = writer.withLock {
+        check(context(profileIndex) == (expectedUser to expectedProfile))
+        val delta = BrunioMediaStateWire.favoriteDelta(expectedProfile, adds, removes)
+        val raw = SupabaseProvider.client.postgrest.rpc("brunio_sync_profile", delta).data
+        val merged = Json.parseToJsonElement(raw) as JsonObject
+        check(merged["favorites"] is JsonArray) { "Missing BruniO favorites in sync response" }
+        merged
     }
 
     suspend fun saveProgress(profileIndex: Int, entry: WatchProgressEntry) = writer.withLock {
@@ -117,23 +114,65 @@ internal object BrunioStateWriter {
         })
     }
 
-    suspend fun deleteProgress(profileIndex: Int, entries: Collection<WatchProgressEntry>) = writer.withLock {
+    // Legacy fields do not have a dedicated RPC. Compare the row version so a
+    // history or collection edit cannot replace a simultaneous My List change.
+    private suspend fun updateProfile(profileIndex: Int, transform: (JsonObject) -> JsonObject?) {
         val (user, profile) = context(profileIndex)
-        val remote = BrunioCloud.loadProfileState(profileIndex)
-        val progress = (remote["progress"] as? JsonObject)?.toMutableMap() ?: return@withLock
-        entries.forEach { item ->
-            val parent = Regex("tmdb:(?:movie|series):[0-9]+").find(item.parentMetaId)?.value
-                ?: return@forEach
-            val canonical = BrunioEpisodeNumbering.canonical(item.videoId)
-            val season = canonical?.season ?: item.seasonNumber?.takeIf { it > 0 }
-            val episode = canonical?.episode ?: item.episodeNumber?.takeIf { it > 0 }
-            if (season != null && episode != null) {
-                progress.remove("$parent:s${season}e$episode")
-                if (progress[parent]?.let { (it as? JsonObject)?.get("season") as? JsonPrimitive }
-                    ?.intOrNull == season) progress.remove(parent)
-            } else progress.remove(parent)
+        val table = SupabaseProvider.client.postgrest.from("miflix_user_state")
+        repeat(3) {
+            check(context(profileIndex) == (user to profile))
+            val raw = table.select {
+                filter {
+                    eq("user_id", user)
+                    eq("profile_id", profile)
+                }
+            }.data
+            val row = (Json.parseToJsonElement(raw) as JsonArray).firstOrNull() as? JsonObject
+            if (row == null) {
+                // Create a missing profile atomically without replacing an intervening insert.
+                check(context(profileIndex) == (user to profile))
+                SupabaseProvider.client.postgrest.rpc("brunio_sync_profile", buildJsonObject {
+                    put("p_profile", profile)
+                })
+                return@repeat
+            }
+            val version = (row["updated_at"] as? JsonPrimitive)?.contentOrNull ?: error("Missing profile version")
+            val remote = (row["state"] as? JsonObject) ?: error("Missing profile state")
+            val next = transform(remote) ?: return
+            check(context(profileIndex) == (user to profile))
+            val result = table.update(buildJsonObject {
+                put("state", next)
+                put("updated_at", Clock.System.now().toString())
+            }) {
+                select()
+                filter {
+                    eq("user_id", user)
+                    eq("profile_id", profile)
+                    eq("updated_at", version)
+                }
+            }.data
+            if ((Json.parseToJsonElement(result) as JsonArray).isNotEmpty()) return
         }
-        save(user, profile, JsonObject(remote + ("progress" to JsonObject(progress))))
+        error("BruniO profile changed during update")
+    }
+
+    suspend fun deleteProgress(profileIndex: Int, entries: Collection<WatchProgressEntry>) = writer.withLock {
+        updateProfile(profileIndex) { remote ->
+            val progress = (remote["progress"] as? JsonObject)?.toMutableMap() ?: return@updateProfile null
+            entries.forEach { item ->
+                val parent = Regex("tmdb:(?:movie|series):[0-9]+").find(item.parentMetaId)?.value
+                    ?: return@forEach
+                val canonical = BrunioEpisodeNumbering.canonical(item.videoId)
+                val season = canonical?.season ?: item.seasonNumber?.takeIf { it > 0 }
+                val episode = canonical?.episode ?: item.episodeNumber?.takeIf { it > 0 }
+                if (season != null && episode != null) {
+                    progress.remove("$parent:s${season}e$episode")
+                    if (progress[parent]?.let { (it as? JsonObject)?.get("season") as? JsonPrimitive }
+                        ?.intOrNull == season) progress.remove(parent)
+                } else progress.remove(parent)
+            }
+            JsonObject(remote + ("progress" to JsonObject(progress)))
+        }
     }
 
     private suspend fun updateAccountSetup(transform: (JsonObject) -> JsonObject) {

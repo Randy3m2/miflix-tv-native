@@ -2,6 +2,7 @@ package com.nuvio.app.features.brunio
 
 import com.nuvio.app.features.library.LibraryItem
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -11,6 +12,26 @@ import kotlinx.serialization.json.longOrNull
 /** BruniO resume positions are seconds, whereas the Desktop engine uses ms. */
 internal object BrunioMediaStateWire {
     private val id = Regex("^tmdb:(movie|series):([0-9]+)(?::s([0-9]+)e([0-9]+))?$")
+
+    private val titleId = Regex("^tmdb:(movie|series):[1-9][0-9]*$")
+
+    fun favoriteDelta(profile: String, adds: List<String>, removes: List<String>): JsonObject {
+        val removed = removes.filter(titleId::matches).toSet()
+        val added = adds.distinct().filter { titleId.matches(it) && it !in removed }
+        return buildJsonObject {
+            put("p_profile", JsonPrimitive(profile))
+            put("p_adds", JsonArray(added.map(::JsonPrimitive)))
+            put("p_removes", JsonArray(removed.map(::JsonPrimitive)))
+        }
+    }
+
+    // Keep the server's order. Enrichment is local and must never become a membership edit.
+    fun libraryItems(state: JsonObject, local: List<LibraryItem>): List<LibraryItem> {
+        val cached = local.associateBy { it.id }
+        return favoriteItems(state).map { remote ->
+            cached[remote.id]?.takeIf { it.type == remote.type }?.copy(savedAtEpochMs = 0L) ?: remote
+        } + local.filterNot { titleId.matches(it.id) }
+    }
 
     fun favoriteItems(state: JsonObject): List<LibraryItem> {
         val array = state["favorites"] as? JsonArray ?: return emptyList()

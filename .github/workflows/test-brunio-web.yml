@@ -1,0 +1,29 @@
+name: BruniO web Home tests
+
+on:
+  pull_request:
+    paths:
+      - 'web/**'
+      - 'tests/web/**'
+      - '.github/workflows/test-brunio-web.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  web-home:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check allocation, pagination and shell cache
+        run: node --test tests/web/home39.test.mjs
+      - name: Render Home at phone and desktop widths with an offline test catalog
+        run: |
+          npm install --prefix tests/web --ignore-scripts --no-package-lock --no-save --no-audit --no-fund playwright-core@1.56.1
+          CHROME_BIN="$(command -v google-chrome)" node tests/web/home39.browser.cjs

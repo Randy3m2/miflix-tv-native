@@ -14,4 +14,6 @@ function renderContinue44(){
  wrap.append(rail);continueShelf44.append(heading,wrap);cinemaRailCleanup.push(cinemaInlineNavigation(rail,wrap));
 }
 const continueClose44=closeBrowserPlayer;
-closeBrowserPlayer=function(){const hadPlayer=!!activeWebPlayer;continueClose44();if(!hadPlayer||!session||!isHome39())return;const key=homeKey39(),ticket=generation;loadContinue44().then(rows=>{if(session&&isHome39()&&homeKey39()===key&&generation===ticket){continue44.items=rows;render();}}).catch(()=>{});};
+closeBrowserPlayer=function(){const hadPlayer=!!activeWebPlayer;continueClose44();if(!hadPlayer||!session||!isHome39())return;const key=homeKey39(),ticket=generation;
+ if(key!==home39.key){load(true);return;}
+ loadContinue44().then(rows=>{if(session&&isHome39()&&homeKey39()===key&&generation===ticket){continue44.items=rows;render();}}).catch(()=>{});};

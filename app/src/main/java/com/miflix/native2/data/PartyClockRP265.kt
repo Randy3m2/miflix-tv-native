@@ -27,12 +27,29 @@ internal class PartyGuestClockRP265 {
     private var lastAlignedPause:Long?=null
     private var lastCorrectionStamp=Long.MIN_VALUE
     private var lastSeek=-10_000L
-    private var driftSince=-1L
-    private var direction=0
+    private var correcting=false
+    private var alignedSince=-1L
+    private var offset=Long.MAX_VALUE
+    private var projectedStamp=Long.MIN_VALUE
+
+    // Windows publishes roughly every 2.25 s. Progress between publications
+    // must not depend on the guest wall clock or reset on duplicate reads.
+    fun project(remote:WatchParty,now:Long,wall:Long):Long {
+        if(!remote.playing) return remote.positionMs
+        if(remote.updatedAt>projectedStamp) {
+            val observed=now-remote.updatedAt
+            val age=(wall-remote.updatedAt).takeIf {it in 0L..1_200L} ?: 0L
+            if(offset==Long.MAX_VALUE || observed-offset>5_000L) offset=observed-age
+            else offset=minOf(offset,observed)
+            projectedStamp=remote.updatedAt
+        }
+        return remote.positionMs+(now-remote.updatedAt-offset).coerceIn(0L,5_000L)
+    }
 
     fun seekStarted(now:Long) {
         lastSeek=now
-        driftSince=-1L
+        correcting=true
+        alignedSince=-1L
     }
 
     fun adjust(remote:WatchParty,target:Long,local:Long,now:Long,ready:Boolean):PartyAdjustmentRP265? {
@@ -63,7 +80,7 @@ internal class PartyGuestClockRP265 {
         }
         if(ready) pending=null
         if(!ready) {
-            driftSince=-1L
+            alignedSince=-1L
             return PartyAdjustmentRP265()
         }
         val old=previous
@@ -71,7 +88,7 @@ internal class PartyGuestClockRP265 {
         val drift=target-local
         val distance=abs(drift)
         if(!remote.playing) {
-            driftSince=-1L
+            alignedSince=-1L
             // Also handle a new rewind made while already paused, exactly once per target.
             if(lastAlignedPause==target) return PartyAdjustmentRP265()
             lastAlignedPause=target
@@ -80,22 +97,29 @@ internal class PartyGuestClockRP265 {
             return PartyAdjustmentRP265(target)
         }
         lastAlignedPause=null
-        val nextDirection=drift.compareTo(0L)
-        if(distance<=900L || direction!=nextDirection) driftSince=-1L
-        direction=nextDirection
-        if(distance>900L && driftSince<0L) driftSince=now
+        // STATE_READY immediately after a slow seek does not mean that the
+        // guest caught up. Another seek here can starve both renderers forever.
+        // Re-arm drift correction only after sustained aligned playback.
+        if(distance<=750L && now-lastSeek>=1_200L) {
+            if(alignedSince<0L) alignedSince=now
+            if(now-alignedSince>=3_000L) correcting=false
+        } else alignedSince=-1L
         val elapsed=if(old?.playing==true) (remote.updatedAt-old.updatedAt).coerceAtLeast(0L) else 0L
-        val jumped=old!=null && abs(remote.positionMs-old.positionMs-elapsed)>1_200L
+        val movement=if(old==null) 0L else remote.positionMs-old.positionMs
+        // A stalled PC snapshot is not a rewind. Explicit timeline changes
+        // remain actionable even while recovering from a previous correction.
+        val jumped=old!=null && (movement < -900L || movement-elapsed>1_200L)
         val fresh=remote.updatedAt!=lastCorrectionStamp
-        val stable=driftSince>=0L && now-driftSince>=600L
-        val due=now-lastSeek>=4_000L || (jumped && now-lastSeek>=750L)
-        if(distance>900L && fresh && due && (jumped || distance>=3_000L || stable)) {
+        val seekForDrift=!correcting && distance>=3_000L && now-lastSeek>=4_000L
+        if(distance>900L && fresh && (seekForDrift || (jumped && now-lastSeek>=750L))) {
             lastCorrectionStamp=remote.updatedAt
             seekStarted(now)
             return PartyAdjustmentRP265(target)
         }
         val speed=when {
             now-lastSeek<1_200L || distance<120L -> 1f
+            distance>=900L && drift>0L -> 1.05f
+            distance>=900L -> .95f
             drift>0L -> 1.02f
             else -> .98f
         }

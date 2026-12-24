@@ -1,8 +1,7 @@
 package com.miflix.native2.ui
 
-import com.sun.net.httpserver.HttpServer
+import okhttp3.mockwebserver.*
 import java.net.*
-import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
@@ -15,26 +14,22 @@ class LanCastRP267Test {
             assertFalse(endpoint267(URL("http://$host/"),source))
     }
     @Test fun sendUrlAndPositionToSelectedReceiver() {
-        val http=HttpServer.create(InetSocketAddress("127.0.0.1",0),0)
-        val sent=CopyOnWriteArrayList<String>()
-        http.createContext("/") { exchange->
-            sent.add(exchange.requestBody.bufferedReader().use {it.readText()})
-            exchange.sendResponseHeaders(200,-1)
-            exchange.close()
-        }
+        val http=MockWebServer()
+        repeat(4) {http.enqueue(MockResponse().setResponseCode(200))}
         http.start()
         try {
-            val endpoint=URL("http://127.0.0.1:${http.address.port}/play")
+            val endpoint=http.url("/play").toUrl()
             val url="https://example.test/movie.mp4?a=1&b=2"
             runBlocking {
                 Receiver267("DLNA","Mock",endpoint,"urn:schemas-upnp-org:service:AVTransport:1").play(url,61000,122000)
                 Receiver267("AirPlay","Mock",endpoint).play(url,61000,122000)
             }
-            assertEquals(4,sent.size)
+            assertEquals(4,http.requestCount)
+            val sent=List(4) { http.takeRequest().body.readUtf8() }
             assertTrue(sent[0].contains("SetAVTransportURI") && sent[0].contains("a=1&amp;b=2"))
             assertTrue(sent[1].contains("u:Play"))
             assertTrue(sent[2].contains("00:01:01"))
             assertTrue(sent[3].contains("Content-Location: $url") && sent[3].contains("Start-Position: 0.5"))
-        } finally {http.stop(0)}
+        } finally {http.shutdown()}
     }
 }

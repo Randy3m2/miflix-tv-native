@@ -22,7 +22,7 @@ internal object ListSignalsRP267 {
         catch(_:Exception) { /* reconciliation covers missed hints */ }
     }
 
-    suspend fun watch(owner:String,refresh:suspend ()->Unit):Unit=coroutineScope {
+    suspend fun watch(owner:String,onSignal:()->Unit={},refresh:suspend ()->Unit):Unit=coroutineScope {
         val room="realtime:"+topic(owner)
         val changes=Channel<Unit>(Channel.CONFLATED)
         changes.trySend(Unit)
@@ -48,7 +48,7 @@ internal object ListSignalsRP267 {
                     val payload=msg.optJSONObject("payload")
                     val here=msg.optString("topic")==room
                     when(msg.optString("event")) {
-                        "broadcast" -> if(here && payload?.optString("event")=="changed") changes.trySend(Unit)
+                        "broadcast" -> if(here && payload?.optString("event")=="changed") {onSignal();changes.trySend(Unit)}
                         "phx_reply" -> {
                             val ok=payload?.optString("status")=="ok"
                             if(ok && here) changes.trySend(Unit)

@@ -111,10 +111,6 @@ jobs:
           "BRUNIO_WEBVIEW2_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       - name: Compile Compose Desktop and run BruniO compatibility tests
-        # Ten simultaneous QuickJS workers and their coroutine callbacks share Default.
-        # Keep the full 32-execution test and production timeouts on small CI runners.
-        env:
-          JAVA_TOOL_OPTIONS: "-Dkotlinx.coroutines.scheduler.core.pool.size=12"
         working-directory: _brunio_desktop2_build
         shell: pwsh
         run: |

@@ -323,6 +323,15 @@ def main() -> None:
     patch_upstream_compatibility(output)
     from patch_runtime import install as patch_brunio_runtime
     patch_brunio_runtime(output)
+    # Confine native QuickJS work to a shared event loop. Suspending I/O stays
+    # concurrent, including all ten outstanding upstream plugin permits.
+    plugin = output / "composeApp/src/desktopMain/kotlin/com/nuvio/app/features/plugins/runtime/PluginRuntime.desktop.kt"
+    replace_exact(plugin, "import kotlinx.coroutines.Dispatchers", "import kotlinx.coroutines.asCoroutineDispatcher")
+    replace_exact(plugin, "internal val pluginDispatcher: CoroutineDispatcher = Dispatchers.Default",
+                  """internal val pluginDispatcher: CoroutineDispatcher =
+    java.util.concurrent.Executors.newSingleThreadExecutor { task ->
+        Thread(task, "BruniO-QuickJS").apply { isDaemon = true }
+    }.asCoroutineDispatcher()""")
     from patch_party import apply as patch_brunio_party
     patch_brunio_party(output)
     from patch_login import apply as patch_brunio_login

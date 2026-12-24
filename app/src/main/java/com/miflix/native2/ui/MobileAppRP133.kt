@@ -110,7 +110,6 @@ private fun MobileMyListRP133(state:AppState) {
     var showCollectionsRP204 by remember {mutableStateOf(false)}
     if(showCollectionsRP204) MobileCollectionsRP204(state) {showCollectionsRP204=false}
     val permission=androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {state.configureReleaseAlertsRP164()}
-    MyListSyncRP261(state)
     var limit by rememberSaveable(owner) {mutableIntStateOf(FavoriteSyncRP164.PAGE)}
     var retry by remember(owner) {mutableIntStateOf(0)}
     val ids=state.favorites.filter(FavoriteSyncRP164::valid).distinct()

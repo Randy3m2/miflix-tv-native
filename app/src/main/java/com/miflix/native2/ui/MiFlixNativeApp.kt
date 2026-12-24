@@ -350,6 +350,7 @@ private fun MiFlixNativeAppImplRP150(initialPartyCode: String? = null,initialCon
         if(!mobileRP133) MenuScreensaver(state)
         if(!state.easyModeRP79 && state.socialProfileEditor) SocialSettingsDialog(state) {state.socialProfileEditor=false}
         if(!mobileRP133 && !state.easyModeRP79 && !guestRP150) TvHomeRuntimeRP167(state)
+        MyListSyncRP261(state)
         if(!state.easyModeRP79 && !mobileRP133) LocalCastHost(state)
         state.contextTitle?.takeUnless {state.easyModeRP79}?.let {title -> if(mobileRP133) MobileTitleActionsRP133(state,title,state.contextContinue) {state.contextTitle=null} else TitleActionsDialog(state,title,state.contextContinue) {state.contextTitle=null} }
         state.sourceSelection?.takeUnless {state.easyModeRP79}?.let { if(mobileRP133) MobileSourcesRP133(state,it) else SourcePickerOverlay(state, it) }

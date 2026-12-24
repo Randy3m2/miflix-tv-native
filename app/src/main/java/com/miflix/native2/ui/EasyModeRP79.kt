@@ -182,7 +182,6 @@ private fun EasyCardRP79(item:MediaSummary,modifier:Modifier=Modifier,onOpen:()-
 @Composable
 private fun EasyListRP79(state:AppState,owner:String) {
     var limit by rememberSaveable(owner) {mutableIntStateOf(15)}
-    MyListSyncRP261(state)
     val profile=state.myListKey
     val ids=state.favorites.toList()
     val requested=ids.take(limit)

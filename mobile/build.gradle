@@ -23,8 +23,8 @@ android {
         manifestPlaceholders = [mobileAppLabel: 'BruniO Mobile']
         minSdk 26
         targetSdk 36
-        versionCode 22403
-        versionName '1.0.10-m11-rp263'
+        versionCode 22407
+        versionName '1.0.10-m11-rp267'
 
         buildConfigField 'String', 'SUPABASE_URL', '"https://iwvhigqxsvvgyzdygiqa.supabase.co"'
         buildConfigField 'String', 'SUPABASE_KEY', '"sb_publishable_TdzEQXtDadVMKhSLVe0ihw_EAQ4iNsd"'
@@ -32,8 +32,8 @@ android {
     }
 
     sourceSets {
-        main { manifest.srcFile 'src/main/AndroidManifest.xml'; java.srcDirs = ['../app/src/main/java']; res.srcDirs = ['../app/src/main/res']; assets.srcDirs = ['../app/src/main/assets']; jniLibs.srcDirs = ['../app/src/main/jniLibs'] }
-        test { java.srcDirs = ['../app/src/test/java']; resources.srcDirs = ['../app/src/test/resources'] }
+        main { manifest.srcFile 'src/main/AndroidManifest.xml'; java.srcDirs = ['../app/src/main/java','src/main/java']; res.srcDirs = ['../app/src/main/res']; assets.srcDirs = ['../app/src/main/assets']; jniLibs.srcDirs = ['../app/src/main/jniLibs'] }
+        test { java.srcDirs = ['../app/src/test/java','src/test/java']; resources.srcDirs = ['../app/src/test/resources'] }
     }
     buildFeatures {
         compose true
@@ -74,6 +74,7 @@ gradle.taskGraph.whenReady { graph ->
 }
 
 dependencies {
+    implementation 'com.google.android.gms:play-services-cast-framework:22.3.1'
     implementation 'androidx.tvprovider:tvprovider:1.1.0'
     implementation 'androidx.work:work-runtime-ktx:2.10.1'
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
@@ -101,6 +102,7 @@ dependencies {
     implementation 'com.google.code.gson:gson:2.13.1'
     implementation 'com.google.zxing:core:3.5.3'
 
+    testImplementation 'com.squareup.okhttp3:mockwebserver:4.12.0'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20240303'
     debugImplementation 'androidx.compose.ui:ui-tooling:1.11.4'

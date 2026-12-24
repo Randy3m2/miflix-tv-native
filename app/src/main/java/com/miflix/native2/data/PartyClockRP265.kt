@@ -21,6 +21,8 @@ internal data class PartyAdjustmentRP265(val seekMs:Long?=null,val speed:Float=1
  * Local deadlines use elapsed time, independent of the other device's clock. */
 internal class PartyGuestClockRP265 {
     private var latestStamp=Long.MIN_VALUE
+    private var pending:WatchParty?=null
+    private var receivedAt=0L
     private var previous:WatchParty?=null
     private var lastAlignedPause:Long?=null
     private var lastCorrectionStamp=Long.MIN_VALUE
@@ -35,7 +37,31 @@ internal class PartyGuestClockRP265 {
 
     fun adjust(remote:WatchParty,target:Long,local:Long,now:Long,ready:Boolean):PartyAdjustmentRP265? {
         if(remote.updatedAt<latestStamp) return null
+        if(remote.updatedAt!=latestStamp) receivedAt=now
         latestStamp=remote.updatedAt
+        // A PC can stop publishing while replacing its player. Once extrapolation
+        // caps out, following that same snapshot would rewind a healthy guest.
+        if(remote.playing && now-receivedAt>=5_000L) return PartyAdjustmentRP265()
+        val prior=previous
+        // Measure host movement against its last accepted position, not the
+        // local decoder, which can still report a pre-seek position while paused.
+        val expected=if(prior==null) local else prior.positionMs+
+            (if(prior.playing) (remote.updatedAt-prior.updatedAt).coerceAtLeast(0L) else 0L)
+        val reset=remote.positionMs<3_000L && expected>=8_000L
+        val leap=abs(remote.positionMs-expected)>=15_000L
+        if((reset || leap) && abs(target-local)>900L) {
+            // Same title, independent links. Hold BOTH pause and seek until a
+            // distinct publication confirms the new timeline, even during buffering.
+            val candidate=pending
+            val elapsed=if(candidate==null) 0L else remote.updatedAt-candidate.updatedAt
+            if(candidate==null || candidate.playing!=remote.playing || abs(remote.positionMs-candidate.positionMs-
+                    (if(candidate.playing) elapsed else 0L))>1_500L) {
+                pending=remote
+                return null
+            }
+            if(elapsed<500L) return null
+        }
+        if(ready) pending=null
         if(!ready) {
             driftSince=-1L
             return PartyAdjustmentRP265()

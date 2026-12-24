@@ -89,4 +89,32 @@ class PartyPlaybackRP265Test {
         assertFalse(guest.canCorrect(31_100))
         assertTrue(guest.canCorrect(35_000))
     }
+
+    @Test fun pcSourceResetDoesNotPauseOrFlushIndependentGuest() {
+        val c=PartyGuestClockRP265()
+        fun sample(p:Long,t:Long,now:Long=t,play:Boolean=true,ready:Boolean=true)=
+            c.adjust(host(p,t,play),p,600_000+now,now,ready)
+        assertNull(sample(600_000,0)?.seekMs)
+        assertNull(sample(0,1000,play=false,ready=false))
+        assertNull(sample(0,1000,3000,false))
+        assertNull(sample(200,3250))
+        assertNull(sample(100_000,3500))
+        assertNull(sample(604_000,4000)!!.seekMs)
+        assertNull(sample(0,1000,5000,false))
+        assertNull(sample(604_000,4000,12_000)!!.seekMs)
+    }
+
+    @Test fun realRestartAndLargeSeekAreStillPossible() {
+        for(play in listOf(true,false)) {
+            val c=PartyGuestClockRP265()
+            c.adjust(host(600_000,0),600_000,600_000,0,true)
+            assertNull(c.adjust(host(0,500,play),0,600_500,500,true))
+            assertNull(c.adjust(host(0,500,play),0,600_500,1500,true))
+            val p=if(play) 2250L else 0L
+            assertEquals(p,c.adjust(host(p,2750,play),p,602_750,2750,true)?.seekMs)
+            assertNull(c.adjust(host(p,2750,play),p,p,3250,true)?.seekMs)
+            assertNull(c.adjust(host(90_000,6000),90_000,p,6000,true))
+            assertEquals(92_250L,c.adjust(host(92_250,8250),92_250,p,8250,true)?.seekMs)
+        }
+    }
 }

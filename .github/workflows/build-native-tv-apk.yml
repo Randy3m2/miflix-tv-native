@@ -113,7 +113,7 @@ jobs:
           RELEASE_APK: ${{ steps.prepare.outputs.apk }}
         run: |
           TAG="native-v${RELEASE_VERSION}"
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "${GITHUB_SHA}" --title "BruniO TV Native ${RELEASE_VERSION}" --notes "Current version: ${RELEASE_VERSION}. Improved Watch Party synchronization during rewinds and long pauses. The affected TV can recover stalled video locally while staying in the room."
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "${GITHUB_SHA}" --title "BruniO TV Native ${RELEASE_VERSION}" --notes "Current version: ${RELEASE_VERSION}. Watch Party checks large timeline changes when a host switches sources. Restore picture in Friends & Party restarts local video while keeping your stream."
           gh release upload "$TAG" "${RELEASE_APK}" update.json --clobber
 
       - name: Update permanent latest channel

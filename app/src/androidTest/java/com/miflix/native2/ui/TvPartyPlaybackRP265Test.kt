@@ -35,6 +35,8 @@ class TvPartyPlaybackRP265Test {
         val instrumentation=InstrumentationRegistry.getInstrumentation()
         val clip=instrumentation.targetContext.cacheDir.resolve("party-rp265.mp4")
         instrumentation.context.assets.open(clip.name).use {source -> clip.outputStream().use {source.copyTo(it)}}
+        val replacement=clip.resolveSibling("pc-replacement.mp4")
+        clip.copyTo(replacement,overwrite=true)
         val scenario=ActivityScenario.launch(ComponentActivity::class.java)
         val players=mutableListOf<ExoPlayer>()
         val views=mutableListOf<PlayerView>()
@@ -121,10 +123,43 @@ class TvPartyPlaybackRP265Test {
             assertMoving(1)
             main {
                 sync()
+                val host=players[0]
+                val guest=players[1]
+                val original=guest.currentMediaItem
+                val at=guest.currentPosition
+                host.setMediaItem(MediaItem.fromUri(Uri.fromFile(replacement)),0L)
+                host.pause()
+                host.prepare()
+                repeat(3) {sync()}
+                assertTrue(guest.playWhenReady && abs(guest.currentPosition-at)<500L)
+                host.seekTo(at)
+                host.play()
+                sync()
+                assertEquals(original,guest.currentMediaItem)
+            }
+            waitFor("host link replacement") {players.all {it.isPlaying && it.currentPosition>22_000L}}
+            assertMoving(1)
+            main {
+                val guest=players[1]
+                val original=guest.currentMediaItem
+                val at=guest.currentPosition
+                val wall=System.currentTimeMillis()
+                guest.applyPartyGuestRP265(WatchParty("local","h","tmdb:movie:1",0,0,90_000L,true,wall),
+                    guestClock,frames[1],SystemClock.elapsedRealtime(),wall)
+                assertTrue(abs(guest.currentPosition-at)<500L)
+                guest.restorePartyPictureRP266 {attach(1)}
+                assertEquals(original,guest.currentMediaItem)
+                assertTrue(guest.playWhenReady && abs(guest.currentPosition-at)<1000L)
+                assertTrue(players[0].isPlaying)
+            }
+            waitFor("guest picture restore") {players.all {it.isPlaying}}
+            assertMoving(1)
+            main {
+                sync()
                 players[0].seekTo(12_000L)
                 repeat(4) {sync()}
             }
-            waitFor("rewind") {players.all {it.isPlaying && it.currentPosition in 12_200L..19_000L}}
+            waitFor("rewind") {sync();players.all {it.isPlaying && it.currentPosition in 12_200L..19_000L}}
             assertMoving(1)
             main {
                 players[0].pause()
@@ -186,6 +221,7 @@ class TvPartyPlaybackRP265Test {
         } finally {
             main {views.forEach {it.player=null};players.forEach {it.release()}}
             scenario.close()
+            replacement.delete()
             clip.delete()
         }
     }

@@ -2538,6 +2538,12 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                 guestPlaybackIntent=null;guestIntentUntil=0L;guestIntentSequence++
                 applyingRemote=true
                 try {
+                    if(tvPartyRoom!=null) {
+                        if(remote.roomCode==tvPartyRoom && remote.cloudId==request.item.cloudId &&
+                            remote.season==request.season && remote.episode==request.episode)
+                            player.applyPartyGuestRP265(remote,guestClock,partyFrames,android.os.SystemClock.elapsedRealtime())
+                        return@let
+                    }
                     if(!request.live && player.isCurrentMediaItemSeekable) player.seekTo(partyTargetPosition(remote))
                     player.setPlaybackSpeed(1f)
                     player.playWhenReady=remote.playing
@@ -3181,7 +3187,16 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         )
         LaunchedEffect(state.watchParty?.roomCode,mini) { if(state.watchParty==null || mini) quickReactions=false }
 
-        if (showPartyActions) PlayerSocialDialog(state,onCreate={ createPlayerParty() },onRefreshRequests={
+        if (showPartyActions) PlayerSocialDialog(state,onRestore=if(tvPartyRoom==null) null else ({
+            showPartyActions=false
+            if(state.playerRequest?.playbackId==request.playbackId && state.watchParty?.roomCode==tvPartyRoom) {
+                applyingRemote=true
+                try {
+                    partyFrames.discontinuity(android.os.SystemClock.elapsedRealtime())
+                    player.restorePartyPictureRP266 {surfaceGeneration++}
+                } finally {applyingRemote=false}
+            }
+        }),onCreate={ createPlayerParty() },onRefreshRequests={
             state.launch { state.socialAction { state.refreshPartyRequests() };showPartyActions=false;showAccessRequests=true }
         },onSwitchCurrent={
             state.launch { state.socialAction { state.hostPartyUpdate(request,player.currentPosition,player.playWhenReady) } }

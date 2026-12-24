@@ -83,8 +83,8 @@ fun QueueAddDialog(state: AppState,item: MediaSummary,close: () -> Unit) {
 }
 
 @Composable
-fun PlayerSocialDialog(state: AppState,onCreate: () -> Unit,onRefreshRequests: () -> Unit,onSwitchCurrent: () -> Unit={},onWatchParty: () -> Unit={},close: () -> Unit) {
-    PartyRoomSheet(state,onCreate,onRefreshRequests,onSwitchCurrent,onWatchParty,close)
+fun PlayerSocialDialog(state: AppState,onCreate: () -> Unit,onRefreshRequests: () -> Unit,onSwitchCurrent: () -> Unit={},onWatchParty: () -> Unit={},onRestore:(()->Unit)?=null,close: () -> Unit) {
+    PartyRoomSheet(state,onCreate,onRefreshRequests,onSwitchCurrent,onWatchParty,close,onRestore)
 }
 
 @Composable

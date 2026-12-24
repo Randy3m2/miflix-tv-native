@@ -43,12 +43,21 @@ internal fun ExoPlayer.repairPartyVideoRP265(
     }
 }
 
+internal fun ExoPlayer.restorePartyPictureRP266(rebind:()->Unit) {
+    if(currentMediaItem==null || playbackState==Player.STATE_ENDED) return
+    rebind()
+    repairPartyVideoRP265(PartyFramesRP265.Action.REPREPARE,{}, {})
+}
+
 internal fun ExoPlayer.applyPartyGuestRP265(
     remote:WatchParty,clock:PartyGuestClockRP265,frames:PartyFramesRP265,now:Long,
     wall:Long=System.currentTimeMillis()
 ) {
     val end=duration.takeIf {it>0L}?.minus(1L) ?: Long.MAX_VALUE
-    val target=partyTargetPosition(remote,wall).coerceIn(0L,end)
+    // Different cuts can have different durations. Never force the guest to
+    // the final frame or trigger autoplay because the host has a longer file.
+    val target=partyTargetPosition(remote,wall)
+    if(target<0L || target>=end) return
     val ready=isCurrentMediaItemSeekable && (playbackState==Player.STATE_READY || playbackState==Player.STATE_ENDED) &&
         (frames.canCorrect(now) || !remote.playing)
     val change=clock.adjust(remote,target,currentPosition,now,ready) ?: return

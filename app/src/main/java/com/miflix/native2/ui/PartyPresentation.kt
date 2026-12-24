@@ -145,7 +145,7 @@ internal fun PartyMembersOverlay(state: AppState,modifier: Modifier=Modifier,pla
 }
 
 @Composable
-internal fun PartyRoomSheet(state: AppState,onCreate: () -> Unit,onRefreshRequests: () -> Unit,onSwitchCurrent: () -> Unit,onWatchParty: () -> Unit,close: () -> Unit) {
+internal fun PartyRoomSheet(state: AppState,onCreate: () -> Unit,onRefreshRequests: () -> Unit,onSwitchCurrent: () -> Unit,onWatchParty: () -> Unit,close: () -> Unit,onRestore:(()->Unit)?=null) {
     var votingRP151 by remember {mutableStateOf(false)}
     if(votingRP151) {PartyVotingPanelRP151(state) {votingRP151=false};return}
     var selectedFriend by remember {mutableStateOf<com.miflix.native2.data.FriendActivity?>(null)}
@@ -165,6 +165,9 @@ internal fun PartyRoomSheet(state: AppState,onCreate: () -> Unit,onRefreshReques
             item {FocusButton(tr("Crear sala","Create party"),primary=true,modifier=Modifier.fillMaxWidth(),onClick=onCreate)}
         } else {
             item {PartyCode(room.roomCode)}
+            if(onRestore!=null) item {
+                FocusButton(tr("Recuperar imagen","Restore picture"),modifier=Modifier.fillMaxWidth(),onClick=onRestore)
+            }
             item {FocusButton(tr("Votar qué ver","Vote on what to watch"),primary=true,modifier=Modifier.fillMaxWidth()) {votingRP151=true}}
             item {Text(listOf(room.title,if(room.season>0) "S${room.season} E${room.episode}" else "").filter {it.isNotBlank()}.joinToString(" · "),color=Color.White,fontSize=15.sp,maxLines=2)}
             val current=state.playerRequest

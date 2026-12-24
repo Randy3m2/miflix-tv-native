@@ -25,6 +25,11 @@ class CastOptionsRP267:OptionsProvider {
 
 private val castInit by lazy { Executors.newSingleThreadExecutor() }
 
+internal fun initializeCastRP267(context:Context) {
+    // Register foreground activity callbacks before the first onStart.
+    runCatching { CastContext.getSharedInstance(context,castInit) }
+}
+
 @Composable
 internal fun NearbyCastRP267(request:PlayerRequest,player:ExoPlayer?,close:()->Unit) {
     val ctx=LocalContext.current.applicationContext

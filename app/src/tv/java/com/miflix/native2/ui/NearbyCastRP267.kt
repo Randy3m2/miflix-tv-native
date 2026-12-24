@@ -5,3 +5,5 @@ package com.miflix.native2.ui
 internal fun NearbyCastRP267(request:PlayerRequest,player:androidx.media3.exoplayer.ExoPlayer?,close:()->Unit) {
     RokuCastSheetRP182(request,close)
 }
+
+internal fun initializeCastRP267(context:android.content.Context) = Unit

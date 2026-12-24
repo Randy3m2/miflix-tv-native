@@ -92,6 +92,7 @@ internal object BrunioCloud {
         } else {
             TmdbSettingsRepository.ensureLoaded()
         }
+        watchBrunioList(index, auth.userId, profileId(index) ?: return)
         val state = LibraryRepository.syncBrunioFavorites(index) ?: return
         WatchProgressRepository.applyBrunioSnapshot(BrunioMediaStateWire.progressEntries(state))
     }

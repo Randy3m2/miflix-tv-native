@@ -64,6 +64,7 @@ internal object BrunioStateWriter {
         val raw = SupabaseProvider.client.postgrest.rpc("brunio_sync_profile", delta).data
         val merged = Json.parseToJsonElement(raw) as JsonObject
         check(merged["favorites"] is JsonArray) { "Missing BruniO favorites in sync response" }
+        signalBrunioList(expectedUser, expectedProfile)
         merged
     }
 

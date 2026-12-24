@@ -19,7 +19,7 @@ import java.security.MessageDigest
 private val events = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 private val http by lazy { HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build() }
 private var watcher: Job? = null
-private fun topic(user: String, profile: String) = "list267-" + MessageDigest.getInstance("SHA-256")
+internal fun listSignalTopic267(user: String, profile: String) = "list267-" + MessageDigest.getInstance("SHA-256")
     .digest("$user:$profile".toByteArray()).joinToString("") { "%02x".format(it) }
 
 // Public invalidations contain no user, title, session token or membership data.
@@ -28,7 +28,7 @@ internal actual fun signalBrunioList(user: String, profile: String) {
     events.launch {
         runCatching {
             val cfg = ServerConfigurationRepository.active.value
-            val body = """{"messages":[{"topic":"${topic(user,profile)}","event":"changed","payload":{}}]}"""
+            val body = """{"messages":[{"topic":"${listSignalTopic267(user,profile)}","event":"changed","payload":{}}]}"""
             val req = HttpRequest.newBuilder(URI.create(cfg.backendUrl.trimEnd('/') + "/realtime/v1/api/broadcast"))
                 .timeout(Duration.ofSeconds(6)).header("apikey", cfg.publishableKey)
                 .header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(body)).build()
@@ -43,7 +43,7 @@ internal actual fun watchBrunioList(index: Int, user: String, profile: String) {
     watcher = events.launch {
         fun current() = (AuthRepository.state.value as? AuthState.Authenticated)?.userId == user &&
             BrunioCloud.ownsProfiles(user) && BrunioCloud.profileId(index) == profile
-        val channel = "realtime:" + topic(user,profile)
+        val channel = "realtime:" + listSignalTopic267(user,profile)
         val changes = Channel<Unit>(Channel.CONFLATED)
         val reader = launch {
             while (isActive && current()) {

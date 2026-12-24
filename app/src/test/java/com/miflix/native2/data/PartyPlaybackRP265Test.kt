@@ -25,8 +25,8 @@ class PartyPlaybackRP265Test {
         assertEquals(10_000L,sync(10_000,500)?.seekMs)
         for(t in 1000L..5500L step 500L) assertNull(sync(9500+t,t,false)?.seekMs)
         assertNull(clock.adjust(host(10_000,500,false),10_000,20_000,5900,true))
-        // An updated host time can be used after the seek has settled.
-        assertEquals(15_500L,sync(15_500,6000)?.seekMs)
+        // Ready after a slow seek is not proof the decoder has caught up.
+        assertNull(sync(15_500,6000)?.seekMs)
         assertNull(clock.adjust(host(15_500,6000),15_500,20_000,12_000,true)?.seekMs)
     }
 
@@ -116,5 +116,43 @@ class PartyPlaybackRP265Test {
             assertNull(c.adjust(host(90_000,6000),90_000,p,6000,true))
             assertEquals(92_250L,c.adjust(host(92_250,8250),92_250,p,8250,true)?.seekMs)
         }
+    }
+
+    @Test fun windowsJoinSlowDecoderDoesNotChaseEveryPublication() {
+        for(skew in listOf(-60_000L,0L,60_000L)) {
+            val c=PartyGuestClockRP265()
+            var local=15_000L
+            var blockedUntil=0L
+            var seeks=0
+            var moving=0L
+            for(t in 0L..24_000L step 250L) {
+                val stamp=t/2250L*2250L
+                val r=host(23_000L+stamp,stamp)
+                val target=c.project(r,t,t+skew)
+                assertEquals(23_000L+t,target)
+                val ready=t>=blockedUntil
+                val update=c.adjust(r,target,local,t,ready)!!
+                val seek=update.seekMs
+                if(seek!=null) {
+                    seeks++
+                    local=seek
+                    blockedUntil=t+4_000L
+                } else if(ready) {
+                    local+=(250*update.speed).toLong()
+                    moving+=250
+                }
+            }
+            assertEquals(1,seeks)
+            assertTrue(moving>=20_000L)
+            assertEquals(37_000L,c.adjust(host(37_000,24_500),37_000,local,24_500,true)?.seekMs)
+        }
+    }
+
+    @Test fun driftCanBeCorrectedAgainAfterStablePlayback() {
+        val c=PartyGuestClockRP265()
+        fun sync(t:Long,lag:Long)=c.adjust(host(20_000+t,t),20_000+t,20_000+t-lag,t,true)
+        assertEquals(20_000L,sync(0,5000)?.seekMs)
+        for(t in 500L..6000L step 500L) assertNull(sync(t,0)?.seekMs)
+        assertEquals(32_000L,sync(12_000,5000)?.seekMs)
     }
 }

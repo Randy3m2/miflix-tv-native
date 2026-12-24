@@ -56,7 +56,7 @@ internal fun ExoPlayer.applyPartyGuestRP265(
     val end=duration.takeIf {it>0L}?.minus(1L) ?: Long.MAX_VALUE
     // Different cuts can have different durations. Never force the guest to
     // the final frame or trigger autoplay because the host has a longer file.
-    val target=partyTargetPosition(remote,wall)
+    val target=clock.project(remote,now,wall)
     if(target<0L || target>=end) return
     val ready=isCurrentMediaItemSeekable && (playbackState==Player.STATE_READY || playbackState==Player.STATE_ENDED) &&
         (frames.canCorrect(now) || !remote.playing)

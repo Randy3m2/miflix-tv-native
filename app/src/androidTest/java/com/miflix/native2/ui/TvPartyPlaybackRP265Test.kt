@@ -218,6 +218,51 @@ class TvPartyPlaybackRP265Test {
                 sync()
                 players.all {it.isPlaying} && abs(players[0].currentPosition-players[1].currentPosition)<1_000
             }
+
+            // Windows cadence, delayed guest startup, and a PC clock one minute ahead.
+            val pcClock=PartyGuestClockRP265()
+            val guard=PartyFramesRP265()
+            var seeks=0
+            val listener=object:Player.Listener {
+                override fun onPositionDiscontinuity(oldPosition:Player.PositionInfo,newPosition:Player.PositionInfo,reason:Int) {
+                    if(reason==Player.DISCONTINUITY_REASON_SEEK) seeks++
+                }
+            }
+            main {players[1].seekTo(16_000L)}
+            waitFor("PC guest ready") {players[1].isPlaying && players[1].currentPosition in 16_000L..19_000L}
+            val start=SystemClock.elapsedRealtime()
+            fun pcPoll() {
+                val now=SystemClock.elapsedRealtime()
+                val publication=(now-start)/2250L*2250L
+                val remote=WatchParty("pc","h","tmdb:movie:1",0,0,8000L+publication,true,60_000L+publication)
+                players[1].applyPartyGuestRP265(remote,pcClock,guard,now,now-start)
+            }
+            main {
+                val guest=players[1]
+                guest.addListener(listener)
+                pcPoll()
+                guest.pause()
+            }
+            // Simulate waiting for an independent stream to become playable.
+            SystemClock.sleep(4250)
+            var audioStart=0
+            main {
+                pcPoll()
+                players[1].audioDecoderCounters!!.let {it.ensureUpdated();audioStart=it.renderedOutputBufferCount}
+            }
+            waitFor("PC guest playing") {players[1].isPlaying}
+            repeat(12) {
+                SystemClock.sleep(500)
+                main {pcPoll()}
+            }
+            assertMoving(1)
+            main {
+                val guest=players[1]
+                guest.removeListener(listener)
+                assertEquals("PC updates must not keep flushing the guest",1,seeks)
+                assertTrue(guest.isPlaying)
+                guest.audioDecoderCounters!!.let {it.ensureUpdated();assertTrue(it.renderedOutputBufferCount>audioStart)}
+            }
         } finally {
             main {views.forEach {it.player=null};players.forEach {it.release()}}
             scenario.close()

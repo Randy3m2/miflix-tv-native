@@ -2905,6 +2905,7 @@ class AppState(context: Context) {
         val edits=pendingFavoritesRP164(key)
         val server = cloud.upsertProfile(owner, profile, favorites.toSet(), progress.toMap(),edits)
         acknowledgeFavoritesRP164(key,edits)
+        if(edits.isNotEmpty()) appScope.launch { com.miflix.native2.data.ListSignalsRP267.notifySaved(key) }
         if (session?.userId == owner.userId && activeProfile.id == profile) applyFavoritesRP164(key,server)
         } finally { profileSyncMutex.unlock() }
     }
@@ -3469,7 +3470,7 @@ class AppState(context: Context) {
         // Debounce only this profile's unsent edits. Do not cancel an in-flight merge.
         favoriteSaveJobsRP164.remove(owner)?.cancel()
         favoriteSaveJobsRP164[owner]=appScope.launch {
-            delay(250)
+            delay(50)
             favoriteSaveJobsRP164.remove(owner)
             try {
                 flushFavoriteChangesRP164(user,profile)
@@ -3489,6 +3490,7 @@ class AppState(context: Context) {
             if(edits.isEmpty()) return
             val server=cloud.favoriteChangesRP164(account,profile,edits)
             acknowledgeFavoritesRP164(owner,edits);applyFavoritesRP164(owner,server)
+            appScope.launch { com.miflix.native2.data.ListSignalsRP267.notifySaved(owner) }
         } finally {profileSyncMutex.unlock()}
     }
     suspend fun refreshFavoritesRP164() {

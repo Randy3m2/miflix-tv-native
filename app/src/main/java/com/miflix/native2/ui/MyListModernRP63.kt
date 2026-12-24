@@ -33,11 +33,11 @@ import androidx.tv.material3.Text
 @Composable
 internal fun MyListSyncRP261(state:AppState) {
     val owner=state.myListKey
-    LaunchedEffect(owner,state.appForeground) {
-        if(!state.appForeground || state.session==null) return@LaunchedEffect
-        while(state.appForeground && owner==state.myListKey) {
-            state.refreshFavoritesRP164()
-            kotlinx.coroutines.delay(45_000L)
+    val enabled=state.appForeground && state.session!=null && !state.sessionNeedsSignIn &&
+        state.screen!=Screen.SPLASH && state.screen!=Screen.PROFILES
+    LaunchedEffect(owner,enabled) {
+        if(enabled) com.miflix.native2.data.ListSignalsRP267.watch(owner) {
+            if(state.appForeground && owner==state.myListKey) state.refreshFavoritesRP164()
         }
     }
 }
@@ -46,7 +46,6 @@ internal fun MyListSyncRP261(state:AppState) {
 internal fun ModernMyListScreenRP63(state:AppState,onBack:()->Unit) {
     BackHandler(onBack=onBack)
     val owner=state.myListKey
-    MyListSyncRP261(state)
     var order by rememberSaveable(owner) {mutableStateOf("last_added")}
     val filterKey=state.localCatalogKeyRC100(tr("Mi lista","My List"))
     var filters by remember(owner,filterKey) {mutableStateOf(false)}

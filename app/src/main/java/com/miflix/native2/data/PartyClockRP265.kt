@@ -43,11 +43,13 @@ internal class PartyGuestClockRP265 {
         // caps out, following that same snapshot would rewind a healthy guest.
         if(remote.playing && now-receivedAt>=5_000L) return PartyAdjustmentRP265()
         val prior=previous
-        val reset=remote.positionMs<5_000L && local>=8_000L
-        val leap=abs(target-local)>=15_000L
-        val unexpected=prior==null || abs(remote.positionMs-prior.positionMs-
-            (if(prior.playing) (remote.updatedAt-prior.updatedAt).coerceAtLeast(0L) else 0L))>1_200L
-        if((reset || leap) && unexpected) {
+        // Measure host movement against its last accepted position, not the
+        // local decoder, which can still report a pre-seek position while paused.
+        val expected=if(prior==null) local else prior.positionMs+
+            (if(prior.playing) (remote.updatedAt-prior.updatedAt).coerceAtLeast(0L) else 0L)
+        val reset=remote.positionMs<3_000L && expected>=8_000L
+        val leap=abs(remote.positionMs-expected)>=15_000L
+        if((reset || leap) && abs(target-local)>900L) {
             // Same title, independent links. Hold BOTH pause and seek until a
             // distinct publication confirms the new timeline, even during buffering.
             val candidate=pending

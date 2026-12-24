@@ -1,5 +1,5 @@
 # Builds and verifies the pinned BruniO Windows installer; PR builds never publish.
-# Production 2.2.14 is published only from main after successful verification.
+# Production 2.2.15 is published only from main after successful verification.
 name: BruniO Desktop integration candidate
 
 on:
@@ -28,7 +28,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 65
     env:
-      NUVIO_DESKTOP_VERSION_NAME: 2.2.14
+      NUVIO_DESKTOP_VERSION_NAME: 2.2.15
       NUVIO_DESKTOP_VERSION_CODE: "234"
       WEBVIEW2_VERSION: "1.0.4078.44"
     steps:
@@ -111,6 +111,10 @@ jobs:
           "BRUNIO_WEBVIEW2_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       - name: Compile Compose Desktop and run BruniO compatibility tests
+        # Ten simultaneous QuickJS workers and their coroutine callbacks share Default.
+        # Keep the full 32-execution test and production timeouts on small CI runners.
+        env:
+          JAVA_TOOL_OPTIONS: "-Dkotlinx.coroutines.scheduler.core.pool.size=12"
         working-directory: _brunio_desktop2_build
         shell: pwsh
         run: |
@@ -127,14 +131,14 @@ jobs:
           if ($null -eq $msi) { throw 'BruniO integration MSI missing' }
           Write-Host "BruniO integration candidate: $($msi.FullName)"
 
-      - name: Verify upgrade from the published Windows 2.2.13 MSI
+      - name: Verify upgrade from the published Windows 2.2.14 MSI
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $prior = Join-Path $env:RUNNER_TEMP 'BruniO-Windows-x64-2.2.13.msi'
-          $next = (Get-Item '_brunio_desktop2_build/composeApp/build/compose/release-msis/BruniO-Windows-x64-2.2.14.msi').FullName
-          Invoke-WebRequest -Uri 'https://github.com/Randy3m2/miflix-tv-native/releases/download/desktop-v2.2.13/BruniO-Windows-x64-2.2.13.msi' -OutFile $prior
-          if ((Get-FileHash -Algorithm SHA256 -LiteralPath $prior).Hash -ne 'B1D718B6E156A4A111D962683219B0A94EB878151A24C9BC6073AC2DABBCA269') { throw 'Published MSI SHA-256 mismatch' }
+          $prior = Join-Path $env:RUNNER_TEMP 'BruniO-Windows-x64-2.2.14.msi'
+          $next = (Get-Item '_brunio_desktop2_build/composeApp/build/compose/release-msis/BruniO-Windows-x64-2.2.15.msi').FullName
+          Invoke-WebRequest -Uri 'https://github.com/Randy3m2/miflix-tv-native/releases/download/desktop-v2.2.14/BruniO-Windows-x64-2.2.14.msi' -OutFile $prior
+          if ((Get-FileHash -Algorithm SHA256 -LiteralPath $prior).Hash -ne '432A32304FA0D59D7E57811A87E01F006FE268C512A2A3B21CA069AC88BB196B') { throw 'Published MSI SHA-256 mismatch' }
           Add-Type -TypeDefinition @'
           using System;
           using System.Runtime.InteropServices;
@@ -176,7 +180,7 @@ jobs:
           }
           '@
           function Read-MsiProperty([string] $path, [string] $name) { return [BruniOMsiState]::ReadProperty($path, $name) }
-          if ((Read-MsiProperty $prior 'ProductVersion') -ne '2.2.13' -or (Read-MsiProperty $next 'ProductVersion') -ne '2.2.14') { throw 'Unexpected MSI product version' }
+          if ((Read-MsiProperty $prior 'ProductVersion') -ne '2.2.14' -or (Read-MsiProperty $next 'ProductVersion') -ne '2.2.15') { throw 'Unexpected MSI product version' }
           if ((Read-MsiProperty $prior 'UpgradeCode') -ne (Read-MsiProperty $next 'UpgradeCode')) { throw 'MSI upgrade family changed' }
           $oldCode = Read-MsiProperty $prior 'ProductCode'
           $newCode = Read-MsiProperty $next 'ProductCode'
@@ -185,16 +189,16 @@ jobs:
             $proc = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/i', ('"' + $path + '"'), '/qn', '/norestart', '/L*v', ('"' + (Join-Path $env:RUNNER_TEMP $log) + '"')) -Wait -PassThru -WindowStyle Hidden
             if ($proc.ExitCode -notin 0,3010) { throw "Windows Installer failed: $($proc.ExitCode) ($log)" }
           }
-          Install-Msi $prior 'brunio-msi-2.2.13.log'
+          Install-Msi $prior 'brunio-msi-2.2.14.log'
           if ([BruniOMsiState]::MsiQueryProductState($oldCode) -ne 5) { throw 'Published MSI did not install' }
-          Install-Msi $next 'brunio-msi-2.2.14.log'
-          if ([BruniOMsiState]::MsiQueryProductState($newCode) -ne 5 -or [BruniOMsiState]::MsiQueryProductState($oldCode) -eq 5) { throw 'Upgrade did not replace 2.2.13 with 2.2.14' }
-          Write-Host 'Verified installed upgrade from BruniO 2.2.13 to 2.2.14 on the Windows CI runner.'
+          Install-Msi $next 'brunio-msi-2.2.15.log'
+          if ([BruniOMsiState]::MsiQueryProductState($newCode) -ne 5 -or [BruniOMsiState]::MsiQueryProductState($oldCode) -eq 5) { throw 'Upgrade did not replace 2.2.14 with 2.2.15' }
+          Write-Host 'Verified installed upgrade from BruniO 2.2.14 to 2.2.15 on the Windows CI runner.'
 
       - name: Upload BruniO Windows integration candidate
         uses: actions/upload-artifact@v4
         with:
-          name: BruniO-Desktop-v2.2.14
+          name: BruniO-Desktop-v2.2.15
           path: _brunio_desktop2_build/composeApp/build/compose/release-msis/BruniO-Windows-*.msi
           if-no-files-found: error
           retention-days: 7
@@ -211,8 +215,8 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-  publish-verified-214:
-    name: Publish verified BruniO 2.2.14
+  publish-verified-215:
+    name: Publish verified BruniO 2.2.15
     needs: windows-ui-preflight
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
@@ -223,7 +227,7 @@ jobs:
       - name: Download the verified MSI from this run
         uses: actions/download-artifact@v4
         with:
-          name: BruniO-Desktop-v2.2.14
+          name: BruniO-Desktop-v2.2.15
           path: brunio-msi
 
       - name: Publish the Windows production asset without modifying older releases
@@ -232,15 +236,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tag=desktop-v2.2.14
+          tag=desktop-v2.2.15
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "$tag already exists; leaving the published release untouched."
             exit 0
           fi
-          file=brunio-msi/BruniO-Windows-x64-2.2.14.msi
+          file=brunio-msi/BruniO-Windows-x64-2.2.15.msi
           test -f "$file"
           test "$(stat -c%s "$file")" -gt 100000000
           sha256sum "$file"
           gh release create "$tag" "$file" --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" --title "BruniO Desktop 2.2.14 · Windows" \
-            --notes "Home shares unique movies and shows across featured titles, genre rows, recommendations and streaming providers. Continue Watching has priority and full provider catalogs remain available." --latest=false
+            --target "$GITHUB_SHA" --title "BruniO Desktop 2.2.15 · Windows" \
+            --notes "My List refreshes on profile change notifications from BruniO TV, mobile and Windows." --latest=false

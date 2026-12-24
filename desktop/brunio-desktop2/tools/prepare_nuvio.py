@@ -323,6 +323,30 @@ def main() -> None:
     patch_upstream_compatibility(output)
     from patch_runtime import install as patch_brunio_runtime
     patch_brunio_runtime(output)
+    # A QuickJS runtime must remain on one worker through promise continuations.
+    # The upstream semaphore still bounds simultaneously live engines to ten.
+    engine = output / "composeApp/src/fullCommonMain/kotlin/com/nuvio/app/features/plugins/runtime/js/JsRuntime.kt"
+    replace_exact(engine, "import kotlinx.coroutines.CoroutineDispatcher",
+                  "import kotlinx.coroutines.asCoroutineDispatcher\nimport kotlinx.coroutines.withContext")
+    replace_exact(engine, """        val dispatcher = (coroutineContext[ContinuationInterceptor] as? CoroutineDispatcher)
+            ?: pluginDispatcher
+        return quickJs(dispatcher) {
+            configurePluginRuntime()
+            block()
+        }""", """        val dispatcher = java.util.concurrent.Executors.newSingleThreadExecutor { task ->
+            Thread(task, "BruniO-QuickJS").apply { isDaemon = true }
+        }.asCoroutineDispatcher()
+        try {
+            return withContext(dispatcher) {
+                quickJs(dispatcher) {
+                    configurePluginRuntime()
+                    block()
+                }
+            }
+        } finally {
+            dispatcher.close()
+        }""")
+
     from patch_party import apply as patch_brunio_party
     patch_brunio_party(output)
     from patch_login import apply as patch_brunio_login

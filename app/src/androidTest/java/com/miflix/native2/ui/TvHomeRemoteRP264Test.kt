@@ -155,6 +155,8 @@ class TvHomeRemoteRP264Test {
                 }
             }
         }
+        device.onNodeWithText("Inicio").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+        device.onNodeWithText("Inicio").checkFocus()
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         device.onNodeWithText("Filtro").checkFocus()
         press(KeyEvent.KEYCODE_DPAD_DOWN)

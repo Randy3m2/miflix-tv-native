@@ -1,6 +1,7 @@
 package com.miflix.native2.ui
 
 import androidx.activity.compose.BackHandler
+import kotlinx.coroutines.channels.Channel
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -36,8 +37,12 @@ internal fun MyListSyncRP261(state:AppState) {
     val enabled=state.appForeground && state.session!=null && !state.sessionNeedsSignIn &&
         state.screen!=Screen.SPLASH && state.screen!=Screen.PROFILES
     val visible=state.screen==Screen.MY_LIST
-    LaunchedEffect(owner,enabled,visible) {
-        if(enabled) com.miflix.native2.data.ListSignalsRP267.watch(owner,intervalMs=if(visible) 10_000L else 60_000L) {
+    val entries=remember(owner,enabled) {Channel<Unit>(Channel.CONFLATED)}
+    LaunchedEffect(entries,visible) {
+        if(enabled && visible) entries.trySend(Unit)
+    }
+    LaunchedEffect(entries) {
+        if(enabled) com.miflix.native2.data.ListSignalsRP267.watch(owner,entrySignals=entries) {
             if(state.appForeground && owner==state.myListKey) state.refreshFavoritesRP164()
         }
     }

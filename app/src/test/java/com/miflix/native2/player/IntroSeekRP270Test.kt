@@ -33,11 +33,11 @@ class IntroSeekRP270Test {
         assertEquals(20_000L,r.resumeFallback(8500,true,92_000,20_000,92_000))
         assertNull(r.resumeFallback(20_000,true,92_000,20_000,92_000))
     }
-    @Test fun growingBufferCannotWaitForever() {
+    @Test fun growingBufferStillHasAnOuterDeadline() {
         val recovery=VodRecoveryRP269()
         recovery.confirm()
-        for(t in 0L..54_000L step 1000L)
+        for(t in 0L..209_000L step 1000L)
             assertEquals(VodRecoveryRP269.Action.WAIT,recovery.tick(t,true,false,true,t,null,null))
-        assertEquals(VodRecoveryRP269.Action.REBUFFER,recovery.tick(55_000,true,false,true,55_000,null,null))
+        assertEquals(VodRecoveryRP269.Action.REBUFFER,recovery.tick(210_000,true,false,true,210_000,null,null))
     }
 }

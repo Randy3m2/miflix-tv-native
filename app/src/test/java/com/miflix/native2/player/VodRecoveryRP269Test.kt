@@ -5,6 +5,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class VodRecoveryRP269Test {
+    @Test fun trickleCannotPostponeRecoveryForever() {
+        val r=VodRecoveryRP269()
+        r.confirm()
+        for(t in 0L..54_000L step 1000L)
+            assertEquals(Action.WAIT,r.tick(t,true,false,true,42_000L+t/10,null,null))
+        assertEquals(Action.REBUFFER,r.tick(55_000L,true,false,true,47_500L,null,null))
+    }
     @Test fun keepPlayingWhileBufferAdvancesAndPauseResetsDeadline() {
         val r=VodRecoveryRP269()
         r.confirm()

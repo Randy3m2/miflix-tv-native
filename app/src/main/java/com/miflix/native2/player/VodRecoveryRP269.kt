@@ -8,6 +8,7 @@ internal class VodRecoveryRP269 {
     private var healthySince=-1L
     private var stalledSince=-1L
     private var waitingSince=-1L
+    private var windowStartBuffer=0L
     private var buffered=-1L
     private var due=-1L
     private var offered=false
@@ -42,7 +43,11 @@ internal class VodRecoveryRP269 {
         if(code==null) {
             due=-1L
             if(!buffering) {waitingSince=-1L;stalledSince=-1L;return Action.WAIT}
-            if(waitingSince<0) waitingSince=now
+            // Meaningful downloads may continue. A trickle must not defer recovery forever.
+            if(waitingSince<0 || bufferEnd-windowStartBuffer>=10_000L) {
+                waitingSince=now
+                windowStartBuffer=bufferEnd
+            }
             if(stalledSince<0 || bufferEnd>buffered+500L) {
                 stalledSince=now
                 buffered=bufferEnd

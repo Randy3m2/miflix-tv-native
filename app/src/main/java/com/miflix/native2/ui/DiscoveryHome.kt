@@ -62,7 +62,6 @@ private fun moodGlyph(mood:String)=when(mood) {
 @Composable
 private fun MoodTile(mood:String,selected:Boolean,modifier:Modifier=Modifier,image:String?=null,onClick:()->Unit) {
     var focused by remember {mutableStateOf(false)}
-    val scale by animateFloatAsState(if(focused) 1.018f else 1f,tween(115),label="mood-photo-focus")
     val hue=when(mood) {
         "christmas" ->Color(0xff62dbc0);"happy","cozy" ->Color(0xffffd28a);"sad" ->Color(0xff9ebdff)
         "romantic" ->Color(0xffffb3d1);"adrenaline","halloween" ->Color(0xffffb484)
@@ -70,7 +69,7 @@ private fun MoodTile(mood:String,selected:Boolean,modifier:Modifier=Modifier,ima
     }
     val shape=RoundedCornerShape(16.dp)
     val stroke by animateColorAsState(if(focused) Accent else if(selected) hue else Color.White.copy(alpha=.14f),tween(115),label="mood-focus-border")
-    Box(modifier.width(homePosterSlotWidth()).height(LocalHomeCardRowHeight.current-12.dp).padding(horizontal=6.dp).graphicsLayer {scaleX=scale;scaleY=scale}
+    Box(modifier.width(BrowseTileWidth).height(LocalShortcutHeightRP270.current)
         .onFocusChanged {focused=it.isFocused}.clip(shape)
         .background(Brush.linearGradient(listOf(hue.copy(alpha=.3f),Color(0xff121521))))
         .border(if(focused || selected) 2.dp else 1.dp,stroke,shape)
@@ -107,10 +106,10 @@ internal fun MoodSelectorRowRP193(
     onMood:(String)->Unit,
     art:Map<String,String> = emptyMap()
 ) {
-    val rowHeight=if(LocalHomeShelfPaging.current) LocalHomeCardRowHeight.current+40.dp else 228.dp
+    val rowHeight=LocalShortcutHeightRP270.current+43.dp
     Column(Modifier.fillMaxWidth().height(rowHeight)) {
         Text(tr("Elige tu estado de ánimo","Pick your vibe"),color=Color.White,fontSize=22.sp,lineHeight=27.sp,
-            fontWeight=FontWeight.Bold,modifier=Modifier.padding(start=40.dp,bottom=8.dp))
+            fontWeight=FontWeight.Bold,modifier=Modifier.padding(start=34.dp,bottom=4.dp))
         HomeShortcutRail("mood-selector",DiscoveryMoods,{it.ifEmpty {"for-me"}}) {value,modifier ->
             MoodTile(value,mood==value,modifier.then(homeReturnFocus("mood:"+value.ifEmpty {"default"})),image=art[value]) {onMood(value)}
         }

@@ -35,8 +35,9 @@ internal fun MyListSyncRP261(state:AppState) {
     val owner=state.myListKey
     val enabled=state.appForeground && state.session!=null && !state.sessionNeedsSignIn &&
         state.screen!=Screen.SPLASH && state.screen!=Screen.PROFILES
-    LaunchedEffect(owner,enabled) {
-        if(enabled) com.miflix.native2.data.ListSignalsRP267.watch(owner) {
+    val visible=state.screen==Screen.MY_LIST
+    LaunchedEffect(owner,enabled,visible) {
+        if(enabled) com.miflix.native2.data.ListSignalsRP267.watch(owner,intervalMs=if(visible) 10_000L else 60_000L) {
             if(state.appForeground && owner==state.myListKey) state.refreshFavoritesRP164()
         }
     }
@@ -115,7 +116,7 @@ internal fun ModernMyListScreenRP63(state:AppState,onBack:()->Unit) {
                     val posterHeight=cellWidth*1.5f
                     val initialLoading=state.myListLoading
                     LazyVerticalGrid(GridCells.Fixed(7),state=grid,modifier=Modifier.fillMaxSize().smoothVerticalDpad {!grid.isScrollInProgress},
-                        horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(start=4.dp,end=4.dp,top=6.dp,bottom=22.dp)) {
+                        horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(horizontal=if(gridMode) 4.dp else 34.dp,vertical=6.dp)) {
                         if(!gridMode) {
                             if(rows.first.isNotEmpty()) item(key="mylist-series",span={GridItemSpan(maxLineSpan)}) {
                                 ContentCarouselRow(state,"mylist:$owner:$order:series",tr("Series","Series"),rows.first,

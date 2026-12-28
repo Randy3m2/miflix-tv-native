@@ -22,13 +22,13 @@ internal object ListSignalsRP267 {
         catch(_:Exception) { /* reconciliation covers missed hints */ }
     }
 
-    suspend fun watch(owner:String,onSignal:()->Unit={},refresh:suspend ()->Unit):Unit=coroutineScope {
+    suspend fun watch(owner:String,intervalMs:Long=60_000L,onSignal:()->Unit={},refresh:suspend ()->Unit):Unit=coroutineScope {
         val room="realtime:"+topic(owner)
         val changes=Channel<Unit>(Channel.CONFLATED)
         changes.trySend(Unit)
         launch {
             while(isActive) {
-                withTimeoutOrNull(60_000L) { changes.receive() }
+                withTimeoutOrNull(intervalMs) { changes.receive() }
                 refresh()
                 delay(750)
             }

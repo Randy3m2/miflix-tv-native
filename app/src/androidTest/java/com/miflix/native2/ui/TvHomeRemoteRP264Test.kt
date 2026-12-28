@@ -74,6 +74,12 @@ class TvHomeRemoteRP264Test {
         device.onNodeWithText("Zombie Land").assertIsDisplayed()
         device.onNodeWithContentDescription("s").performClick()
         device.onNodeWithText("zombies").assertIsDisplayed()
+        device.runOnIdle {
+            state.screen=Screen.HOME
+            state.screen=Screen.SEARCH
+            assertEquals("",state.searchQuery)
+        }
+        device.onNodeWithText("zombies").assertDoesNotExist()
     }
 
     @Test fun reloadRetainsTheSameMovieAndPosition() {
@@ -101,6 +107,34 @@ class TvHomeRemoteRP264Test {
             device.runOnIdle {player.release()}
             clip.delete()
         }
+    }
+
+    @Test fun shortcutGroupIsContiguousAndStable() {
+        val keys=listOf("continue","streaming","explore-shortcuts","mood-selector","a","b","genres_home","c","d","e")
+        val order=shortcutOrderRP270(keys)
+        assertEquals(keys.toSet(),order.toSet())
+        assertEquals(shortcutKeysRP270,order.subList(6,9))
+        assertEquals(order,shortcutOrderRP270(order))
+    }
+
+    @Test fun collectionFiltersNavigateToCarouselAndBack() {
+        val state=newState()
+        device.setContent {
+            AppShell(state,Screen.COLLECTIONS,{}) {
+                CatalogListRP270(state,"test") {
+                    item("filter") {CatalogFilterRP270("Filtro",true) {}}
+                    item("test-films") {SpotlightRail("Catálogo",listOf(film(1),film(2)),onClick={})}
+                }
+            }
+        }
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        device.onNodeWithText("Filtro").checkFocus()
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        device.onNodeWithContentDescription("Pelicula 1").checkFocus()
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        device.onNodeWithContentDescription("Pelicula 2").checkFocus()
+        press(KeyEvent.KEYCODE_DPAD_UP)
+        device.onNodeWithText("Filtro").checkFocus()
     }
 
     @Test fun coldStartUpWithEmptyHistoryBeforeAndAfterLateHero() {

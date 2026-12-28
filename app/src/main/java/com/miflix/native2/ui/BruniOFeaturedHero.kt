@@ -13,7 +13,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -39,16 +40,15 @@ internal fun BruniOFeaturedHero(state: AppState,titles: List<MediaSummary>,heigh
             index=(index+1)%titles.size
         }
     }
-    val shape=RoundedCornerShape(24.dp)
-    Box(Modifier.fillMaxWidth().padding(start=34.dp,end=34.dp,bottom=18.dp).height(height)
-        .clip(shape).background(Color(0xFF141414))) {
+    Box(Modifier.fillMaxWidth().padding(bottom=10.dp).height(height).background(Bg)) {
         Crossfade(item,animationSpec=tween(250),label="brunio-featured-art") { title ->
             LoadingArtworkRP58(title.backdrop ?: title.poster,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
         }
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
-            0f to Color(0xE9101010), .42f to Color(0xA4101010), .72f to Color(0x15101010), 1f to Color.Transparent)))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color(0xAE101010)))))
-        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth(.57f).padding(horizontal=28.dp,vertical=23.dp),
+            0f to Bg, .44f to Color(0x96050509), .74f to Color.Transparent, 1f to Bg.copy(alpha=.36f))))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+            0f to Bg, .18f to Color.Transparent, .58f to Color.Transparent, 1f to Bg)))
+        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth(.57f).padding(horizontal=36.dp,vertical=18.dp),
             verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Text(item.title,color=Color.White,fontSize=34.sp,lineHeight=38.sp,fontWeight=FontWeight.Black,maxLines=2,overflow=TextOverflow.Ellipsis)
             val kind=if(item.type=="series") tr("Serie","Series") else tr("Película","Movie")
@@ -67,7 +67,9 @@ internal fun BruniOFeaturedHero(state: AppState,titles: List<MediaSummary>,heigh
                         }
                     }
                 }
-                FocusButton(tr("Detalles","Details"),modifier=homeReturnFocus("featured:details")) { state.launch {state.open(item)} }
+                val info=tr("Detalles","Details")
+                FocusButton("ⓘ",modifier=homeReturnFocus("featured:details").semantics {contentDescription=info},
+                    horizontalPadding=14.dp) { state.launch {state.open(item)} }
             }
         }
     }

@@ -25,6 +25,20 @@ class TmdbRepository internal constructor(var token:String,private val fetchRP14
     var language: String = "en-US"
     private val base = "https://api.themoviedb.org/3"
 
+    private val carouselCache=java.util.Collections.synchronizedMap(object:LinkedHashMap<String,CarouselFactsRP269>() {
+        override fun removeEldestEntry(eldest:MutableMap.MutableEntry<String,CarouselFactsRP269>?)=size>160
+    })
+    internal suspend fun carouselFactsRP269(item:MediaSummary):CarouselFactsRP269 {
+        val locale=language
+        val key="$locale:${item.cloudId}"
+        carouselCache.get(key)?.let {return it}
+        val series=item.type=="series"
+        return withContext(Dispatchers.Default) {
+            val body=get("/${if(series) "tv" else "movie"}/${item.id}",mapOf("language" to locale,
+                "append_to_response" to if(series) "content_ratings" else "release_dates"))
+            CarouselFactsRP269.parse(body,series,locale).also {carouselCache.put(key,it)}
+        }
+    }
     private val browseLogos=linkedMapOf<String,String?>()
     suspend fun browseLogo(item: MediaSummary): String? {
         val key="$language:${item.cloudId}"
@@ -308,14 +322,16 @@ class TmdbRepository internal constructor(var token:String,private val fetchRP14
         return parseList(get("/discover/movie",params),"movie",20)
     }
 
-    suspend fun moodPage(mood:String,page:Int):GenreSlice {
+    suspend fun moodPage(mood:String,page:Int,period:IntRange?=null,best:Boolean=false):GenreSlice {
         require(page in 1..500)
-        require(mood in setOf("quick","marathon","meaningful","background","comfort","family","twist","happy","sad","documentary","cozy","romantic","adrenaline","mindbending","nostalgia"))
+        require(mood in setOf("christmas","halloween","quick","marathon","meaningful","background","comfort","family","twist","happy","sad","documentary","cozy","romantic","adrenaline","mindbending","nostalgia"))
         val locale=language
         val tv=mood in setOf("quick","marathon","background")
         val params=linkedMapOf("include_adult" to "false","sort_by" to "popularity.desc","vote_count.gte" to "100")
         params[if(tv) "first_air_date.lte" else "primary_release_date.lte"]=java.text.SimpleDateFormat("yyyy-MM-dd",Locale.US).format(java.util.Date())
         when(mood) {
+            "christmas" -> {params["with_keywords"]=christmasKeywords();params["vote_count.gte"]="10"}
+            "halloween" -> params["with_genres"]="27"
             "quick" -> {params["with_runtime.gte"]="1";params["with_runtime.lte"]="30"}
             "happy","cozy" -> {params["with_genres"]="35|10751";params["without_genres"]="27,53"}
             "sad" -> {params["with_genres"]="18";params["vote_average.gte"]="7"}
@@ -329,6 +345,12 @@ class TmdbRepository internal constructor(var token:String,private val fetchRP14
             "comfort" -> {params["with_genres"]="35|10749";params["without_genres"]="27,53"}
             "family" -> {params["with_genres"]="10751";params["certification_country"]="US";params["certification.lte"]="PG"}
             "twist" -> params["with_genres"]="9648,53"
+        }
+        if(best) params["sort_by"]="vote_average.desc"
+        if(period!=null) {
+            val field=if(tv) "first_air_date" else "primary_release_date"
+            params["$field.gte"]="${period.first}-01-01"
+            params["$field.lte"]=minOf(params.getValue("$field.lte"),"${period.last}-12-31")
         }
         val response=get("/discover/${if(tv) "tv" else "movie"}",params+mapOf("page" to page.toString(),"language" to locale))
         return GenreSlice(parseList(response,if(tv) "series" else "movie",20),page<response.optInt("total_pages",page).coerceAtMost(500))
@@ -367,6 +389,27 @@ class TmdbRepository internal constructor(var token:String,private val fetchRP14
     suspend fun search(query: String,searchLocale:String=language): List<MediaSummary> =
         parseList(get("/search/multi", mapOf("query" to query,"language" to searchLocale,"include_adult" to "false")), limit = 40)
 
+    // Resolve subject words separately from translated titles and actor names.
+    internal suspend fun topicRP269(term:String,locale:String):List<MediaSummary> = coroutineScope {
+        val word=when(term) {
+            "zombie","zombies","zombi","zombis","muertos vivientes" -> "zombie"
+            "vampiros","vampiro","vampires" -> "vampire"
+            "tiburones","tiburon","sharks" -> "shark"
+            "dinosaurios","dinosaurio","dinosaurs" -> "dinosaur"
+            "fantasmas","fantasma","ghosts" -> "ghost"
+            else -> term
+        }
+        val id=platformKeywordIds(word)
+        if(id.isBlank()) return@coroutineScope emptyList()
+        listOf("movie","tv").map {kind -> async {
+            try {
+                val result=get("/discover/$kind",mapOf("with_keywords" to id.toString(),
+                    "sort_by" to "popularity.desc","language" to locale,"include_adult" to "false"))
+                parseList(result,if(kind=="tv") "series" else "movie")
+            } catch(e:CancellationException) {throw e} catch(_:Exception) {emptyList<MediaSummary>()}
+        }}.awaitAll().flatten().sortedByDescending {it.popularity}
+    }
+
     private val peopleCacheRP81=linkedMapOf<String,Pair<Long,PeopleSearchRP81>>()
     internal suspend fun searchPeopleRP81(query:SearchQueryRP81,locale:String=language):PeopleSearchRP81 = coroutineScope {
         val text=query.query
@@ -374,10 +417,12 @@ class TmdbRepository internal constructor(var token:String,private val fetchRP14
         val key="$locale:${query.role}:${query.mediaType}:$text"
         peopleCacheRP81[key]?.takeIf {System.currentTimeMillis()-it.first<5*60_000L}?.let {return@coroutineScope it.second}
         val candidates=mutableListOf<JSONObject>()
+        val scores=mutableMapOf<String,Int>()
+        val phonetic=SearchQueryRP81.phoneticName(text)
         fun score(person:JSONObject):Int {
             val name=person.optString("name")
-            return maxOf(FlexibleSearch.score(name,text),FlexibleSearch.score(
-                SearchQueryRP81.phoneticName(name),SearchQueryRP81.phoneticName(text)).coerceAtMost(900))
+            return scores.getOrPut(name) {maxOf(FlexibleSearch.score(name,text),FlexibleSearch.score(
+                SearchQueryRP81.phoneticName(name),phonetic).coerceAtMost(900))}
         }
         suspend fun lookup(name:String) {
             val rows=get("/search/person",mapOf("query" to name,"language" to locale,"include_adult" to "false")).optJSONArray("results") ?: return

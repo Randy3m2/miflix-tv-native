@@ -41,6 +41,68 @@ class TvHomeRemoteRP264Test {
         }
     }
 
+    @Test fun moodOpensItsOwnPageWithUniqueSelections() {
+        val state=newState()
+        device.runOnIdle {
+            state.forYou.addAll((1..80).map {film(it).copy(year=(2000+it%24).toString())})
+            state.openMoodRP269("")
+            assertEquals(Screen.PLATFORM_DETAIL,state.screen)
+        }
+        device.setContent { PlatformScreen(state) {} }
+        device.waitUntil(5000L) {state.moodHubRP269!!.shelves.count {it.titles.isNotEmpty()}>=3}
+        device.runOnIdle {
+            val ids=state.moodHubRP269!!.shelves.flatMap {it.titles}.map {it.cloudId}
+            assertEquals(ids.size,ids.distinct().size)
+            assertEquals(80,ids.size)
+        }
+        device.onNodeWithContentDescription("Pelicula 1").checkFocus()
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        device.onNodeWithContentDescription("Pelicula 21").checkFocus()
+    }
+
+    @Test fun searchKeepsAcceptingLettersDuringResults() {
+        val state=newState()
+        device.runOnIdle {
+            state.screen=Screen.SEARCH
+            state.movies.add(film(9).copy(title="Zombie Land"))
+        }
+        device.setContent { CinematicSearchScreen(state,{}) }
+        for(letter in "zombie") device.onNodeWithContentDescription(letter.toString()).performClick()
+        device.waitUntil(5000L) {state.searchQuery=="zombie"}
+        device.onNodeWithText("zombie").assertIsDisplayed()
+        device.waitUntil(5000L) {device.onAllNodesWithText("Zombie Land").fetchSemanticsNodes().isNotEmpty()}
+        device.onNodeWithText("Zombie Land").assertIsDisplayed()
+        device.onNodeWithContentDescription("s").performClick()
+        device.onNodeWithText("zombies").assertIsDisplayed()
+    }
+
+    @Test fun reloadRetainsTheSameMovieAndPosition() {
+        device.setContent { }
+        val context=InstrumentationRegistry.getInstrumentation().context
+        val clip=device.activity.cacheDir.resolve("vod-rp269.mp4")
+        context.assets.open("party-rp265.mp4").use {src->clip.outputStream().use {src.copyTo(it)}}
+        val movie=androidx.media3.common.MediaItem.fromUri(android.net.Uri.fromFile(clip))
+        val player=device.runOnIdle {androidx.media3.exoplayer.ExoPlayer.Builder(device.activity).build()}
+        try {
+            device.runOnIdle {
+                player.volume=0f
+                player.setMediaItem(movie,21_000L)
+                player.prepare()
+                player.play()
+                assertEquals(androidx.media3.common.Player.STATE_BUFFERING,player.playbackState)
+                player.reloadVodRP269()
+                assertEquals(movie,player.currentMediaItem)
+                assertTrue(player.playWhenReady)
+                assertEquals(21_000L,player.currentPosition)
+            }
+            device.waitUntil(12000L) {device.runOnIdle {player.isPlaying && player.currentPosition>21_300L}}
+            device.runOnIdle {assertEquals(movie,player.currentMediaItem)}
+        } finally {
+            device.runOnIdle {player.release()}
+            clip.delete()
+        }
+    }
+
     @Test fun coldStartUpWithEmptyHistoryBeforeAndAfterLateHero() {
         val state=newState()
         // Avoid network discovery while holding the hero empty, as on the first frame of startup.
@@ -140,6 +202,13 @@ class TvHomeRemoteRP264Test {
             press(KeyEvent.KEYCODE_DPAD_DOWN)
         }
         device.onNodeWithContentDescription("Pelicula 1").checkFocus()
+        device.runOnIdle {
+            val pos=state.homePositionsRP165.values.last()
+            // An empty hero remains a zero-height lazy item at the same offset.
+            val current=pos.vertical.layoutInfo.visibleItemsInfo.single {it.key=="continue"}
+            assertTrue("Continue offset ${current.offset}",kotlin.math.abs(current.offset)<5)
+            assertTrue(current.size>0)
+        }
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
         device.onNodeWithContentDescription("Pelicula 2").checkFocus()
         remove(2)

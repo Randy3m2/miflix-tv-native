@@ -173,6 +173,24 @@ internal fun ContentCarouselRow(
     }
     val loadLabel=if(loadingMore) tr("Cargando…","Loading…") else if(waiting && titles.size>rowTitles.size) tr("Más títulos →","More titles →") else tr("Cargar más","Load more")
     val canPreview = selected!=null && allowTrailer && LocalContentTrailerAllowed.current && focused && state.appForeground && !state.miniPlayer && state.contextTitle == null && !state.kidsMode
+    val locale=state.tmdb.language
+    var facts by remember(selected?.cloudId,locale) {mutableStateOf<com.miflix.native2.data.CarouselFactsRP269?>(null)}
+    LaunchedEffect(selected?.cloudId,focused,locale) {
+        if(selected!=null && focused && selected.id>0) {
+            delay(190)
+            try {facts=state.tmdb.carouselFactsRP269(selected)}
+            catch(e:CancellationException) {throw e} catch(_:Exception) { /* keep summary */ }
+        }
+    }
+    val tags=selected?.let {item ->
+        listOfNotNull(if(item.type=="series") tr("Serie","Series") else tr("Película","Movie"),
+            facts?.genre,item.year,facts?.duration,facts?.certificate).filter {it.isNotBlank()}.joinToString("  •  ")
+    }
+    val badge=selected?.let {item ->
+        awardFor(item) ?: com.miflix.native2.data.AwardSelections.label(item.id,item.type,tr("es","en")=="es")
+            ?: LocalCardFreshness.current(item)
+            ?: if(item.rating>0) "★  ${"%.1f".format(item.rating)}" else facts?.genre ?: item.year
+    }
     val localFocus = remember(shelfId) { FocusRequester() }
     val tileFocus = entryFocus ?: localFocus
     val compact=state.compactCardsRP264 && !state.kidsMode && !state.easyModeRP79
@@ -281,12 +299,15 @@ internal fun ContentCarouselRow(
                             LoadingArtworkRP58(item.poster ?: item.backdrop,item.title,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
                             val video=preview?.takeIf {active && canPreview && it.first==item.cloudId}?.second
                             if(video!=null) HomeHeroTrailer(video,Modifier.fillMaxSize()) {preview=null}
-                            if(active || progressFor(item)!=null) {
+                            if(active && video==null && !badge.isNullOrBlank()) {
+                                CarouselBadgeRP269(badge,Modifier.align(Alignment.TopEnd).padding(5.dp).widthIn(max=cell-10.dp))
+                            }
+                            if(video==null && (active || progressFor(item)!=null)) {
                                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color(0xDC090A12)))))
                                 Text(item.title,color=Color.White,fontWeight=FontWeight.Bold,fontSize=12.sp,lineHeight=14.sp,
                                     maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.align(Alignment.BottomStart).padding(7.dp))
                             }
-                            rankFor(item)?.let {rank ->
+                            if(video==null && !active) rankFor(item)?.let {rank ->
                                 Text(rank.toString(),color=Color.White,fontSize=17.sp,fontWeight=FontWeight.Black,
                                     modifier=Modifier.padding(5.dp).background(Color(0xB0090812),RoundedCornerShape(6.dp)).padding(horizontal=5.dp))
                             }
@@ -304,9 +325,11 @@ internal fun ContentCarouselRow(
                         }
                     }
                 }
-                val details=selected?.let {listOfNotNull(it.title,it.year,awardFor(it)).filter {v->v.isNotBlank()}.joinToString(" · ")}
+                val details=selected?.let { "${it.title}   ·   $tags" }
                 Text(if(focused) details ?: loadLabel else "",modifier=Modifier.height(20.dp),color=Muted,
                     fontSize=13.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                Text(if(focused) selected?.overview.orEmpty() else "",modifier=Modifier.height(34.dp),
+                    fontSize=12.sp,lineHeight=16.sp,maxLines=2,color=Color(0xFFE5E3EB),overflow=TextOverflow.Ellipsis)
             } else {
             Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                 // This is the only focus target in the carousel. Its content changes in place.
@@ -321,6 +344,7 @@ internal fun ContentCarouselRow(
                         }
                         val video = preview?.takeIf { canPreview && it.first == selected.cloudId }?.second
                         if(video!=null) HomeHeroTrailer(video,Modifier.fillMaxSize()) { preview=null }
+                        if(video==null) {
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color(0x6A090A12)))))
                         rankFor(selected)?.let { rank ->
                             Text(rank.toString(),color=Color.White,fontSize=30.sp,fontWeight=FontWeight.Black,
@@ -332,7 +356,10 @@ internal fun ContentCarouselRow(
                         }
                         Text(selected.title,color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold,
                             maxLines=2,overflow=TextOverflow.Ellipsis,
-                            modifier=Modifier.align(Alignment.BottomStart).padding(14.dp))
+                            modifier=Modifier.align(Alignment.BottomStart).widthIn(max=cardWidth*.64f).padding(14.dp))
+                        if(!badge.isNullOrBlank()) CarouselBadgeRP269(badge,Modifier.align(Alignment.BottomEnd)
+                            .padding(end=12.dp,bottom=14.dp).widthIn(max=cardWidth*.34f))
+                        }
                     }
                 }
                 BoxWithConstraints(Modifier.weight(1f).height(cardHeight)) {
@@ -364,8 +391,8 @@ internal fun ContentCarouselRow(
             }
             if(selected==null) Spacer(Modifier.height(78.dp))
             else Column(Modifier.width(cardWidth).height(78.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                val kind = if(selected.type=="series") tr("Serie","Series") else tr("Película","Movie")
-                Text(listOfNotNull(selected.year,kind,awardFor(selected)).filter { it.isNotBlank() }.joinToString(" · "),color=Muted,fontSize=13.sp)
+                Text(tags.orEmpty(),color=Color.White,fontWeight=FontWeight.SemiBold,fontSize=13.sp,
+                    lineHeight=17.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                 if(selected.overview.isNotBlank()) Text(selected.overview,color=Color(0xFFE5E3EB),
                     fontSize=14.sp,lineHeight=18.sp,maxLines=3,overflow=TextOverflow.Ellipsis)
             }
@@ -395,4 +422,11 @@ internal fun compactColumnsRP264(width:Float)=(width/105f).toInt().coerceIn(5,12
 internal fun compactStartRP264(index:Int,columns:Int,titles:Int,hasMore:Boolean):Int {
     val lastStart=(titles+(if(hasMore) 1 else 0)-columns).coerceAtLeast(0)
     return (index-columns+2).coerceIn(0,lastStart)
+}
+
+@Composable
+private fun CarouselBadgeRP269(label:String,modifier:Modifier) {
+    Text(label,modifier.background(Color(0xDD11141C),RoundedCornerShape(6.dp)).padding(horizontal=7.dp,vertical=4.dp),
+        color=Color(0xFFFFE4A1),fontSize=11.sp,lineHeight=14.sp,fontWeight=FontWeight.SemiBold,
+        maxLines=2,overflow=TextOverflow.Ellipsis)
 }

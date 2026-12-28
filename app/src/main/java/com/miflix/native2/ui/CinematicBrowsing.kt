@@ -261,7 +261,7 @@ internal fun CinematicSearchScreen(state: AppState,onBack: () -> Unit,initialAi:
     var normalQueryRP160 by rememberSaveable(owner) {mutableStateOf(state.searchQuery)}
     var phoneKeyboardRP136 by remember(owner) {mutableStateOf(false)}
     var cursor by rememberSaveable(owner) {mutableIntStateOf(query.length)}
-    var results by remember {mutableStateOf<List<MediaSummary>>(emptyList())}
+    var results by remember(owner,state.interfaceLanguage,state.kidsMode) {mutableStateOf<List<MediaSummary>>(emptyList())}
     var searching by remember {mutableStateOf(false)}
     var searchError by remember {mutableStateOf(false)}
     var voiceAlternativesRP81 by remember(owner) {mutableStateOf<List<String>>(emptyList())}
@@ -322,20 +322,22 @@ internal fun CinematicSearchScreen(state: AppState,onBack: () -> Unit,initialAi:
         catch(e:Exception) {state.error=tr("No se pudo abrir el micrófono. Puedes escribir con el teclado original o usar QR.","Could not open voice input. Use the original keyboard or QR.")}
     }
     LaunchedEffect(Unit) {withFrameNanos { };runCatching {keyboardFocus.requestFocus()}}
-    LaunchedEffect(query,state.interfaceLanguage,owner,aiMode) {
+    LaunchedEffect(query,state.interfaceLanguage,owner,aiMode,state.kidsMode) {
         val term=query.trim()
         searchError=false
+        results=emptyList()
         if(aiMode || term.length<2) {results=emptyList();searching=false;return@LaunchedEffect}
         searching=true
         try {
-            // Debounce typing, then publish only the completed search batch.
-            delay(250)
-            val batch=state.searchFlexible(term)
+            delay(145)
+            val batch=state.searchProgressiveRP269(term) {partial ->
+                if(query.trim()==term && !aiMode) results=partial
+            }
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
             results=batch
         } catch(e:CancellationException) {throw e}
-        catch(_:Exception) {results=emptyList();searchError=true}
-        finally {searching=false}
+        catch(_:Exception) {if(query.trim()==term) searchError=true}
+        finally {if(query.trim()==term) searching=false}
     }
     val suggestions=(if(state.kidsMode) state.kidsMovies+state.kidsSeries else state.seasonalItems+state.trending+state.movies+state.series).distinctBy {it.cloudId}.take(30)
     val display=if(query.isBlank()) suggestions else results
@@ -389,8 +391,8 @@ internal fun CinematicSearchScreen(state: AppState,onBack: () -> Unit,initialAi:
                     if(searchError) Text(tr("No pudimos completar la búsqueda.","Could not complete the search."),color=Muted,fontSize=12.sp)
                     if(!searching && !searchError && query.isNotBlank() && display.isEmpty()) Text(if(query.trim().length<2) tr("Escribe al menos 2 caracteres","Type at least 2 characters") else tr("Prueba otro título.","Try another title."),color=Muted,fontSize=14.sp)
                     Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
-                    if(searching) SearchSpinnerRP116()
-                    else LazyVerticalGrid(GridCells.Adaptive(142.dp),modifier=Modifier.fillMaxSize().focusRequester(resultsFocus).focusGroup(),
+                    if(searching && display.isEmpty()) SearchSpinnerRP116()
+                    LazyVerticalGrid(GridCells.Adaptive(142.dp),modifier=Modifier.fillMaxSize().focusRequester(resultsFocus).focusGroup(),
                         horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(top=4.dp,bottom=32.dp)) {
                         gridItems(display,key={it.cloudId}) {item -> MediaCard(item,compact=true,allowContextMenu=!state.easyModeRP79) {state.rememberSearch(query);state.launch {state.open(item)}} }
                     }

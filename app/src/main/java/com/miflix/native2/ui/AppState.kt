@@ -3055,6 +3055,20 @@ class AppState(context: Context) {
     internal val platformEntry: Int get() = platformRequest
     internal var platformEntryFocusPending by mutableStateOf(false)
 
+    internal var moodHubRP269 by mutableStateOf<MoodHubRP269?>(null)
+        private set
+    internal fun openMoodRP269(mood:String) {
+        if(kidsMode || mood !in DiscoveryMoods) return
+        ++platformRequest
+        platformTitle=moodTitle(mood)
+        platformId="mood:$mood"
+        platformReturnScreen=Screen.HOME
+        platformSections.clear()
+        moodHubRP269=MoodHubRP269(mood,localExtrasScope(),interfaceLanguage)
+        platformEntryFocusPending=true
+        screen=Screen.PLATFORM_DETAIL
+    }
+
     suspend fun openPlatform(id: String, title: String) = supervisorScope {
         val documentaries = id == "natgeo"
         val providerIds = if (documentaries) emptyList() else providers[id] ?: return@supervisorScope
@@ -3987,9 +4001,15 @@ class AppState(context: Context) {
         val normalized=FlexibleSearch.normalize(query)
         if(normalized.isBlank()) return emptyList()
         val rows=if(kidsMode) kidsMovies+kidsSeries else trending+movies+series+topRated+continueWatching+forYou+collectionItems+directorItems+myListTitles+comingMovies+comingSeries
-        return FlexibleSearch.rank(rows.distinctBy {it.cloudId}.filter {FlexibleSearch.score(it.title,normalized)>=650},normalized).take(30)
+        return rows.distinctBy {it.cloudId}.map {item ->
+            val score=FlexibleSearch.score(item.title,normalized)
+            val topic=normalized.length>=4 && item.overview.contains(normalized,ignoreCase=true)
+            item to if(topic) maxOf(650,score) else score
+        }.filter {it.second>=650}.sortedWith(compareByDescending<Pair<MediaSummary,Int>> {it.second}
+            .thenByDescending {it.first.rating}).take(30).map {it.first}
     }
-    suspend fun searchFlexible(query: String): List<MediaSummary> = supervisorScope {
+    suspend fun searchFlexible(query:String):List<MediaSummary> = searchProgressiveRP269(query) {}
+    internal suspend fun searchProgressiveRP269(query:String,publish:(List<MediaSummary>)->Unit):List<MediaSummary> = supervisorScope {
         val parsed=SearchQueryRP81.parse(query)
         if(!easyModeRP79 && !parsed.explicitPerson) TasteQuery.parse(query)?.let {request ->
             val seed=FlexibleSearch.rank(tmdb.search(request[0]),request[0]).firstOrNull() ?: return@supervisorScope emptyList()
@@ -4003,47 +4023,82 @@ class AppState(context: Context) {
         val locale=tmdb.language;val owner=localExtrasScope();val wasKids=kidsMode;val wasEasy=easyModeRP79
         val cacheKey="$owner:$locale:$wasKids:$wasEasy:${parsed.role}:${parsed.mediaType}:$normalized"
         searchResultCache[cacheKey]?.takeIf {System.currentTimeMillis()-it.first<5*60*1000L}?.let {return@supervisorScope it.second}
-        val local=localSearch(normalized)
+        suspend fun emit(rows:List<MediaSummary>) {
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            if(rows.isNotEmpty() && !wasKids && !parsed.explicitPerson && owner==localExtrasScope() &&
+                locale==tmdb.language && wasKids==kidsMode && wasEasy==easyModeRP79)
+                publish(rows.filter {parsed.mediaType=="all" || it.type==parsed.mediaType}.distinctBy {it.cloudId})
+        }
+        var earlyTopics=emptyList<MediaSummary>()
+        var earlyTitles=emptyList<MediaSummary>()
+        val topic=async {
+            if(parsed.explicitPerson || wasKids || normalized.length<3 || normalized.length>48) return@async emptyList<MediaSummary>()
+            try {
+                delay(180)
+                withTimeoutOrNull(3000L) {tmdb.topicRP269(normalized,locale)}.orEmpty().also {
+                    earlyTopics=it
+                    if(it.isNotEmpty()) emit(earlyTitles+it)
+                }
+            } catch(e:CancellationException) {throw e} catch(_:Exception) {emptyList<MediaSummary>()}
+        }
+        val localJob=async(Dispatchers.Default) {localSearch(normalized)}
         val peopleJob=async {
+            if(!parsed.explicitPerson) delay(220)
             try {withTimeoutOrNull(6500L) {tmdb.searchPeopleRP81(parsed,locale)}} catch(e:CancellationException) {throw e} catch(_:Exception) {null}
         }
+        val primary=async {
+            try {withTimeoutOrNull(4500L) {tmdb.search(normalized,locale)}}
+            catch(e:CancellationException) {throw e} catch(_:Exception) {null}
+        }
+        val local=localJob.await()
+        earlyTitles=local
+        emit(local+earlyTopics)
         val remote=mutableListOf<MediaSummary>()
         val aliases=mutableMapOf<String,Int>()
         var primaryFailed=false
         suspend fun fetchTitlesRP81(text:String,language:String) {
-            val rows=withTimeoutOrNull(4500L) {tmdb.search(text,language)} ?: throw IllegalStateException(tr("Se agotó el tiempo de búsqueda","Search timed out"))
+            val rows=(if(text==normalized && language==locale) primary.await()
+                else withTimeoutOrNull(4500L) {tmdb.search(text,language)}) ?: throw IllegalStateException(tr("Se agotó el tiempo de búsqueda","Search timed out"))
             remote.addAll(rows)
-            rows.forEach {item ->aliases[item.cloudId]=maxOf(aliases[item.cloudId] ?: 0,FlexibleSearch.score(item.title,normalized))}
+            kotlinx.coroutines.withContext(Dispatchers.Default) {
+                rows.forEach {item ->aliases[item.cloudId]=maxOf(aliases[item.cloudId] ?: 0,FlexibleSearch.score(item.title,normalized))}
+            }
         }
         fun titleScore(item:MediaSummary)=maxOf(FlexibleSearch.score(item.title,normalized),aliases[item.cloudId] ?: 0)
         try {fetchTitlesRP81(normalized,locale)} catch(e:CancellationException) {throw e} catch(_:Exception) {primaryFailed=true}
-        val people=peopleJob.await()
+        earlyTitles=remote+local
+        emit(earlyTitles+earlyTopics)
+        val related=topic.await()
+        val people=if(parsed.explicitPerson || (remote.isEmpty() && related.isEmpty() && local.isEmpty())) peopleJob.await()
+            else withTimeoutOrNull(350L) {peopleJob.await()}.also {if(it==null) peopleJob.cancel()}
+
         // A Spanish title can be entered even with an English interface, and vice versa.
         // Keep primary-locale metadata first, using translated titles only for ranking.
-        if(!primaryFailed && !parsed.explicitPerson && (local+remote).none {titleScore(it)>=650}) {
+        if(related.isEmpty() && !primaryFailed && !parsed.explicitPerson && (local+remote).none {titleScore(it)>=650}) {
             try {fetchTitlesRP81(normalized,if(locale.startsWith("es")) "en-US" else "es-MX")}
             catch(e:CancellationException) {throw e} catch(_:Exception) { }
         }
-        if(!primaryFailed && people?.rows.isNullOrEmpty() && (local+remote).none {titleScore(it)>=650}) {
+        if(related.isEmpty() && !primaryFailed && people?.rows.isNullOrEmpty() && (local+remote).none {titleScore(it)>=650}) {
             for(variant in FlexibleSearch.variants(normalized)) {
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 try {fetchTitlesRP81(variant,locale)} catch(e:CancellationException) {throw e} catch(_:Exception) {break}
                 if(remote.any {titleScore(it)>=650}) break
             }
         }
-        val titles=(remote+local).distinctBy {it.cloudId}.filter {parsed.mediaType=="all" || it.type==parsed.mediaType}
-            .sortedWith(compareByDescending<MediaSummary> {titleScore(it)}.thenByDescending {it.rating})
-        val filmography=people?.rows.orEmpty()
-        val peopleFirst=filmography.isNotEmpty() && (parsed.explicitPerson ||
+        val titles=kotlinx.coroutines.withContext(Dispatchers.Default) {(remote+local).distinctBy {it.cloudId}.filter {parsed.mediaType=="all" || it.type==parsed.mediaType}
+            .sortedWith(compareByDescending<MediaSummary> {titleScore(it)}.thenByDescending {it.rating})}
+        val matches=(titles+related.filter {parsed.mediaType=="all" || it.type==parsed.mediaType}).distinctBy {it.cloudId}
+        val filmography=if(related.isNotEmpty()) emptyList() else people?.rows.orEmpty()
+        val peopleFirst=related.isEmpty() && filmography.isNotEmpty() && (parsed.explicitPerson ||
             (people?.confidence ?: 0)>=900 && (normalized.contains(' ') || titles.none {titleScore(it)>=950}) ||
             (people?.confidence ?: 0)>=750 && titles.none {titleScore(it)>=850})
         if(parsed.explicitPerson && people==null) throw IllegalStateException(tr("No pudimos consultar la filmografía. Reintenta.","Could not load the filmography. Try again."))
-        val all=(if(parsed.explicitPerson) filmography else if(peopleFirst) filmography+titles else titles+filmography).distinctBy {it.cloudId}.take(if(wasKids) 40 else if(filmography.isNotEmpty()) 120 else 60)
+        val all=(if(parsed.explicitPerson) filmography else if(peopleFirst) filmography+matches else matches+filmography).distinctBy {it.cloudId}.take(if(wasKids) 40 else if(filmography.isNotEmpty()) 120 else 60)
         val ranked=if(wasKids) tmdb.kidsFilter(all) else all
         if(ranked.isEmpty() && primaryFailed && people==null) throw IllegalStateException(tr("No pudimos completar la búsqueda.","Could not complete the search."))
         if(owner!=localExtrasScope() || locale!=tmdb.language || wasKids!=kidsMode || wasEasy!=easyModeRP79) return@supervisorScope emptyList()
         if(searchResultCache.size>=12) searchResultCache.remove(searchResultCache.keys.first())
-        if(!primaryFailed && people!=null) searchResultCache[cacheKey]=System.currentTimeMillis() to ranked
+        if(ranked.isNotEmpty() && !primaryFailed && people!=null) searchResultCache[cacheKey]=System.currentTimeMillis() to ranked
         ranked
     }
 
@@ -4076,14 +4131,15 @@ class AppState(context: Context) {
     private fun sourceRetryMessage(index: Int,count: Int): String =
         tr("El enlace falló. Probando el siguiente…","Source failed. Trying the next link…")+" (${index+1}/${count})"
     /** Reuses the already loaded list; no add-on search or Supabase read is made here. */
-    suspend fun tryNextPlaybackSource(req: PlayerRequest,position: Long,playing: Boolean): Boolean {
+    suspend fun tryNextPlaybackSource(req: PlayerRequest,position: Long,playing: Boolean,allow:()->Boolean={true}): Boolean {
+        if(!allow()) return false
         if(playerRequest?.playbackId!=req.playbackId || req.live) return false
         if(req.sourceMemoryKeyRP16.isNotBlank()) lastSourceRP16.remove(req.sourceMemoryKeyRP16)
         if(!autoplayNextLink || !appForeground || screen!=Screen.PLAYER || watchParty!=null) return false
         val remembered=rememberedStartRP16?.takeIf {it.playbackId==req.playbackId}
         if(remembered!=null && sourceFallback==null) {
             rememberedStartRP16=null
-            fun stillValid()=playerRequest?.playbackId==req.playbackId && session?.userId==remembered.owner &&
+            fun stillValid()=allow() && playerRequest?.playbackId==req.playbackId && session?.userId==remembered.owner &&
                 activeProfile.id==remembered.profile && playbackWork.generation==remembered.generation && autoplayNextLink && watchParty==null
             if(!stillValid()) return false
             val fresh=try {
@@ -4100,7 +4156,7 @@ class AppState(context: Context) {
                 com.miflix.native2.player.SourceFallbackBudget(rows.size,com.miflix.native2.data.StreamLanguagePriority.prefersSpanish(audioLanguage)),req.playbackId)
         }
         val plan=sourceFallback ?: return false
-        fun valid()=autoplayNextLink && sourceFallback===plan && plan.playbackId==req.playbackId && playerRequest?.playbackId==req.playbackId &&
+        fun valid()=allow() && autoplayNextLink && sourceFallback===plan && plan.playbackId==req.playbackId && playerRequest?.playbackId==req.playbackId &&
             session?.userId==plan.owner && activeProfile.id==plan.profile && playbackWork.generation==plan.generation &&
             screen==Screen.PLAYER && appForeground && watchParty==null && !req.live
         if(!valid() || plan.busy) return false
@@ -4122,6 +4178,7 @@ class AppState(context: Context) {
                 } catch(e: CancellationException) {throw e} catch(_: Exception) {continue}
                 if(!valid()) return false
                 val subs=withTimeoutOrNull(50) {playbackSubtitleJobs[subtitleKey(req.item,req.season,req.episode)]?.await()}.orEmpty()
+                if(!valid()) return false
                 val next=req.copy(stream=resolved.copy(subtitles=(resolved.subtitles+subs).distinctBy {it.url}),
                     resumeMs=position.coerceAtLeast(0),playbackId=UUID.randomUUID().toString(),sourceFallbackPlaying=playing)
                 plan.playbackId=next.playbackId

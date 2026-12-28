@@ -54,7 +54,19 @@ internal fun HomeShelfFrame(@Suppress("UNUSED_PARAMETER") index:Int,@Suppress("U
     // scroll job and no focus request delayed until an animation completes.
     val position=LocalHomePositionRP165.current
     val rowKey=LocalHomeShelfKey.current
-    BoxWithConstraints(modifier.padding(vertical=8.dp).onFocusChanged {if(it.hasFocus) position?.rowKey=rowKey}.focusGroup()) {
+    var active by remember(rowKey) {mutableStateOf(false)}
+    LaunchedEffect(active,rowKey,scroll) {
+        if(!active || position==null) return@LaunchedEffect
+        // Let focus search finish before aligning the whole item, including its heading.
+        withFrameNanos { }
+        val target=position.sectionKeys.indexOf(rowKey)
+        if(active && target>=1 && position.rowKey==rowKey && target<scroll.layoutInfo.totalItemsCount)
+            scroll.animateScrollToItem(target)
+    }
+    BoxWithConstraints(modifier.padding(vertical=8.dp).onFocusChanged {
+        active=it.hasFocus
+        if(active) position?.rowKey=rowKey
+    }.focusGroup()) {
         val cardHeight=(maxHeight-64.dp).coerceIn(124.dp,188.dp)
         CompositionLocalProvider(LocalHomeShelfPaging provides true,LocalHomeCardRowHeight provides cardHeight) {content()}
     }

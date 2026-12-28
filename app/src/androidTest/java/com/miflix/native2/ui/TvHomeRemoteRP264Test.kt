@@ -41,6 +41,38 @@ class TvHomeRemoteRP264Test {
         }
     }
 
+    @Test fun moodOpensItsOwnPageWithUniqueSelections() {
+        val state=newState()
+        device.runOnIdle {
+            state.forYou.addAll((1..80).map {film(it).copy(year=(2000+it%24).toString())})
+            state.openMoodRP269("")
+            assertEquals(Screen.PLATFORM_DETAIL,state.screen)
+        }
+        device.setContent { PlatformScreen(state) {} }
+        device.waitUntil(5000L) {state.moodHubRP269!!.shelves.count {it.titles.isNotEmpty()}>=3}
+        device.runOnIdle {
+            val ids=state.moodHubRP269!!.shelves.flatMap {it.titles}.map {it.cloudId}
+            assertEquals(ids.size,ids.distinct().size)
+            assertEquals(80,ids.size)
+        }
+        device.onNodeWithContentDescription("Pelicula 1").checkFocus()
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        device.onNodeWithContentDescription("Pelicula 21").checkFocus()
+    }
+
+    @Test fun searchKeepsAcceptingLettersDuringResults() {
+        val state=newState()
+        device.runOnIdle {
+            state.screen=Screen.SEARCH
+            state.movies.add(film(9).copy(title="Zombie Land"))
+        }
+        device.setContent { CinematicSearchScreen(state,{}) }
+        for(letter in "zombie") device.onNodeWithContentDescription(letter.toString()).performClick()
+        device.waitUntil(5000L) {state.searchQuery=="zombie"}
+        device.onNodeWithText("zombie").assertIsDisplayed()
+        device.runOnIdle {assertEquals("Zombie Land",state.localSearch("zombie").first().title)}
+    }
+
     @Test fun coldStartUpWithEmptyHistoryBeforeAndAfterLateHero() {
         val state=newState()
         // Avoid network discovery while holding the hero empty, as on the first frame of startup.
@@ -140,6 +172,11 @@ class TvHomeRemoteRP264Test {
             press(KeyEvent.KEYCODE_DPAD_DOWN)
         }
         device.onNodeWithContentDescription("Pelicula 1").checkFocus()
+        device.runOnIdle {
+            val pos=state.homePositionsRP165.values.last()
+            assertEquals("continue",pos.vertical.layoutInfo.visibleItemsInfo.first {it.offset>=0}.key)
+            assertTrue(pos.vertical.firstVisibleItemScrollOffset<5)
+        }
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
         device.onNodeWithContentDescription("Pelicula 2").checkFocus()
         remove(2)

@@ -338,7 +338,8 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                 })
                 Unit
             }))
-        Box(Modifier.weight(1f)) {
+        BoxWithConstraints(Modifier.weight(1f)) {
+        val tailPadding=(maxHeight-120.dp).coerceAtLeast(42.dp)
         CompositionLocalProvider(LocalBringIntoViewSpec provides homeVerticalFocusSpec(keepVisible=featuredFocused)) {
             LazyColumn(Modifier.fillMaxSize().smoothVerticalDpad { !scroll.isScrollInProgress }
                 .onPreviewKeyEvent {event ->
@@ -349,7 +350,7 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                     }
                     up
                 }.onFocusChanged {if(it.hasFocus) menuActive=false}.focusRequester(contentFocus).focusGroup(),state=scroll,
-                contentPadding=PaddingValues(top=8.dp,bottom=42.dp)) {
+                contentPadding=PaddingValues(top=8.dp,bottom=tailPadding)) {
                 item(key="brunio-featured") {
                     BruniOFeaturedHero(state,rankedHome,featuredHeight,heroVisible && homePreviewAllowed,featuredFocus) { focused ->
                         featuredFocused=focused
@@ -380,7 +381,7 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                 shelf(key="mood-selector") {
                     MoodSelectorRowRP193(
                         discoveryMood,
-                        onMood={discoveryMood=it;discoveryRetry++},
+                        onMood={state.openMoodRP269(it)},
                         art=state.moodArtworkRC102()
                     )
                 }
@@ -844,6 +845,10 @@ private fun GenreCard(g: GenreDefinition,modifier: Modifier=Modifier,fixedBounds
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PlatformScreen(state: AppState, onBack: () -> Unit) {
+    if(state.platformId.startsWith("mood:")) {
+        MoodPageRP269(state,onBack)
+        return
+    }
     if (state.platformId == "natgeo") {
         NatGeoCarouselScreen(state, onBack)
         return

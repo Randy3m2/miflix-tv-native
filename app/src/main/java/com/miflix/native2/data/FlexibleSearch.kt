@@ -42,7 +42,9 @@ internal object FlexibleSearch {
         return if(hits>0) 300+300*hits/words.size else 0
     }
     fun rank(rows: List<MediaSummary>,query: String): List<MediaSummary> = rows.distinctBy { it.cloudId }
-        .sortedWith(compareByDescending<MediaSummary> { score(it.title,query) }.thenByDescending { it.rating })
+        .map {it to score(it.title,query)}
+        .sortedWith(compareByDescending<Pair<MediaSummary,Int>> {it.second}.thenByDescending {it.first.rating})
+        .map {it.first}
     fun variants(query: String): List<String> {
         val stop=setOf("the","a","an","of","and","el","la","los","las","de","del","un","una","y")
         val words=normalize(query).split(' ').filter {it.isNotBlank() && it !in stop}.sortedByDescending {it.length}

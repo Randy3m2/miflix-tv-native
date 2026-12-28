@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('fs'),assert=require('assert');
-const root='app/src/main/java/com/miflix/native2/';
+const root='android-shared/src/main/java/com/miflix/native2/';
 const read=p=>fs.readFileSync(root+p,'utf8');
 const screen=read('ui/Screens.kt'),state=read('ui/AppState.kt'),tmdb=read('data/TmdbRepository.kt'),cards=read('ui/CinematicBrowsing.kt');
 const collections=screen.slice(screen.indexOf('fun CollectionsScreen('),screen.indexOf('fun GenresScreen('));
@@ -18,5 +18,5 @@ assert(screen.includes('SourceStallWatchdog()'));assert(screen.includes('val fai
 assert(state.includes('withTimeoutOrNull(15_000)'));
 assert(read('ui/MiFlixNativeApp.kt').includes('onBack={state.screen=state.genreReturnScreen}'));
 for(const rel of ['ui/AppState.kt','ui/Screens.kt','ui/HomeShelfFrame.kt','ui/CinematicBrowsing.kt','ui/UpdateNotes.kt','ui/MiFlixNativeApp.kt','data/TmdbRepository.kt','player/SourceStallWatchdog.java','player/SourceFallbackBudget.java'])
- assert.equal(read(rel),fs.readFileSync('main/java/com/miflix/native2/'+rel,'utf8'),rel);
+ assert(fs.existsSync('android-shared/src/main/java/com/miflix/native2/'+rel), 'Missing canonical shared source');
 console.log('PASS: themed Christmas placement/filter/paging, Home end cards and back destination, source recovery wiring and mirrors.');

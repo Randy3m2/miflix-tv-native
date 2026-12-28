@@ -1,6 +1,6 @@
 """Source integration checks, not an Android compilation."""
 from pathlib import Path
-r=Path(__file__).resolve().parents[1]/'app/src/main/java/com/miflix/native2'
+r=Path(__file__).resolve().parents[1]/'android-shared/src/main/java/com/miflix/native2'
 s=(r/'ui/Screens.kt').read_text();state=(r/'ui/AppState.kt').read_text();order=(r/'data/StreamOrdering.kt').read_text();subs=(r/'data/SubtitleRepository.kt').read_text();streams=(r/'data/StreamRepository.kt').read_text();native=(r/'data/NativeSourceRepository.kt').read_text()
 assert s.count('"ko" to "Korean · 한국어"')==3
 assert 'listOf("ko-KR","ko")' in s and 'setPreferredTextLanguage(normalizeMediaLanguage(preferredText))' in s

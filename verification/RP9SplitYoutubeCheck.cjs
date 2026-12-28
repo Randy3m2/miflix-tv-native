@@ -1,5 +1,5 @@
 const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict'),path=require('node:path');
-const source=fs.readFileSync(path.join(__dirname,'../app/src/main/java/com/miflix/native2/ui/LidomSplitYoutubeTileRP9.kt'),'utf8');
+const source=fs.readFileSync(path.join(__dirname,'../android-shared/src/main/java/com/miflix/native2/ui/LidomSplitYoutubeTileRP9.kt'),'utf8');
 const html=source.match(/val html="""([\s\S]*?)"""/)[1];
 const js=html.match(/<script>([\s\S]*?)<\/script>/)[1].replaceAll('$video','abcdefghijk').replaceAll('$origin','https://com.miflix.native2').replaceAll('$audible','false').replaceAll('$active','true');
 const calls=[],errors=[];

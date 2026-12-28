@@ -16,7 +16,7 @@ class Query {
  if(this.operation==='select')for(const[k,v]of this.filters)data=data.filter(x=>x[k]===v);resolve({data:this.single?data[0]||null:data,error:null});}
 }
 let accessDecision='approved';const rpcCalls=[]; const client={from:t=>new Query(t),rpc:async(name,args)=>{rpcCalls.push({name,args});return {data:name==='miflix_request_access'?accessDecision:null,error:null}},auth:{getSession:async()=>({data:{session:null}}),signOut:async()=>({})}};
-const html=fs.readFileSync('docs/party/index.html','utf8');let js=html.match(/<script type="module">([\s\S]*?)<\/script>/)[1];fs.writeFileSync('verification/chat.mjs',js);js=js.replace(/^import .*;\n/m,'');
+const html=fs.readFileSync('web/pairing-pages/party/index.html','utf8');let js=html.match(/<script type="module">([\s\S]*?)<\/script>/)[1];fs.writeFileSync('verification/chat.mjs',js);js=js.replace(/^import .*;\n/m,'');
 const context={document,createClient:()=>client,URLSearchParams,location:{search:'?room=123456'},localStorage:{getItem:()=>null,setItem:()=>{}},window:{addEventListener:()=>{}},setInterval:()=>1,clearInterval:()=>{},Map,JSON,Date,encodeURIComponent};
 (async()=>{const api=await vm.runInNewContext('(async()=>{'+js+';return {enter,send,add,poll,waitAccess};})()',context);
  await api.enter({user:{id:'a'}});assert.equal(elements.get('login').hidden,true);assert(elements.get('members').textContent.includes('friend_b'));

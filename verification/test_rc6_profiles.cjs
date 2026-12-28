@@ -4,7 +4,7 @@ const db=new PGlite(); const A='11111111-1111-4111-8111-111111111111',B='2222222
 await db.exec(`create role authenticated; create role anon; create schema auth; create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
 create table miflix_user_state(user_id uuid,profile_id text,state jsonb,updated_at timestamptz default now(),primary key(user_id,profile_id));create table miflix_ratings(user_id uuid,profile_id text,score int);
 insert into miflix_user_state values('${A}','__account__','{"profiles":[{"id":"main","name":"Main","primary":true},{"id":"second","name":"Second"}],"privateSetup":{"addonManifests":["private-url"]}}',now()),('${A}','main','{"favorites":["a"]}',now()),('${A}','second','{}',now()),('${B}','__account__','{"profiles":[{"id":"other","primary":true},{"id":"other2"}]}',now());insert into miflix_ratings values('${A}','main',10),('${A}','second',9),('${B}','main',8);grant usage on schema public,auth to authenticated;grant execute on function auth.uid() to authenticated;`);
-const sql=fs.readFileSync(require('path').join(__dirname,'../supabase_rc6_upgrade.sql'),'utf8');await db.exec(sql);await db.exec(sql);
+const sql=fs.readFileSync(require('path').join(__dirname,'../supabase/manual-sql/supabase_rc6_upgrade.sql'),'utf8');await db.exec(sql);await db.exec(sql);
 async function as(id){await db.exec(`reset role;set role authenticated;select set_config('request.jwt.claim.sub','${id}',false);`)}
 async function denied(q){let e=false;try{await db.query(q)}catch{e=true}assert(e,q)}
 await as(A);await denied("select miflix_delete_profile('__account__')");await denied("select miflix_delete_profile('other')");

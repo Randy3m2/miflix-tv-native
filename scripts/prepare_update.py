@@ -10,7 +10,7 @@ import sys
 
 root=Path(__file__).resolve().parents[1]
 apk=Path(sys.argv[1]).resolve()
-config=(root/'app/build.gradle').read_text()
+config=(root/'tv/build.gradle').read_text()
 version=re.search(r"versionName\s+'([^']+)'",config).group(1)
 code=int(re.search(r'versionCode\s+(\d+)',config).group(1))
 sdk=Path(os.environ['ANDROID_HOME'])/'build-tools/36.0.0'

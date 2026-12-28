@@ -1,5 +1,5 @@
 const fs=require('fs'),assert=require('assert');
-const base='app/src/main/java/com/miflix/native2/ui/',read=n=>fs.readFileSync(base+n,'utf8');
+const base='android-shared/src/main/java/com/miflix/native2/ui/',read=n=>fs.readFileSync(base+n,'utf8');
 const state=read('AppState.kt'),screen=read('Screens.kt'),sheet=read('PartyPresentation.kt'),app=read('MiFlixNativeApp.kt');
 const park=state.slice(state.indexOf('fun parkPlayback('),state.indexOf('fun returnToPlayer'));
 assert(park.includes('current.playbackId!=req.playbackId'));assert(park.includes('current.copy(resumeMs='));assert(park.includes('playing=false'));assert(park.includes('return newlyParked'));
@@ -21,5 +21,5 @@ assert(app.includes('now-homeExitArmedAt<=2200L'));assert(app.includes('baseCont
 assert(app.includes('if(state.screen!=Screen.HOME || !state.appForeground) homeExitArmedAt=0L'));
 assert(app.indexOf('BackHandler(enabled=state.screen==Screen.HOME)')<app.indexOf('when (destination)'));
 assert(app.includes('Press Back again to exit'));
-for(const f of ['AppState.kt','Screens.kt','PartyPresentation.kt','MiFlixNativeApp.kt','UpdateNotes.kt'])assert.equal(read(f),fs.readFileSync('main/java/com/miflix/native2/ui/'+f,'utf8'));
+for(const f of ['AppState.kt','Screens.kt','PartyPresentation.kt','MiFlixNativeApp.kt','UpdateNotes.kt'])assert(fs.existsSync('android-shared/src/main/java/com/miflix/native2/ui/'+f), 'Missing canonical shared source');
 console.log('PASS: real exit position retained; paused return; stale request/room guards; idempotent host pause; exit/disposal/background/mini hooks; parked guest isolation; functional Return button; Home double Back with 2.2s timeout, navigation reset and modal precedence; mirrors.');

@@ -14,7 +14,7 @@ const fs=require('fs'),assert=require('assert'),path=require('path');
  };
  for(const [id,state] of Object.entries(states)) await db.query("insert into miflix_user_state(user_id,profile_id,state) values($1,'__account__',$2)",[id,JSON.stringify(state)]);
  await db.query("insert into miflix_user_state(user_id,profile_id,state) values($1,'main',$2)",[other,JSON.stringify({favorites:['movie'],privateSetup:{torrentioManifest:leaked}})]);
- const original=fs.readFileSync(process.argv[2]||path.join(__dirname,'..','supabase_rc15_remove_shared_addon.sql'),'utf8');
+ const original=fs.readFileSync(process.argv[2]||path.join(__dirname,'..','supabase/manual-sql/supabase_rc15_remove_shared_addon.sql'),'utf8');
  let rejected=false;try{await db.exec(original)}catch{rejected=true}assert(rejected,'unconfigured cleanup must fail');
  const sql=original.replace('owner_user_id uuid := NULL',`owner_user_id uuid := '${owner}'::uuid`).replace("shared_manifest text := ''",`shared_manifest text := '${leaked}'`);
  await db.exec(sql);await db.exec(sql);

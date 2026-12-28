@@ -2,7 +2,7 @@
 from pathlib import Path
 import re
 root=Path(__file__).resolve().parents[1]
-u=root/'app/src/main/java/com/miflix/native2/ui'
+u=root/'android-shared/src/main/java/com/miflix/native2/ui'
 plan=(u/'EasyHomeRowsRP80.kt').read_text()
 rows=re.findall(r'EasyHomeRowRP80\("([^"]+)","([^"]+)","([^"]+)","([^"]+)"(?:,(\d+))?\)',plan)
 assert len(rows)==24, len(rows)
@@ -41,7 +41,7 @@ assert 'fontSize=if(largeRP80) 16.sp else 13.sp' in search,'keyboard size regres
 assert 'width(if(easySearchRP80) 250.dp else 220.dp)' in search,'normal keyboard width changed'
 assert 'allowContextMenu=!state.easyModeRP79' in search,'advanced title menus exposed'
 assert 'if(!state.easyModeRP79 && com.miflix.native2.data.DiscoveryMood.intent' in search
-assert 'versionCode 22184' in (root/'app/build.gradle').read_text()
+assert 'versionCode 22184' in (root/'tv/build.gradle').read_text()
 hub=(u/'LiveHubRP41.kt').read_text()
 logo=(u/'EasyExitLogoRP80.kt').read_text()
 assert 'EasyMlbRP80(state' in ui and 'HubSportsRP41(state,"baseball",modifier,{})' in hub

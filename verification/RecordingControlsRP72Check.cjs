@@ -1,4 +1,4 @@
-const fs=require('fs'),assert=require('assert'),path=require('path'),root=process.argv[2],read=f=>fs.readFileSync(path.join(root,'app/src/main/java/com/miflix/native2/ui',f),'utf8');
+const fs=require('fs'),assert=require('assert'),path=require('path'),root=process.argv[2],read=f=>fs.readFileSync(path.join(root,'android-shared/src/main/java/com/miflix/native2/ui',f),'utf8');
 const controls=read('PlayerControls.kt'),screen=read('Screens.kt'),hub=read('LiveHubRP41.kt'),browser=read('LiveChannelBrowserRP34.kt');
 assert(controls.includes('if(!request.live || request.sportsRecordingRP72) PlayerSeekBar'));
 assert(controls.includes('if(!request.live || request.sportsRecordingRP72) PlayerIconButton(if(paused)'));

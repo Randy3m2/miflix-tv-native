@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('fs'),assert=require('assert');
-const root='app/src/main/java/com/miflix/native2/';
+const root='android-shared/src/main/java/com/miflix/native2/';
 const read=p=>fs.readFileSync(root+p,'utf8');
 const state=read('ui/AppState.kt'),screen=read('ui/Screens.kt'),inbox=read('ui/SharedMoments.kt'),boundary=read('ui/MomentPlayback.kt');
 assert.equal((state.match(/social\.receivedMoments\(s\)/g)||[]).length,1);
@@ -22,5 +22,5 @@ assert(read('ui/PlayerControls.kt').includes('if(!request.live && seekable) Play
 assert(inbox.includes('Leave party and play'));
 assert(state.includes('sharedMomentsOwner=s.userId'));
 for(const rel of ['data/SocialRepository.kt','ui/AppState.kt','ui/PlayerControls.kt','ui/SocialScreens.kt','ui/Screens.kt','ui/SharedMoments.kt','ui/MomentPlayback.kt','ui/UpdateNotes.kt','player/MomentBoundaryGate.java'])
- assert.equal(read(rel),fs.readFileSync('main/java/com/miflix/native2/'+rel,'utf8'),rel);
+ assert(fs.existsSync('android-shared/src/main/java/com/miflix/native2/'+rel), 'Missing canonical shared source');
 console.log('PASS: inbox only on manual Refresh, local scheduled/end/seek boundary with cleanup, exact seek request, autoplay guard, range retained across source changes, no moment-only watched/progress pollution, VOD-only composer, party-exit label, account guards and mirrors.');

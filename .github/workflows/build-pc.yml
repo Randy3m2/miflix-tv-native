@@ -11,7 +11,7 @@ jobs:
     runs-on: windows-latest
     defaults:
       run:
-        working-directory: desktop/brunio-pc
+        working-directory: pc/brunio-pc
         shell: pwsh
     steps:
       - uses: actions/checkout@v6
@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: '3.12'
           cache: pip
-          cache-dependency-path: desktop/brunio-pc/requirements.txt
+          cache-dependency-path: pc/brunio-pc/requirements.txt
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
       - name: Tests
@@ -39,7 +39,7 @@ jobs:
       - uses: actions/upload-artifact@v6
         with:
           name: BruniO-PC-Windows-${{ steps.pc_version.outputs.value }}
-          path: desktop/brunio-pc/installer/*
+          path: pc/brunio-pc/installer/*
       - name: Publish PC channel
         env:
           GH_TOKEN: ${{ github.token }}

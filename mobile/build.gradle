@@ -32,8 +32,8 @@ android {
     }
 
     sourceSets {
-        main { manifest.srcFile 'src/main/AndroidManifest.xml'; java.srcDirs = ['../app/src/main/java','src/main/java']; res.srcDirs = ['../app/src/main/res']; assets.srcDirs = ['../app/src/main/assets']; jniLibs.srcDirs = ['../app/src/main/jniLibs'] }
-        test { java.srcDirs = ['../app/src/test/java','src/test/java']; resources.srcDirs = ['../app/src/test/resources'] }
+        main { manifest.srcFile 'src/main/AndroidManifest.xml'; java.srcDirs = ['../android-shared/src/main/java','src/main/java']; res.srcDirs = ['../android-shared/src/main/res']; assets.srcDirs = ['../android-shared/src/main/assets']; jniLibs.srcDirs = ['../android-shared/src/main/jniLibs'] }
+        test { java.srcDirs = ['../android-shared/src/test/java','src/test/java']; resources.srcDirs = ['../android-shared/src/test/resources'] }
     }
     buildFeatures {
         compose true
@@ -69,7 +69,7 @@ android {
 
 gradle.taskGraph.whenReady { graph ->
     if ((graph.hasTask(':mobile:assembleRelease') || graph.hasTask(':mobile:bundleRelease')) && !hasStableSigning) {
-        throw new GradleException('Stable signing is required. Configure the four MIFLIX_SIGNING secrets; see RC17_SETUP.md.')
+        throw new GradleException('Stable signing is required. Configure the four MIFLIX_SIGNING secrets; see documentation/guides/RC17_SETUP.md.')
     }
 }
 

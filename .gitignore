@@ -1,0 +1,19 @@
+# Local/build outputs
+.gradle/
+**/build/
+**/node_modules/
+**/__pycache__/
+*.pyc
+local.properties
+*.apk
+*.aab
+*.msi
+*.keystore
+*.jks
+*.p12
+*_brunio_desktop2_build/
+_brunio_runtime_seed/
+update.json
+**/.env
+**/.env.local
+!**/.env.example

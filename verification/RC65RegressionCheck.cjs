@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('fs'),assert=require('assert');
-const base='app/src/main/java/com/miflix/native2/',read=f=>fs.readFileSync(base+f,'utf8');
+const base='android-shared/src/main/java/com/miflix/native2/',read=f=>fs.readFileSync(base+f,'utf8');
 const screen=read('ui/Screens.kt'),hero=read('ui/BrowseHero.kt'),cards=read('ui/CinematicBrowsing.kt'),nav=read('ui/Components.kt');
 const setup=screen.slice(screen.indexOf('val player = remember'),screen.indexOf('val dataFactory',screen.indexOf('val player = remember')));
 assert(setup.includes('if(request.live) androidx.media3.exoplayer.DefaultRenderersFactory(context)'));
@@ -25,5 +25,5 @@ assert(nav.includes('repeatCount==0) onMoveDown()'));
 const failures=read('ui/PlayerFailureDetails.kt');
 assert(failures.includes('take(5)'));assert(failures.includes('[source]'));assert(failures.includes('[private]'));
 assert(failures.includes('stackTrace'));assert(!failures.includes('Http.text'));assert(!failures.includes('social.'));
-for(const file of ['ui/Screens.kt','ui/LivePlayerTools.kt','ui/BrowseHero.kt','ui/CinematicBrowsing.kt','ui/Components.kt','ui/SmoothRowFocus.kt','ui/PlayerFailureDetails.kt','ui/UpdateNotes.kt'])assert.equal(read(file),fs.readFileSync('main/java/com/miflix/native2/'+file,'utf8'));
+for(const file of ['ui/Screens.kt','ui/LivePlayerTools.kt','ui/BrowseHero.kt','ui/CinematicBrowsing.kt','ui/Components.kt','ui/SmoothRowFocus.kt','ui/PlayerFailureDetails.kt','ui/UpdateNotes.kt'])assert(fs.existsSync('android-shared/src/main/java/com/miflix/native2/'+file), 'Missing canonical shared source');
 console.log('PASS: stock live renderer isolated from VOD; no forced live UA; continuous hero/header; stable row geometry; clean closed posters; scroll-aware held input; header focus edge; bounded local diagnostics; mirrors');

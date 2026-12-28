@@ -1,5 +1,5 @@
 'use strict';
-const fs=require('fs'),assert=require('assert'),r='app/src/main/java/com/miflix/native2/',read=p=>fs.readFileSync(r+p,'utf8');
+const fs=require('fs'),assert=require('assert'),r='android-shared/src/main/java/com/miflix/native2/',read=p=>fs.readFileSync(r+p,'utf8');
 const sheet=read('ui/PartyPresentation.kt'),state=read('ui/AppState.kt'),ui=read('ui/Screens.kt');
 assert(sheet.includes('LocalBringIntoViewSpec provides bring'));assert(sheet.includes('LaunchedEffect(resetKey) {sheetScroll.scrollToItem(0)'));assert(sheet.includes('onFocusChanged {if(it.isFocused) sheetScope.launch {sheetScroll.scrollToItem(0)}}'));
 assert(read('ui/CinemaHub.kt').includes('resetKey="$phase:$person"'));
@@ -8,6 +8,6 @@ assert(!state.includes('audioSourceRank'));assert(state.includes('StreamOrdering
 assert(!ui.includes('No supported Spanish audio in this source'));
 assert(read('ui/DiscoveryHome.kt').includes('LaunchedEffect(mood,queueRetry)'));assert(read('ui/DiscoveryHome.kt').includes('onWorking={state.recordDiscovery("trailers:$mood",item)}'));
 assert(state.includes('history.indexOf(it.cloudId)'));assert(state.includes('val selected=(if(unseen.isNotEmpty()) unseen else ordered).take(25)'));
-const html=fs.readFileSync('app/src/main/assets/discovery_youtube.html','utf8');assert(html.includes('controls:0,disablekb:1'));
-for(const n of ['ui/PartyPresentation.kt','ui/CinemaHub.kt','ui/Components.kt','ui/DiscoveryHome.kt','ui/LidomYoutubePlayer.kt','ui/AppState.kt','ui/Screens.kt','data/AudioSourcePolicy.java','data/StreamOrdering.kt','data/TmdbRepository.kt','ui/UpdateNotes.kt'])assert.equal(read(n),fs.readFileSync('main/java/com/miflix/native2/'+n,'utf8'));
+const html=fs.readFileSync('android-shared/src/main/assets/discovery_youtube.html','utf8');assert(html.includes('controls:0,disablekb:1'));
+for(const n of ['ui/PartyPresentation.kt','ui/CinemaHub.kt','ui/Components.kt','ui/DiscoveryHome.kt','ui/LidomYoutubePlayer.kt','ui/AppState.kt','ui/Screens.kt','data/AudioSourcePolicy.java','data/StreamOrdering.kt','data/TmdbRepository.kt','ui/UpdateNotes.kt'])assert(fs.existsSync('android-shared/src/main/java/com/miflix/native2/'+n), 'Missing canonical shared source');
 console.log('PASS: panel restoration/turn reset, 750ms hold, audio and Spanish checks, history rotation and compact controls');

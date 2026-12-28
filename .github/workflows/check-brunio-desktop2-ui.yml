@@ -4,7 +4,7 @@ on:
   push:
     branches: [feature/brunio-desktop2-nuvio-migration]
     paths:
-      - 'desktop/brunio-desktop2/**'
+      - 'pc/brunio-desktop2/**'
       - '.github/workflows/check-brunio-desktop2-ui.yml'
   workflow_dispatch:
 
@@ -31,7 +31,7 @@ jobs:
         shell: pwsh
         run: |
           python -m pip install "Pillow>=11,<13"
-          python desktop/brunio-desktop2/tools/prepare_nuvio.py --output "$env:RUNNER_TEMP/brunio-desktop2-upstream"
+          python pc/brunio-desktop2/tools/prepare_nuvio.py --output "$env:RUNNER_TEMP/brunio-desktop2-upstream"
       - name: Verify pinned UI and separate BruniO application identity
         shell: pwsh
         run: |

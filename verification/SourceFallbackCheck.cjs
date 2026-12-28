@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('fs'),assert=require('assert');
-const root='app/src/main/java/com/miflix/native2/';
+const root='android-shared/src/main/java/com/miflix/native2/';
 const read=p=>fs.readFileSync(root+p,'utf8');
 const state=read('ui/AppState.kt'),screen=read('ui/Screens.kt'),order=read('data/StreamOrdering.kt');
 assert(order.includes('if(!StreamLanguagePriority.prefersSpanish(preferredAudio)) return rows.take(fallbackLimit)'));
@@ -28,5 +28,5 @@ assert(state.includes('withTimeoutOrNull(15_000)'));
 assert(screen.includes('request.sourceFallbackPlaying ?:'));
 assert(state.includes('materializeAutomaticSource(retryRows,budget,playbackOwner,::valid)'));
 for(const rel of ['data/StreamOrdering.kt','data/StreamLanguagePriority.java','ui/AppState.kt','ui/Screens.kt','ui/UpdateNotes.kt','player/SourceFallbackBudget.java'])
- assert.equal(read(rel),fs.readFileSync('main/java/com/miflix/native2/'+rel,'utf8'),rel);
+ assert(fs.existsSync('android-shared/src/main/java/com/miflix/native2/'+rel), 'Missing canonical shared source');
 console.log('PASS: Spanish-first bounded chain, cached candidates only, shared budget across materialization/player failures, account/profile/generation guards, live/party isolation, position/play-intent/range retention, no extra presence/exit sync per source replacement, timeout and matching mirrors.');

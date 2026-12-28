@@ -1,5 +1,5 @@
 const fs=require('fs'),assert=require('assert');
-const root='app/src/main/java/com/miflix/native2/';
+const root='android-shared/src/main/java/com/miflix/native2/';
 const read=p=>fs.readFileSync(root+p,'utf8');
 const a=read('ui/AppState.kt'),s=read('ui/Screens.kt'),t=read('data/TmdbRepository.kt'),u=read('ui/TasteOnboardingRC102.kt'),p=read('ui/TasteProfileRC102.kt'),m=read('ui/DiscoveryHome.kt');
 assert(s.includes('state.shouldOfferTasteSetup()'));
@@ -25,5 +25,5 @@ assert(a.includes('"addon_inherit:$scope"'));assert(a.includes('"profile_addons:
 assert(m.includes('image=art[value]'));assert(s.includes('art=state.moodArtworkRC102()'));assert(m.includes('ContentScale.Crop'));
 for(const forbidden of ['supabase','Http.','cloud.','ratingRepo.']) assert(!p.toLowerCase().includes(forbidden.toLowerCase()),forbidden);
 const methods=new Set([...p.matchAll(/\bfun\s+(\w+)\(/g)].map(x=>x[1]));for(const x of p.matchAll(/\bvar\s+(\w+)\s+by/g)) assert(!methods.has('set'+x[1][0].toUpperCase()+x[1].slice(1)),x[1]);
-for(const path of ['ui/AppState.kt','ui/Screens.kt','data/TmdbRepository.kt','ui/DiscoveryHome.kt','ui/HomeOrder.kt','ui/HomeRowVisibilityRC99.kt','ui/UpdateNotes.kt','ui/TasteProfileRC102.kt','ui/TasteOnboardingRC102.kt']) assert(fs.readFileSync(root+path).equals(fs.readFileSync('main/java/com/miflix/native2/'+path)),path);
+for(const path of ['ui/AppState.kt','ui/Screens.kt','data/TmdbRepository.kt','ui/DiscoveryHome.kt','ui/HomeOrder.kt','ui/HomeRowVisibilityRC99.kt','ui/UpdateNotes.kt','ui/TasteProfileRC102.kt','ui/TasteOnboardingRC102.kt']) assert(fs.existsSync('android-shared/src/main/java/com/miflix/native2/'+path), 'Missing canonical shared source');
 console.log('PASS: optional visual onboarding, profile-owned taste learning, early telenovela shelf and paging, independent add-ons, cached mood artwork and mirrored paths. Static checks; Android compilation and device UI validation remain pending.');

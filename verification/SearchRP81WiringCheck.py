@@ -1,8 +1,8 @@
 """Static integration checks; not an Android compile, live TMDB test or microphone test."""
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
-u=root/'app/src/main/java/com/miflix/native2/ui'
-d=root/'app/src/main/java/com/miflix/native2/data'
+u=root/'android-shared/src/main/java/com/miflix/native2/ui'
+d=root/'android-shared/src/main/java/com/miflix/native2/data'
 s=(u/'AppState.kt').read_text();repo=(d/'TmdbRepository.kt').read_text();ui=(u/'CinematicBrowsing.kt').read_text()
 lookup=s.split('    suspend fun searchFlexible(',1)[1].split('    private data class SourceFallbackPlan',1)[0]
 assert 'SearchQueryRP81.parse(query)' in lookup
@@ -36,5 +36,5 @@ assert 'state.setVoiceLocaleRP81("es-MX")' in ui and 'state.setVoiceLocaleRP81("
 assert '"voice_rp81:${localExtrasScope()}"' in s
 assert 'state.searchFlexible(query.trim())' in ui
 assert 'LocalEasySearchRP80.current' in ui and 'allowContextMenu=!state.easyModeRP79' in ui
-assert 'versionCode 22185' in (root/'app/build.gradle').read_text()
+assert 'versionCode 22185' in (root/'tv/build.gradle').read_text()
 print('PASS: shared actor/director search, role/media filters, ES/EN aliases, per-profile voice alternatives, bounded lookup/cache, Kids and stale-owner protection')

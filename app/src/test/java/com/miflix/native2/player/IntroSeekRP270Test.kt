@@ -26,6 +26,13 @@ class IntroSeekRP270Test {
         seek.cancel()
         assertNull(seek.sample(20_000,true,80_000,false,true))
     }
+    @Test fun savedIntroDestinationGetsOnlyOneRecoveryOnReentry() {
+        val r=IntroSeekRP270()
+        assertNull(r.resumeFallback(0,true,92_000,20_000,92_000))
+        assertNull(r.resumeFallback(8000,true,155_000,20_000,92_000))
+        assertEquals(20_000L,r.resumeFallback(8500,true,92_000,20_000,92_000))
+        assertNull(r.resumeFallback(20_000,true,92_000,20_000,92_000))
+    }
     @Test fun growingBufferCannotWaitForever() {
         val recovery=VodRecoveryRP269()
         recovery.confirm()

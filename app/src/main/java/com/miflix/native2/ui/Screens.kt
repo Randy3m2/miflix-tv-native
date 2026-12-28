@@ -191,7 +191,7 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
     val featuredFocus=remember { FocusRequester() }
     val homeHeader=remember {FocusRequester()}
     val homeHeaderFallback=remember {FocusRequester()}
-    var featuredFocused by remember { mutableStateOf(false) }
+
     val homePreviewAllowed=state.appForeground && !state.miniPlayer &&
         !state.discoveryPreviewActive && !showTrailers && !showAmbientRP199 && !showCinemaHub
     if(showTrailers) DiscoveryTrailers(state,(state.forYou+state.trending+state.movies+state.series).distinctBy {it.cloudId},mood=discoveryMood) {showTrailers=false}
@@ -356,7 +356,7 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                 contentPadding=PaddingValues(top=8.dp,bottom=tailPadding)) {
                 item(key="brunio-featured") {
                     BruniOFeaturedHero(state,rankedHome,featuredHeight,heroVisible && homePreviewAllowed,featuredFocus) { focused ->
-                        featuredFocused=focused
+
                         if(focused) {
                             positionRP165.rowKey="brunio-featured"
                             scope.launch { scroll.scrollToItem(0) }
@@ -696,7 +696,7 @@ fun CatalogScreen(state: AppState, title: String, catalog: List<MediaSummary>, o
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                 Text(title,color=Color.White,fontSize=24.sp,lineHeight=29.sp,fontWeight=FontWeight.Black,modifier=Modifier.weight(1f))
                 Text("${visibleCatalog.size}/${catalog.size} "+tr("cargados","loaded"),color=Muted,fontSize=12.sp)
-                if(state.localExtras.enabled("filters")) FocusButton(tr("Filtros locales","Local filters")) {showLocalFilters=true}
+                if(state.localExtras.enabled("filters")) CatalogFilterRP270(tr("Filtros locales","Local filters")) {showLocalFilters=true}
             }
             header?.invoke()
             CompositionLocalProvider(LocalBringIntoViewSpec provides homeVerticalFocusSpec()) {
@@ -2350,6 +2350,20 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             // Also inspect errors emitted before the listener was attached.
             val failure=player.playerError
             if(state.watchParty!=null) skipGuard.cancel()
+            val intro=segments.intro
+            val prior=skipGuard.resumeFallback(android.os.SystemClock.elapsedRealtime(),
+                !mobileRP133 && eligible && !firstFrame && request.item.type=="series" &&
+                    player.playbackState==Player.STATE_BUFFERING && playerMenu==null,
+                request.resumeMs,intro?.startMs,intro?.endMs)
+            if(prior!=null) {
+                introDismissed=true
+                state.forgetStalledLinkRP270(request)
+                watchdog.shouldAdvance(0L,false,false,false)
+                player.stop()
+                player.seekTo(prior)
+                player.prepare()
+                continue
+            }
             val rollback=skipGuard.sample(android.os.SystemClock.elapsedRealtime(),eligible && playerMenu==null,
                 player.currentPosition,player.isPlaying,failure!=null)
             if(rollback!=null) {

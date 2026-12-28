@@ -102,11 +102,39 @@ class TvHomeRemoteRP264Test {
                 assertEquals(21_000L,player.currentPosition)
             }
             device.waitUntil(12000L) {device.runOnIdle {player.isPlaying && player.currentPosition>21_300L}}
-            device.runOnIdle {assertEquals(movie,player.currentMediaItem)}
+            device.runOnIdle {
+                val guard=com.miflix.native2.player.IntroSeekRP270()
+                val before=player.currentPosition
+                assertTrue(guard.begin(before,42_000,player.duration,player.isCurrentMediaItemSeekable))
+                player.seekTo(42_000)
+                assertNull(guard.sample(0,true,42_000,false,false))
+                val rollback=guard.sample(10_000,true,42_000,false,false)
+                assertEquals(before,rollback)
+                player.stop()
+                player.seekTo(rollback!!)
+                player.prepare()
+                assertEquals(movie,player.currentMediaItem)
+            }
+            device.waitUntil(12_000L) {device.runOnIdle {player.isPlaying && player.currentPosition in 21_300L..40_000L}}
         } finally {
             device.runOnIdle {player.release()}
             clip.delete()
         }
+    }
+
+    @Test fun openListReflectsSyncedMovieAndSeriesWithoutReentry() {
+        val state=newState()
+        device.runOnIdle {state.screen=Screen.MY_LIST}
+        device.setContent {ModernMyListScreenRP63(state) {}}
+        val movie="tmdb:movie:701"
+        val series="tmdb:series:702"
+        device.runOnIdle {state.favorites.add(0,movie)}
+        device.waitUntil(5000L) {state.myListRows(state.myListKey).any {it.cloudId==movie}}
+        device.runOnIdle {state.favorites.add(0,series)}
+        device.waitUntil(5000L) {state.myListRows(state.myListKey).map {it.cloudId}.containsAll(listOf(movie,series))}
+        device.runOnIdle {state.favorites.remove(movie)}
+        device.waitUntil(5000L) {state.myListRows(state.myListKey).none {it.cloudId==movie}}
+        device.runOnIdle {assertTrue(state.myListRows(state.myListKey).any {it.cloudId==series})}
     }
 
     @Test fun shortcutGroupIsContiguousAndStable() {

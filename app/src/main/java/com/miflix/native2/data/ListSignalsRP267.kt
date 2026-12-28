@@ -22,7 +22,7 @@ internal object ListSignalsRP267 {
         catch(_:Exception) { /* reconciliation covers missed hints */ }
     }
 
-    suspend fun watch(owner:String,intervalMs:Long=60_000L,onSignal:()->Unit={},refresh:suspend ()->Unit):Unit=coroutineScope {
+    suspend fun watch(owner:String,onSignal:()->Unit={},intervalMs:Long=60_000L,refresh:suspend ()->Unit):Unit=coroutineScope {
         val room="realtime:"+topic(owner)
         val changes=Channel<Unit>(Channel.CONFLATED)
         changes.trySend(Unit)

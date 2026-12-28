@@ -5,6 +5,17 @@ internal class IntroSeekRP270 {
     private var from=-1L
     private var target=0L
     private var since=-1L
+    private var resumeSince=-1L
+    private var retriedResume=false
+    // Older builds could save the destination while a skip was still buffering.
+    fun resumeFallback(now:Long,waiting:Boolean,saved:Long,start:Long?,end:Long?):Long? {
+        if(!waiting || retriedResume || saved<=0) {resumeSince=-1L;return null}
+        if(resumeSince<0) resumeSince=now
+        if(now-resumeSince<8_000L || start==null || end==null || start<0 || end<=start ||
+            saved !in end..(end+2_000L)) return null
+        retriedResume=true
+        return start
+    }
     fun begin(current:Long,end:Long,duration:Long,seekable:Boolean):Boolean {
         if(!seekable || current<0 || end<=current || end>=duration || from>=0) return false
         from=current

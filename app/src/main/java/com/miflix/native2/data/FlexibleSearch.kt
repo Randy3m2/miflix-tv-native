@@ -6,8 +6,11 @@ import java.util.Locale
 
 /** Accent/punctuation-insensitive title matching, with small spelling errors and partial words. */
 internal object FlexibleSearch {
+    private val spaces=Regex("\\s+")
+    private val punctuation=Regex("[^\\p{L}\\p{N}]+")
+    private val marks=Regex("\\p{M}+")
     fun normalize(value: String): String = Normalizer.normalize(value,Normalizer.Form.NFD)
-        .replace(Regex("\\p{M}+"),"").lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}]+")," ").trim().replace(Regex("\\s+")," ")
+        .replace(marks,"").lowercase(Locale.ROOT).replace(punctuation," ").trim().replace(spaces," ")
     private fun distance(a: String,b: String): Int {
         var beforePrevious: IntArray?=null
         var previous=IntArray(b.length+1) { it }
@@ -34,10 +37,10 @@ internal object FlexibleSearch {
         val candidates=t.split(' ')
         val hits=words.count { word -> candidates.any { candidate ->
             candidate.startsWith(word) || word.startsWith(candidate) && candidate.length>=3 ||
-            word.length>=4 && distance(word,candidate)<=if(word.length>=12) 3 else if(word.length>=7) 2 else 1
+            word.length>=4 && kotlin.math.abs(word.length-candidate.length)<=3 && distance(word,candidate)<=if(word.length>=12) 3 else if(word.length>=7) 2 else 1
         } }
         if(hits==words.size) return 750
-        if(q.length>=4 && distance(t,q)<=if(q.length>=12) 3 else if(q.length>=8) 2 else 1) return 700
+        if(q.length>=4 && kotlin.math.abs(t.length-q.length)<=3 && distance(t,q)<=if(q.length>=12) 3 else if(q.length>=8) 2 else 1) return 700
         if(words.size>=3 && hits>=2 && hits*4>=words.size*3) return 660
         return if(hits>0) 300+300*hits/words.size else 0
     }

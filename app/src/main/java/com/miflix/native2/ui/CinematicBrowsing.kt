@@ -325,11 +325,11 @@ internal fun CinematicSearchScreen(state: AppState,onBack: () -> Unit,initialAi:
     LaunchedEffect(query,state.interfaceLanguage,owner,aiMode,state.kidsMode) {
         val term=query.trim()
         searchError=false
+        results=emptyList()
         if(aiMode || term.length<2) {results=emptyList();searching=false;return@LaunchedEffect}
         searching=true
         try {
             delay(145)
-            results=emptyList()
             val batch=state.searchProgressiveRP269(term) {partial ->
                 if(query.trim()==term && !aiMode) results=partial
             }

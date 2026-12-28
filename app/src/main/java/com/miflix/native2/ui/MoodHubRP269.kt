@@ -98,7 +98,7 @@ internal fun MoodPageRP269(state:AppState,onBack:()->Unit) {
     val scope=rememberCoroutineScope()
     LaunchedEffect(hub,retry) {
         loading=true
-        val empty=hub.shelves.filter {it.titles.isEmpty() && it.more}
+        val empty=hub.shelves.filter {(it.titles.isEmpty() || it.failed) && it.more}
         empty.firstOrNull()?.let {hub.load(state,it)}
         coroutineScope {empty.drop(1).map {launch {hub.load(state,it)}}.joinAll()}
         loading=false

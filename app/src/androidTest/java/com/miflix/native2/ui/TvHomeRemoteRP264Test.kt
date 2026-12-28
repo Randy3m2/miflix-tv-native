@@ -70,7 +70,10 @@ class TvHomeRemoteRP264Test {
         for(letter in "zombie") device.onNodeWithContentDescription(letter.toString()).performClick()
         device.waitUntil(5000L) {state.searchQuery=="zombie"}
         device.onNodeWithText("zombie").assertIsDisplayed()
-        device.runOnIdle {assertEquals("Zombie Land",state.localSearch("zombie").first().title)}
+        device.waitUntil(5000L) {device.onAllNodesWithText("Zombie Land").fetchSemanticsNodes().isNotEmpty()}
+        device.onNodeWithText("Zombie Land").assertIsDisplayed()
+        device.onNodeWithContentDescription("s").performClick()
+        device.onNodeWithText("zombies").assertIsDisplayed()
     }
 
     @Test fun coldStartUpWithEmptyHistoryBeforeAndAfterLateHero() {
@@ -174,8 +177,10 @@ class TvHomeRemoteRP264Test {
         device.onNodeWithContentDescription("Pelicula 1").checkFocus()
         device.runOnIdle {
             val pos=state.homePositionsRP165.values.last()
-            assertEquals("continue",pos.vertical.layoutInfo.visibleItemsInfo.first {it.offset>=0}.key)
-            assertTrue(pos.vertical.firstVisibleItemScrollOffset<5)
+            // An empty hero remains a zero-height lazy item at the same offset.
+            val current=pos.vertical.layoutInfo.visibleItemsInfo.single {it.key=="continue"}
+            assertTrue("Continue offset ${current.offset}",kotlin.math.abs(current.offset)<5)
+            assertTrue(current.size>0)
         }
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
         device.onNodeWithContentDescription("Pelicula 2").checkFocus()

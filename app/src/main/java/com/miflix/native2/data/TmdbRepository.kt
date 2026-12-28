@@ -399,10 +399,8 @@ class TmdbRepository internal constructor(var token:String,private val fetchRP14
             "fantasmas","fantasma","ghosts" -> "ghost"
             else -> term
         }
-        val keys=get("/search/keyword",mapOf("query" to word)).optJSONArray("results") ?: return@coroutineScope emptyList()
-        val id=(0 until keys.length()).mapNotNull { keys.optJSONObject(it) }
-            .firstOrNull {it.optString("name").equals(word,true)}?.optInt("id") ?: 0
-        if(id<=0) return@coroutineScope emptyList()
+        val id=platformKeywordIds(word)
+        if(id.isBlank()) return@coroutineScope emptyList()
         listOf("movie","tv").map {kind -> async {
             try {
                 val result=get("/discover/$kind",mapOf("with_keywords" to id.toString(),
@@ -419,10 +417,12 @@ class TmdbRepository internal constructor(var token:String,private val fetchRP14
         val key="$locale:${query.role}:${query.mediaType}:$text"
         peopleCacheRP81[key]?.takeIf {System.currentTimeMillis()-it.first<5*60_000L}?.let {return@coroutineScope it.second}
         val candidates=mutableListOf<JSONObject>()
+        val scores=mutableMapOf<String,Int>()
+        val phonetic=SearchQueryRP81.phoneticName(text)
         fun score(person:JSONObject):Int {
             val name=person.optString("name")
-            return maxOf(FlexibleSearch.score(name,text),FlexibleSearch.score(
-                SearchQueryRP81.phoneticName(name),SearchQueryRP81.phoneticName(text)).coerceAtMost(900))
+            return scores.getOrPut(name) {maxOf(FlexibleSearch.score(name,text),FlexibleSearch.score(
+                SearchQueryRP81.phoneticName(name),phonetic).coerceAtMost(900))}
         }
         suspend fun lookup(name:String) {
             val rows=get("/search/person",mapOf("query" to name,"language" to locale,"include_adult" to "false")).optJSONArray("results") ?: return

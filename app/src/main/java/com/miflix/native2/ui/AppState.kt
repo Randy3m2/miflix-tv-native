@@ -4001,9 +4001,14 @@ class AppState(context: Context) {
         val normalized=FlexibleSearch.normalize(query)
         if(normalized.isBlank()) return emptyList()
         val rows=if(kidsMode) kidsMovies+kidsSeries else trending+movies+series+topRated+continueWatching+forYou+collectionItems+directorItems+myListTitles+comingMovies+comingSeries
-        return FlexibleSearch.rank(rows.distinctBy {it.cloudId}.filter {FlexibleSearch.score(it.title,normalized)>=650},normalized).take(30)
+        return rows.distinctBy {it.cloudId}.map {item ->
+            val score=FlexibleSearch.score(item.title,normalized)
+            val topic=normalized.length>=4 && item.overview.contains(normalized,ignoreCase=true)
+            item to if(topic) maxOf(650,score) else score
+        }.filter {it.second>=650}.sortedWith(compareByDescending<Pair<MediaSummary,Int>> {it.second}
+            .thenByDescending {it.first.rating}).take(30).map {it.first}
     }
-    suspend fun searchFlexible(query:String)=searchProgressiveRP269(query) {}
+    suspend fun searchFlexible(query:String):List<MediaSummary> = searchProgressiveRP269(query) {}
     internal suspend fun searchProgressiveRP269(query:String,publish:(List<MediaSummary>)->Unit):List<MediaSummary> = supervisorScope {
         val parsed=SearchQueryRP81.parse(query)
         if(!easyModeRP79 && !parsed.explicitPerson) TasteQuery.parse(query)?.let {request ->
@@ -4024,32 +4029,46 @@ class AppState(context: Context) {
                 locale==tmdb.language && wasKids==kidsMode && wasEasy==easyModeRP79)
                 publish(rows.filter {parsed.mediaType=="all" || it.type==parsed.mediaType}.distinctBy {it.cloudId})
         }
+        var earlyTopics=emptyList<MediaSummary>()
+        var earlyTitles=emptyList<MediaSummary>()
         val topic=async {
             if(parsed.explicitPerson || wasKids || normalized.length<3 || normalized.length>48) return@async emptyList<MediaSummary>()
             try {
                 delay(180)
-                withTimeoutOrNull(3000L) {tmdb.topicRP269(normalized,locale)}.orEmpty()
+                withTimeoutOrNull(3000L) {tmdb.topicRP269(normalized,locale)}.orEmpty().also {
+                    earlyTopics=it
+                    if(it.isNotEmpty()) emit(earlyTitles+it)
+                }
             } catch(e:CancellationException) {throw e} catch(_:Exception) {emptyList<MediaSummary>()}
         }
         val localJob=async(Dispatchers.Default) {localSearch(normalized)}
         val peopleJob=async {
+            if(!parsed.explicitPerson) delay(220)
             try {withTimeoutOrNull(6500L) {tmdb.searchPeopleRP81(parsed,locale)}} catch(e:CancellationException) {throw e} catch(_:Exception) {null}
         }
+        val primary=async {
+            try {withTimeoutOrNull(4500L) {tmdb.search(normalized,locale)}}
+            catch(e:CancellationException) {throw e} catch(_:Exception) {null}
+        }
         val local=localJob.await()
-        emit(local)
+        earlyTitles=local
+        emit(local+earlyTopics)
         val remote=mutableListOf<MediaSummary>()
         val aliases=mutableMapOf<String,Int>()
         var primaryFailed=false
         suspend fun fetchTitlesRP81(text:String,language:String) {
-            val rows=withTimeoutOrNull(4500L) {tmdb.search(text,language)} ?: throw IllegalStateException(tr("Se agotó el tiempo de búsqueda","Search timed out"))
+            val rows=(if(text==normalized && language==locale) primary.await()
+                else withTimeoutOrNull(4500L) {tmdb.search(text,language)}) ?: throw IllegalStateException(tr("Se agotó el tiempo de búsqueda","Search timed out"))
             remote.addAll(rows)
-            rows.forEach {item ->aliases[item.cloudId]=maxOf(aliases[item.cloudId] ?: 0,FlexibleSearch.score(item.title,normalized))}
+            kotlinx.coroutines.withContext(Dispatchers.Default) {
+                rows.forEach {item ->aliases[item.cloudId]=maxOf(aliases[item.cloudId] ?: 0,FlexibleSearch.score(item.title,normalized))}
+            }
         }
         fun titleScore(item:MediaSummary)=maxOf(FlexibleSearch.score(item.title,normalized),aliases[item.cloudId] ?: 0)
         try {fetchTitlesRP81(normalized,locale)} catch(e:CancellationException) {throw e} catch(_:Exception) {primaryFailed=true}
-        emit(remote+local)
+        earlyTitles=remote+local
+        emit(earlyTitles+earlyTopics)
         val related=topic.await()
-        if(related.isNotEmpty()) emit(remote+local+related)
         val people=if(parsed.explicitPerson || (remote.isEmpty() && related.isEmpty() && local.isEmpty())) peopleJob.await()
             else withTimeoutOrNull(350L) {peopleJob.await()}.also {if(it==null) peopleJob.cancel()}
 
@@ -4069,7 +4088,7 @@ class AppState(context: Context) {
         val titles=kotlinx.coroutines.withContext(Dispatchers.Default) {(remote+local).distinctBy {it.cloudId}.filter {parsed.mediaType=="all" || it.type==parsed.mediaType}
             .sortedWith(compareByDescending<MediaSummary> {titleScore(it)}.thenByDescending {it.rating})}
         val matches=(titles+related.filter {parsed.mediaType=="all" || it.type==parsed.mediaType}).distinctBy {it.cloudId}
-        val filmography=people?.rows.orEmpty()
+        val filmography=if(related.isNotEmpty()) emptyList() else people?.rows.orEmpty()
         val peopleFirst=related.isEmpty() && filmography.isNotEmpty() && (parsed.explicitPerson ||
             (people?.confidence ?: 0)>=900 && (normalized.contains(' ') || titles.none {titleScore(it)>=950}) ||
             (people?.confidence ?: 0)>=750 && titles.none {titleScore(it)>=850})

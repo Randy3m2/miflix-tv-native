@@ -636,7 +636,9 @@ internal object UpdateNotes {
         "RP269: Cada estado de ánimo abre su propia selección por años y valoraciones. Las filas de Inicio suben al navegar." to
             "RP269: Each mood opens a selection by year and rating. Home rows move up as you browse.",
         "Busca por tema o título mientras escribes. Consulta género, duración y clasificación cuando estén disponibles." to
-            "Search by topic or title as you type. See genre, runtime and certification when available."
+            "Search by topic or title as you type. See genre, runtime and certification when available.",
+        "Si la película o serie ya empezó, la TV conserva tu enlace y vuelve a intentarlo ante cortes temporales." to
+            "Once playback starts, TV keeps your link and retries temporary interruptions."
     )
     private val previousRp268Changes=if(mobileReleaseRP135) emptyList() else listOf(
         "RP268: Al entrar a una Party desde la TV, el reproductor evita los saltos repetidos mientras carga tu enlace." to

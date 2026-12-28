@@ -4131,14 +4131,15 @@ class AppState(context: Context) {
     private fun sourceRetryMessage(index: Int,count: Int): String =
         tr("El enlace falló. Probando el siguiente…","Source failed. Trying the next link…")+" (${index+1}/${count})"
     /** Reuses the already loaded list; no add-on search or Supabase read is made here. */
-    suspend fun tryNextPlaybackSource(req: PlayerRequest,position: Long,playing: Boolean): Boolean {
+    suspend fun tryNextPlaybackSource(req: PlayerRequest,position: Long,playing: Boolean,allow:()->Boolean={true}): Boolean {
+        if(!allow()) return false
         if(playerRequest?.playbackId!=req.playbackId || req.live) return false
         if(req.sourceMemoryKeyRP16.isNotBlank()) lastSourceRP16.remove(req.sourceMemoryKeyRP16)
         if(!autoplayNextLink || !appForeground || screen!=Screen.PLAYER || watchParty!=null) return false
         val remembered=rememberedStartRP16?.takeIf {it.playbackId==req.playbackId}
         if(remembered!=null && sourceFallback==null) {
             rememberedStartRP16=null
-            fun stillValid()=playerRequest?.playbackId==req.playbackId && session?.userId==remembered.owner &&
+            fun stillValid()=allow() && playerRequest?.playbackId==req.playbackId && session?.userId==remembered.owner &&
                 activeProfile.id==remembered.profile && playbackWork.generation==remembered.generation && autoplayNextLink && watchParty==null
             if(!stillValid()) return false
             val fresh=try {
@@ -4155,7 +4156,7 @@ class AppState(context: Context) {
                 com.miflix.native2.player.SourceFallbackBudget(rows.size,com.miflix.native2.data.StreamLanguagePriority.prefersSpanish(audioLanguage)),req.playbackId)
         }
         val plan=sourceFallback ?: return false
-        fun valid()=autoplayNextLink && sourceFallback===plan && plan.playbackId==req.playbackId && playerRequest?.playbackId==req.playbackId &&
+        fun valid()=allow() && autoplayNextLink && sourceFallback===plan && plan.playbackId==req.playbackId && playerRequest?.playbackId==req.playbackId &&
             session?.userId==plan.owner && activeProfile.id==plan.profile && playbackWork.generation==plan.generation &&
             screen==Screen.PLAYER && appForeground && watchParty==null && !req.live
         if(!valid() || plan.busy) return false
@@ -4177,6 +4178,7 @@ class AppState(context: Context) {
                 } catch(e: CancellationException) {throw e} catch(_: Exception) {continue}
                 if(!valid()) return false
                 val subs=withTimeoutOrNull(50) {playbackSubtitleJobs[subtitleKey(req.item,req.season,req.episode)]?.await()}.orEmpty()
+                if(!valid()) return false
                 val next=req.copy(stream=resolved.copy(subtitles=(resolved.subtitles+subs).distinctBy {it.url}),
                     resumeMs=position.coerceAtLeast(0),playbackId=UUID.randomUUID().toString(),sourceFallbackPlaying=playing)
                 plan.playbackId=next.playbackId

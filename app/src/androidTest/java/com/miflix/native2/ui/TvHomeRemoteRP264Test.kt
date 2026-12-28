@@ -76,6 +76,33 @@ class TvHomeRemoteRP264Test {
         device.onNodeWithText("zombies").assertIsDisplayed()
     }
 
+    @Test fun reloadRetainsTheSameMovieAndPosition() {
+        device.setContent { }
+        val context=InstrumentationRegistry.getInstrumentation().context
+        val clip=device.activity.cacheDir.resolve("vod-rp269.mp4")
+        context.assets.open("party-rp265.mp4").use {src->clip.outputStream().use {src.copyTo(it)}}
+        val movie=androidx.media3.common.MediaItem.fromUri(android.net.Uri.fromFile(clip))
+        val player=device.runOnIdle {androidx.media3.exoplayer.ExoPlayer.Builder(device.activity).build()}
+        try {
+            device.runOnIdle {
+                player.volume=0f
+                player.setMediaItem(movie,21_000L)
+                player.prepare()
+                player.play()
+                assertEquals(androidx.media3.common.Player.STATE_BUFFERING,player.playbackState)
+                player.reloadVodRP269()
+                assertEquals(movie,player.currentMediaItem)
+                assertTrue(player.playWhenReady)
+                assertEquals(21_000L,player.currentPosition)
+            }
+            device.waitUntil(12000L) {device.runOnIdle {player.isPlaying && player.currentPosition>21_300L}}
+            device.runOnIdle {assertEquals(movie,player.currentMediaItem)}
+        } finally {
+            device.runOnIdle {player.release()}
+            clip.delete()
+        }
+    }
+
     @Test fun coldStartUpWithEmptyHistoryBeforeAndAfterLateHero() {
         val state=newState()
         // Avoid network discovery while holding the hero empty, as on the first frame of startup.

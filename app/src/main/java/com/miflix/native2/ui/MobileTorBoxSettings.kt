@@ -52,7 +52,7 @@ internal fun MobileTorBoxSettings(state:AppState,close:()->Unit) {
     }
     MobileSheetRP133("BruniO + TorBox",close) {
         Text(if(state.nativeSourceConfigured) tr("Cuenta vinculada","Account linked") else tr("Cuenta sin vincular","Account not linked"),color=MobileTintRP133,fontWeight=FontWeight.Bold)
-        if(state.nativeSourceEnabled) Text(tr("Native primero · Instant Play. RenTV / Mandanguita es la única alternativa; todos los demás complementos se pausan.","Native first · Instant Play. RenTV / Mandanguita is the only fallback; all other add-ons are paused."),color=Muted,fontSize=14.sp)
+        if(state.nativeSourceEnabled) Text(tr("TorBox primero · Instant Play. RenTV / Mandanguita es la única alternativa; todos los demás complementos se pausan.","TorBox first · Instant Play. RenTV / Mandanguita is the only fallback; all other add-ons are paused."),color=Muted,fontSize=14.sp)
         device?.let {code->
             Text(tr("Autoriza BruniO con este código:","Authorize BruniO using this code:"),color=Muted)
             Text(code.code,color=Color.White,fontSize=30.sp,fontWeight=FontWeight.Bold)
@@ -80,7 +80,7 @@ internal fun MobileTorBoxSettings(state:AppState,close:()->Unit) {
         }
         if(owner==null) Text(tr("Inicia sesión en BruniO primero.","Sign in to BruniO first."),color=Muted)
         if(owner!=null && state.nativeSourceConfigured && device==null) {
-            MobileButtonRP133(if(state.nativeSourceEnabled) tr("Desactivar motor nativo","Disable native engine") else tr("Activar motor nativo","Enable native engine"),modifier=Modifier.fillMaxWidth(),enabled=!busy && !state.nativeCloudBusyRP295) {state.toggleNativeSources()}
+            MobileButtonRP133(if(state.nativeSourceEnabled) tr("Pausar BruniO + TorBox","Pause BruniO + TorBox") else tr("Usar BruniO + TorBox","Use BruniO + TorBox"),modifier=Modifier.fillMaxWidth(),enabled=!busy && !state.nativeCloudBusyRP295) {state.toggleNativeSources()}
             MobileButtonRP133(tr("Biblioteca personal","My cloud library"),"list",Modifier.fillMaxWidth(),enabled=!busy) {mode="library"}
             if(!state.nativeCloudLinkedRP295) {
                 Text(tr("Guarda una copia cifrada de la clave en tu cuenta BruniO para conectarte en otros dispositivos.","Save an encrypted copy of the key to your BruniO account to connect on other devices."),color=Muted,fontSize=13.sp)

@@ -94,7 +94,7 @@ fun PlaybackInfoDialog(player: ExoPlayer, request: PlayerRequest, close: () -> U
         MobilePanelRP279(tr("Información de reproducción","Playback information"),close) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom=18.dp)) {
                 MobileNoteRP276(request.item.title+MobilePlayerFormatRP279.code(request).let {if(it.isBlank()) "" else " · $it"},Modifier.padding(horizontal=20.dp))
-                MobileFactsRP279(listOf(tr("Origen","Source") to presentation.heading,
+                MobileFactsRP279(listOf(tr("Origen","Source") to com.miflix.native2.data.sourceLabelRP298(presentation.heading),
                     tr("Tamaño del archivo","File Size") to (request.stream.videoSize.takeIf {it>0}?.let {String.format(Locale.US,"%.2f GiB",it/1073741824.0)} ?: tr("No informado","Not reported")),
                     tr("Motor de reproducción","Playback engine") to "Media3 · ExoPlayer",tr("Búfer","Buffer") to String.format(Locale.US,"%.1f s",buffer/1000.0)))
                 if(startupFacts.isNotEmpty()) {MobileGroupRP279("Instant Play");MobileFactsRP279(startupFacts)}
@@ -130,7 +130,7 @@ fun PlaybackInfoDialog(player: ExoPlayer, request: PlayerRequest, close: () -> U
                     FocusButton(tr("Cerrar","Close"),modifier=Modifier.focusRequester(first),onClick=close)
                 }
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(18.dp),contentPadding=PaddingValues(bottom=24.dp)) {
-                    item {InfoLine(tr("ORIGEN","SOURCE"),presentation.heading)}
+                    item {InfoLine(tr("ORIGEN","SOURCE"),com.miflix.native2.data.sourceLabelRP298(presentation.heading))}
                     item {Text(request.item.title+if(request.season>0) " · S${request.season} E${request.episode}" else "",color=Color.White,fontSize=20.sp,fontWeight=tvHeadRP287)}
                     item {InfoLine(tr("Motor de reproducción","Playback engine"),"Media3 · ExoPlayer")}
                     item {Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(24.dp)) {

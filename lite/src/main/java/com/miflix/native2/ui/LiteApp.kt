@@ -43,6 +43,13 @@ internal fun LiteApp() {
     LaunchedEffect(state.error) {
         if(state.error!=null) {state.abortPlaybackLoading();state.busyMessage=null;state.error=null}
     }
+    // Same as the main app: Back goes up to the bar first, then asks once more before closing.
+    var leaving by remember {mutableStateOf(false)}
+    LaunchedEffect(state.screen) {leaving=false}
+    LaunchedEffect(leaving) {if(leaving) {delay(2200);leaving=false}}
+    BackHandler(enabled=ready && state.screen==Screen.HOME) {
+        if(leaving) (activity as? android.app.Activity)?.finish() else leaving=true
+    }
     CompositionLocalProvider(LocalMobileBrunioRP133 provides false,LocalSimpleHome provides true,
         LocalDensity provides Density(density.density,maxOf(1.2f,density.fontScale))) {
         MaterialTheme {
@@ -65,6 +72,8 @@ internal fun LiteApp() {
                         } else EasyScreenRP79(state,state.screen)
                     }
                     state.playbackLoading?.let {PlaybackLoadingCover(it,onCancel={state.cancelPlaybackStart()})}
+                    if(leaving && state.screen==Screen.HOME) Text(tr("Pulsa Atrás otra vez para salir","Press Back again to exit"),color=Color.White,fontSize=18.sp,
+                        modifier=Modifier.align(Alignment.BottomCenter).padding(bottom=32.dp).background(Color(0xF0222226),androidx.compose.foundation.shape.CircleShape).padding(horizontal=24.dp,vertical=14.dp))
                     if(state.playbackLoading==null && state.busyMessage!=null) {
                         Box(Modifier.align(Alignment.BottomCenter).padding(24.dp).background(Color(0xEE222222)).padding(16.dp)) {
                             Text("Cargando…",color=Color.White,fontSize=20.sp)

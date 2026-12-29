@@ -22,6 +22,7 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -157,7 +158,7 @@ internal fun TvTileRP287(label:String,icon:String,modifier:Modifier,onClick:()->
 
 // ---- Ajustes ----
 
-private val settingsGlyphRP287=mapOf("account" to "person","playback" to "play","language" to "globe","appearance" to "brush","sources" to "link","ai" to "spark","system" to "info")
+private val settingsGlyphRP287=mapOf("account" to "person","torbox" to "library","playback" to "play","language" to "globe","appearance" to "brush","sources" to "link","ai" to "spark","system" to "info")
 
 /** Left menu of Ajustes. Moving over a category opens it; coming back lands on the open one. */
 @Composable
@@ -180,29 +181,17 @@ internal fun TvSettingsMenuRP287(state:AppState,category:String,modifier:Modifie
 // ---- Amigos ----
 
 @Composable
-internal fun TvFriendsHomeRP287(state:AppState,search:String,onSearch:(String)->Unit,all:Boolean,onAll:()->Unit,recommendations:List<FriendRecommendation>,loadingPicks:Boolean,problem:String?,
+internal fun TvFriendsHomeRP287(state:AppState,search:String,onSearch:(String)->Unit,recommendations:List<FriendRecommendation>,loadingPicks:Boolean,problem:String?,
         onPerson:(FriendActivity)->Unit,onPicks:()->Unit,onRefresh:()->Unit,onAdd:()->Unit,onCalendar:()->Unit,next:CalendarEvent?) {
-    Row(Modifier.fillMaxSize().padding(start=TvLookRP286.margin,end=TvLookRP286.margin-14.dp),horizontalArrangement=Arrangement.spacedBy(36.dp)) {
-        Column(Modifier.weight(1f).fillMaxHeight().padding(bottom=46.dp),verticalArrangement=Arrangement.spacedBy(10.dp,Alignment.Bottom)) {
-            state.partyInvitations.take(2).forEach {invitation->
-                TvRowRP287(invitation.title,Modifier.background(TvSkinRP287.panel,RoundedCornerShape(16.dp)),detail=tr("Invitación de ","Invitation from ")+invitation.host,end={ink,_->Text(tr("Unirme","Join"),color=ink,fontSize=15.sp,fontWeight=FontWeight.SemiBold)}) {
-                    state.launch {state.socialAction {state.joinWatchParty(invitation.room)}}
-                }
-            }
-            TvTitleRP287("Watch Party",size=46)
-            Text(if(state.watchParty==null) tr("Vean lo mismo, al mismo tiempo.","Watch the same thing, at the same time.") else tr("Tu sala está abierta.","Your party is open."),color=TvLookRP286.ink,fontSize=16.sp,lineHeight=22.sp)
-            Row(Modifier.padding(top=8.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                if(state.session==null) TvPillRP286(tr("Iniciar sesión","Sign in"),"person") {state.screen=Screen.SETTINGS}
-                else {
-                    TvPillRP286(if(state.watchParty==null) tr("Crear sala","Create party") else tr("Mi sala","My party"),"friends") {state.screen=Screen.WATCH_PARTY}
-                    if(state.watchParty==null) TvPillRP286(tr("Tengo un código","I have a code"),"link") {state.screen=Screen.WATCH_PARTY}
-                }
-            }
-            if(state.partyStatus.isNotBlank()) TvNoteRP287(noticeRP264(state.partyStatus))
-        }
-        LazyColumn(Modifier.width(370.dp).fillMaxHeight().focusGroup().tvFadeRP287(),contentPadding=PaddingValues(top=2.dp,bottom=56.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+    // Two columns, and the remote returns to the place it left in each one: friends on the left, the party and plans on the right.
+    val firstFriend=remember {FocusRequester()}
+    val party=remember {FocusRequester()}
+    val people=remember {FocusRequester()}
+    val friends=state.friendActivity.filter {it.nickname.contains(search,true)}.sortedByDescending {(if(it.online) 2 else 0)+(if(it.title.isNotBlank()) 1 else 0)}
+    Row(Modifier.fillMaxSize().padding(start=TvLookRP286.margin-14.dp,end=TvLookRP286.margin),horizontalArrangement=Arrangement.spacedBy(40.dp)) {
+        LazyColumn(Modifier.width(390.dp).fillMaxHeight().focusRequester(people).focusRestorer(if(friends.isNotEmpty() && state.session!=null) firstFriend else FocusRequester.Default).focusGroup().tvFadeRP287(),contentPadding=PaddingValues(top=2.dp,bottom=56.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
             item(key="head") {
-                Row(Modifier.fillMaxWidth().padding(start=14.dp),verticalAlignment=Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(start=14.dp,bottom=2.dp),verticalAlignment=Alignment.CenterVertically) {
                     TvHeadingRP287(tr("Tus amigos","Your friends"),Modifier.weight(1f))
                     TvTextTabRP287(if(state.friendsTabLoading) tr("Actualizando…","Refreshing…") else tr("Actualizar","Refresh"),false,icon="refresh",onClick=onRefresh)
                     if(state.session!=null) TvTextTabRP287(tr("Agregar","Add"),false,icon="plus",onClick=onAdd)
@@ -210,44 +199,63 @@ internal fun TvFriendsHomeRP287(state:AppState,search:String,onSearch:(String)->
             }
             if(state.session==null) item(key="signed-out") {TvNoteRP287(tr("Inicia sesión para ver a tus amigos.","Sign in to see your friends."),Modifier.padding(14.dp))}
             else {
-                val friends=state.friendActivity.filter {it.nickname.contains(search,true)}
-                if(state.friendActivity.size>4) item(key="find") {NativeTextField(search,onSearch,tr("Buscar amigos","Search friends"),modifier=Modifier.fillMaxWidth().padding(vertical=6.dp))}
+                if(state.friendActivity.size>6) item(key="find") {NativeTextField(search,onSearch,tr("Buscar amigos","Search friends"),modifier=Modifier.fillMaxWidth().padding(horizontal=6.dp,vertical=6.dp))}
                 if(friends.isEmpty()) item(key="none") {TvNoteRP287(if(state.friendsTabLoading) tr("Cargando amigos…","Loading friends…") else tr("No hay resultados · pulsa Actualizar para cargar tus amigos","No results · Select Refresh to load your friends"),Modifier.padding(14.dp))}
-                items(if(all || search.isNotBlank()) friends else friends.take(4),key={it.id}) {friend->TvFriendRP287(friend) {onPerson(friend)}}
-                if(friends.size>4 && search.isBlank()) item(key="all") {TvTextTabRP287(if(all) tr("Mostrar menos amigos","Show fewer friends") else tr("Ver todos los amigos","View all friends")+" (${friends.size})",false,onClick=onAll)}
+                itemsIndexed(friends,key={_,it->it.id}) {i,friend->TvFriendRP287(friend,if(i==0) Modifier.focusRequester(firstFriend) else Modifier) {onPerson(friend)}}
+            }
+            if(problem!=null) item(key="problem") {TvNoteRP287(tr("No se pudo actualizar parte de la información. Pulsa Actualizar.","Some information could not refresh. Select Refresh."),Modifier.padding(14.dp))}
+        }
+        LazyColumn(Modifier.weight(1f).fillMaxHeight().focusRestorer(party).focusGroup().tvFadeRP287(),contentPadding=PaddingValues(top=8.dp,bottom=56.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            items(state.partyInvitations.take(2),key={"invite:${it.room}"}) {invitation->
+                TvRowRP287(invitation.title,Modifier.background(TvSkinRP287.panel,RoundedCornerShape(16.dp)),detail=tr("Invitación de ","Invitation from ")+invitation.host,end={ink,_->Text(tr("Unirme","Join"),color=ink,fontSize=15.sp,fontWeight=FontWeight.SemiBold)}) {
+                    state.launch {state.socialAction {state.joinWatchParty(invitation.room)}}
+                }
+            }
+            item(key="party") {
+                Column(Modifier.padding(start=14.dp,top=10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    TvTitleRP287("Watch Party",size=40)
+                    Text(if(state.watchParty==null) tr("Vean lo mismo, al mismo tiempo.","Watch the same thing, at the same time.") else tr("Tu sala está abierta.","Your party is open."),color=TvLookRP286.ink,fontSize=16.sp,lineHeight=22.sp)
+                    Row(Modifier.padding(top=6.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                        if(state.session==null) TvPillRP286(tr("Iniciar sesión","Sign in"),"person",Modifier.focusRequester(party)) {state.screen=Screen.SETTINGS}
+                        else {
+                            TvPillRP286(if(state.watchParty==null) tr("Crear sala","Create party") else tr("Mi sala","My party"),"friends",Modifier.focusRequester(party)) {state.screen=Screen.WATCH_PARTY}
+                            if(state.watchParty==null) TvPillRP286(tr("Tengo un código","I have a code"),"link") {state.screen=Screen.WATCH_PARTY}
+                        }
+                    }
+                    if(state.partyStatus.isNotBlank()) TvNoteRP287(noticeRP264(state.partyStatus))
+                }
             }
             item(key="week") {
-                Column(Modifier.padding(top=18.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.padding(top=22.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                     TvHeadingRP287(tr("Próximo evento","Next event"),Modifier.padding(start=14.dp))
                     TvEventRP287(state,next,onCalendar)
                 }
             }
             item(key="picks") {
-                Column(Modifier.padding(top=18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.padding(top=16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                     Row(Modifier.fillMaxWidth().padding(start=14.dp),verticalAlignment=Alignment.CenterVertically) {
                         TvHeadingRP287(tr("Tus amigos recomiendan","Friends recommend"),Modifier.weight(1f))
-                        TvTextTabRP287(tr("Ver todas","View all"),false,onClick=onPicks)
+                        TvTextTabRP287(tr("Ver todas","View all"),false,Modifier.focusProperties {left=people},onClick=onPicks)
                     }
                     if(recommendations.isEmpty()) TvNoteRP287(if(loadingPicks) tr("Cargando…","Loading…") else tr("Las recomendaciones de tus amigos aparecerán aquí.","Your friends' picks will appear here."),Modifier.padding(horizontal=14.dp))
                     else Row(Modifier.padding(horizontal=14.dp),horizontalArrangement=Arrangement.spacedBy(14.dp)) {
-                        recommendations.take(3).forEach {pick->FriendPreviewCard(pick,Modifier.weight(1f)) {state.launch {state.socialAction {state.tmdb.byCloudId(pick.cloud)?.let {state.open(it)}}}}}
-                        repeat(3-recommendations.take(3).size) {Spacer(Modifier.weight(1f))}
+                        recommendations.take(4).forEach {pick->FriendPreviewCard(pick,Modifier.weight(1f)) {state.launch {state.socialAction {state.tmdb.byCloudId(pick.cloud)?.let {state.open(it)}}}}}
+                        repeat(4-recommendations.take(4).size) {Spacer(Modifier.weight(1f))}
                     }
                 }
             }
-            if(problem!=null) item(key="problem") {TvNoteRP287(tr("No se pudo actualizar parte de la información. Pulsa Actualizar.","Some information could not refresh. Select Refresh."),Modifier.padding(14.dp))}
         }
     }
 }
 
 @Composable
-internal fun TvFriendRP287(friend:FriendActivity,onClick:()->Unit) {
+internal fun TvFriendRP287(friend:FriendActivity,modifier:Modifier=Modifier,onClick:()->Unit) {
     val status=when {
         !friend.online->tr("Sin conexión","Offline")
         friend.title.isBlank()->tr("En línea","Online")
         else->tr("Viendo ","Watching ")+friend.title+if(friend.season>0) " · "+tr("T","S")+"${friend.season} E${friend.episode}" else ""
     }
-    TvRowRP287("@"+friend.nickname,detail=status,detailLines=1,lead={_,lit->
+    TvRowRP287("@"+friend.nickname,modifier,detail=status,detailLines=1,lead={_,lit->
         Box {
             ProfileAvatar(Profile(friend.id,friend.nickname,friend.avatar),Modifier.size(42.dp).clip(CircleShape))
             if(friend.online) Box(Modifier.align(Alignment.BottomEnd).size(12.dp).background(if(lit) Color.White else Color(0xFF0C0C0E),CircleShape).padding(2.dp).background(Color(0xFF43C97F),CircleShape))

@@ -1496,7 +1496,7 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                 if(com.miflix.native2.data.StreamLanguagePriority.prefersSpanish(state.audioLanguage)) {
                     Text(tr("Enlaces: español latino y de España primero; después el idioma secundario seleccionado.",
                         "Links: Latin American and Spain Spanish first, then the selected secondary language."),color=Muted,fontSize=14.sp)
-                    Text(tr("Con BruniO Native activado en Fuentes, también buscamos por el título original y en español, priorizando latino.","With BruniO Native enabled in Sources, we also search original and Spanish titles, prioritizing Latino releases."),color=Muted,fontSize=14.sp)
+                    Text(tr("Con BruniO + TorBox activado, también buscamos por el título original y en español, priorizando latino.","With BruniO + TorBox on, we also search original and Spanish titles, prioritizing Latino releases."),color=Muted,fontSize=14.sp)
                 }
                 FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                     listOf("" to tr("Automático","Auto"), "es" to "Español", "en" to tr("Inglés","English"), "pt" to tr("Portugués","Português"), "fr" to tr("Francés","Français"), "ko" to tr("Coreano","Korean · 한국어")).forEach { (code,label) ->
@@ -1564,13 +1564,10 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                         SettingsTileRC103(tr("Mostrar u ocultar filas","Show or hide rows"),tr("Elige qué secciones ver en este perfil.","Choose which sections to see in this profile."),"home") {showHomeVisibility=true}
                     }}
 
-                    if(category=="playback" && BuildConfig.APPLICATION_ID!="com.brunio.mobile") item(key="smart-prebuffer-rp167") {
-                        SettingsTileRC103(tr("Preparar siguiente episodio","Prepare next episode"),tr("Busca el enlace del próximo episodio mientras ves el actual. El video empieza al cambiar de episodio.","Finds a link for the next episode while you watch. Video starts when you switch episodes."),"play",checked=state.smartPrebufferEnabledRP167) {state.saveSmartPrebufferRP167(!state.smartPrebufferEnabledRP167)}
-                    }
                     if(category=="playback") item(key="previous-live-channel") {
                         SettingsTileRC103(tr("TV en vivo · Canal anterior","Live TV · Previous channel"),tr("Alterna entre los dos últimos canales reproducidos. Historial por perfil durante esta sesión.","Switch between the last two played channels. Per-profile history for this session."),"previous",checked=state.previousLiveChannelEnabled) {state.savePreviousLiveChannelEnabled(!state.previousLiveChannelEnabled)}
                     }
-                    if(category=="playback") item(key="autoplay-next-link") {
+                    if(category=="playback" && !state.nativePriorityRP295) item(key="autoplay-next-link") {
                         SettingsTileRC103(tr("Siguiente enlace automático","Autoplay next link"),tr("Si una fuente falla o se queda cargando, intenta la siguiente. Desactivado: eliges otro enlace manualmente.","If a source fails or stalls, try the next one. When off, choose another link manually."),"links",checked=state.autoplayNextLink) {state.saveAutoplayNextLink(!state.autoplayNextLink)}
                     }
                     if(category=="playback") item(key="adaptive-source") {
@@ -1669,20 +1666,7 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
 
                         }
                     }
-                    if(category=="playback") item(key="setting-prefetch-rp90") {
-                        SettingsSectionCard(onFocused={
-                            visualHelp=null;helpTitle=tr("Precargar enlaces","Preload sources")
-                            helpDescription=tr("Busca una fuente al abrir la sinopsis. El video empieza al pulsar Reproducir. Disponible en modo normal y se guarda por perfil.","Finds a source when you open the synopsis. Video starts when you press Play. Available in normal mode and saved per profile.")
-                            helpIndex=-1
-                        }) {
-                            Text(tr("Inicio más rápido","Faster playback start"),color=Color.White,fontSize=22.sp,fontWeight=tvHeadRP287)
-                            if(state.nativePriorityRP295) Text(tr("Siempre activo con TorBox","Always on with TorBox"),color=Color.White,fontSize=16.sp)
-                            else FocusButton(tr("Buscar enlace al abrir detalles","Find source in details")+": "+if(state.sourcePrefetchEnabledRP90) tr("Activado","ON") else tr("Desactivado","OFF"),modifier=Modifier.fillMaxWidth()) {
-                                state.saveSourcePrefetchRP90(!state.sourcePrefetchEnabledRP90)
-                            }
-                            Text(tr("Adelanta la búsqueda del enlace mientras lees la sinopsis.","Finds a source while you read the synopsis."),color=Muted,fontSize=14.sp)
-                        }
-                    }
+                    if(category=="torbox") item(key="torbox-rp298") {Column {TvTorBoxRP298(state)}}
                     if(category=="sources") item(key="setting-8") {
                         SettingsSectionCard(onFocused={visualHelp=null;helpTitle=tr("Complementos","Add-ons");helpDescription=tr("Instala y administra tus fuentes de reproducción, logos, límites y prioridades.","Install and manage playback providers, artwork, limits and priorities.");helpIndex=8}) {
                             Text(tr("Complementos","Add-ons"),color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold)
@@ -1692,8 +1676,7 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                         }
                     }
                     if(category=="sources") item(key="setting-9") {
-                        SettingsSectionCard(onFocused={ visualHelp=null;helpTitle=tr("Fuentes nativas","Native Sources");helpDescription=tr("Configura las fuentes nativas disponibles para tu cuenta.","Configure the native sources available for your account.");helpIndex=9 }) {
-                NativeSourcesSettings(state)
+                        SettingsSectionCard(onFocused={ visualHelp=null;helpTitle="LIDOM";helpDescription=tr("Elige de dónde salen los juegos de LIDOM.","Choose where LIDOM games come from.");helpIndex=9 }) {
                 FocusButton("LIDOM · "+tr("Configurar fuentes","Source settings")) {state.lidomConfigure=true;state.screen=Screen.LIDOM}
 
                         }
@@ -1928,7 +1911,16 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
     val surfaceFocus = remember { FocusRequester() }
     val playFocus = remember { FocusRequester() }
     val controlMemoryRP163=LocalTvFocusMemoryRP163.current
+    val tvPlayerRP298=TvSkinRP287.on && !state.easyModeRP79
+    // Controls that come back after hiding start on Play, so OK always answers to what is on screen.
+    var startOnPlayRP298 by remember(request.playbackId) {mutableStateOf(false)}
+    var remoteInsideRP298 by remember {mutableStateOf(false)}
+    var localToolsRP298 by remember(request.playbackId) {mutableIntStateOf(0)}
     fun restoreControlRP163():Boolean {
+        if(startOnPlayRP298) {
+            if(runCatching {playFocus.requestFocus()}.getOrDefault(false)) {startOnPlayRP298=false;return true}
+            return false
+        }
         val target=controlMemoryRP163?.policy?.last?.let {controlMemoryRP163.targets[it]}
         return target?.let {runCatching(it).getOrDefault(false)}==true || playFocus.requestFocus()
     }
@@ -2268,10 +2260,10 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
     LaunchedEffect(paused,request.playbackId) {
         pauseInfoDismissed = false
         pauseSynopsis = false
-        if(paused && !state.easyModeRP79) { delay(5000); if(!pauseInfoDismissed) pauseSynopsis = true }
+        if(paused && mobileRP133 && !state.easyModeRP79) { delay(5000); if(!pauseInfoDismissed) pauseSynopsis = true }
     }
     val mobileNextRP293=LocalMobileBrunioRP133.current
-    val nextContextRP293=(state.smartPrebufferEnabledRP167 || state.nativePriorityRP295) && !state.easyModeRP79 && !state.kidsMode &&
+    val nextContextRP293=!state.easyModeRP79 && !state.kidsMode &&
         state.appForeground && state.watchParty==null && state.queueEntries.isEmpty() &&
         state.randomEpisodeCloud!=request.item.cloudId && !request.live && request.item.type=="series" &&
         request.momentEndMs<=0 && firstFrame && upcoming!=null && !paused && !ended &&
@@ -2419,11 +2411,11 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             val failure=player.playerError
             if(eligible && failure!=null && (silentFamilyPlayback || com.miflix.native2.player.SourceFallbackBudget.sourceFailure(failure.errorCode))) {
                 advanceSourceOrShow(playerFailureDetails(failure))
-            } else if(if(request.instantPlayTrace!=null && !firstFrame && state.autoplayNextLink)
+            } else if(if(request.instantPlayTrace!=null && !firstFrame && state.tryNextLinkRP298)
                     instantWatchdog.shouldAdvance(android.os.SystemClock.elapsedRealtime(),player.bufferedPosition,firstFrame,eligible)
                 else watchdog.shouldAdvance(android.os.SystemClock.elapsedRealtime(),firstFrame,
                     player.playbackState==Player.STATE_BUFFERING,eligible)) {
-                advanceSourceOrShow(if(state.autoplayNextLink) tr("La fuente se quedó cargando. Probando otro enlace.","The source stalled. Trying another link.") else tr("La fuente se quedó cargando. Elige otro enlace manualmente.","The source stalled. Choose another link manually."))
+                advanceSourceOrShow(if(state.tryNextLinkRP298) tr("La fuente se quedó cargando. Probando otro enlace.","The source stalled. Trying another link.") else tr("La fuente se quedó cargando. Elige otro enlace manualmente.","The source stalled. Choose another link manually."))
             }
         }
     }
@@ -2830,20 +2822,31 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
     // Explicit timer also covers controls holding focus on TV remotes.
     LaunchedEffect(player, controlInteraction, mobileMenuOpenRP139, showEpisodes, showQueue, showPartyActions, showAccessRequests, state.sourceSelection, playerMenu, paused, ended, playbackError, mini, statsOpenRP95, tvEndActionRP257) {
         if (!mobileMenuOpenRP139 && !statsOpenRP95 && !mini && playbackError==null && !paused && !ended && playerMenu == null && !quickReactions && !showEpisodes && !showQueue && !showPartyActions && !showAccessRequests && state.sourceSelection == null) {
-            delay(3000)
+            delay(if(tvPlayerRP298) 4_000 else 3_000)
             controlsVisible = false
+            startOnPlayRP298=tvPlayerRP298
             if(!tvEndActionRP257) runCatching { surfaceFocus.requestFocus() }
         }
     }
 
     LaunchedEffect(firstFrame,controlsVisible, showEpisodes, showQueue, showPartyActions, showAccessRequests, playerMenu, state.sourceSelection, pauseSynopsis, pauseInfoDismissed, ended, playbackError, mini, statsOpenRP95, tvEndActionRP257) {
         if(!tvEndActionRP257 && !statsOpenRP95 && firstFrame && !mini && playbackError==null && controlsVisible && (!pauseSynopsis || pauseInfoDismissed) && !ended && !showEpisodes && !showQueue && !showPartyActions && !showAccessRequests && playerMenu == null && !quickReactions && state.sourceSelection == null) {
-            withFrameNanos { }; runCatching { restoreControlRP163() }
+            for(attempt in 0 until if(tvPlayerRP298) 12 else 1) {withFrameNanos { };if(runCatching { restoreControlRP163() }.getOrDefault(false)) break}
         }
     }
     LaunchedEffect(pauseSynopsis, pauseInfoDismissed, mini, statsOpenRP95) {
         if(!statsOpenRP95 && !mini && pauseSynopsis && !pauseInfoDismissed) { withFrameNanos { }; runCatching { surfaceFocus.requestFocus() } }
     }
+    // The remote must always be on something. Whatever closed or disappeared, take it back within a few frames.
+    val windowRP298=androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(windowRP298,remoteInsideRP298,controlsVisible,firstFrame,paused,ended,mini,playerMenu,statsOpenRP95,showEpisodes,showQueue,showPartyActions,showAccessRequests,quickReactions,state.sourceSelection) {
+        if(mobileRP133 || !windowRP298 || remoteInsideRP298 || !firstFrame || mini || ended || statsOpenRP95 || showEpisodes || showQueue || showPartyActions || showAccessRequests || quickReactions || playerMenu!=null || state.sourceSelection!=null) return@LaunchedEffect
+        repeat(20) {
+            withFrameNanos {}
+            if(!((controlsVisible && runCatching {restoreControlRP163()}.getOrDefault(false)) || runCatching {surfaceFocus.requestFocus()}.getOrDefault(false))) delay(30)
+        }
+    }
+    LaunchedEffect(ended) {if(ended && com.miflix.native2.data.TorBoxFilesRP298.personal(request.item)) onClose()}
     var postNoticeDismissedRP151 by remember(request.playbackId) {mutableStateOf(false)}
     var exitArmedAt by remember(request.playbackId) { mutableStateOf(0L) }
     fun requestExit() {
@@ -2869,8 +2872,10 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         } else requestExit()
     }
 
-    Box(Modifier.fillMaxSize().consumeOpeningPress().background(Color.Black).focusRequester(surfaceFocus).onFocusChanged {surfaceFocusedRP34=it.isFocused}.onPreviewKeyEvent { event ->
+    Box(Modifier.fillMaxSize().consumeOpeningPress().background(Color.Black).focusRequester(surfaceFocus).onFocusChanged {surfaceFocusedRP34=it.isFocused;remoteInsideRP298=it.hasFocus}.onPreviewKeyEvent { event ->
         if(event.type==KeyEventType.KeyDown) state.localExtras.touch()
+        // A menu can receive the release of the key that opened it. A new press never waits for the old one.
+        if(event.type==KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount==0) dismissKey=null
         if(mini || quickReactions || statsOpenRP95) return@onPreviewKeyEvent false
         val code = event.nativeKeyEvent.keyCode
         if(code!=android.view.KeyEvent.KEYCODE_BACK && event.type==KeyEventType.KeyDown && code !in listOf(android.view.KeyEvent.KEYCODE_DPAD_CENTER,android.view.KeyEvent.KEYCODE_ENTER)) exitArmedAt=0L
@@ -2918,7 +2923,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             val wasHidden = !controlsVisible
             controlsVisible = true
             controlInteraction++
-            if (paused && !pauseInfoDismissed) {
+            if (mobileRP133 && paused && !pauseInfoDismissed) {
                 pauseInfoDismissed = true; pauseSynopsis = false; dismissKey = code
                 true
             } else if(code == android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || code == android.view.KeyEvent.KEYCODE_MEDIA_PLAY || code == android.view.KeyEvent.KEYCODE_MEDIA_PAUSE) {
@@ -2929,9 +2934,14 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                     userPlayback(!player.playWhenReady)
                 }
                 dismissKey = code; true
+            } else if(tvPlayerRP298 && surfaceFocusedRP34) {
+                // Controls are up but the remote is still on the picture: act and move onto them.
+                if(code in listOf(android.view.KeyEvent.KEYCODE_DPAD_CENTER,android.view.KeyEvent.KEYCODE_ENTER,android.view.KeyEvent.KEYCODE_NUMPAD_ENTER)) userPlayback(!player.playWhenReady)
+                runCatching {restoreControlRP163()};dismissKey = code; true
             } else false
         } else false
     }.focusable(enabled=!mini)) {
+        val subtitleSpaceRP298=remember(player,surfaceGeneration) {floatArrayOf(-1f)}
         key(player,surfaceGeneration) { AndroidView(
             factory = { ctx ->
                 PlayerView(ctx).apply {
@@ -2972,6 +2982,13 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                         setStyle(androidx.media3.ui.CaptionStyleCompat(state.subtitleColor,android.graphics.Color.TRANSPARENT,android.graphics.Color.TRANSPARENT,androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_OUTLINE,android.graphics.Color.BLACK,null))
                         setFractionalTextSize(0.0533f*state.subtitleScale)
                         tag=styleKey
+                    }
+                    if(tvPlayerRP298) {
+                        val panel=playerMenu=="audio" || playerMenu=="subtitles"
+                        val space=TvPlayerActionsRP287.subtitleSpace(controlsVisible && !panel && !mini,request.live && !request.sportsRecordingRP72)
+                        val side=if(panel) ((TvTracksRP298.WIDTH+32)*resources.displayMetrics.density).toInt() else 0
+                        if(subtitleSpaceRP298[0]!=space) {setBottomPaddingFraction(space);subtitleSpaceRP298[0]=space}
+                        if(paddingRight!=side) setPadding(0,0,side,0)
                     }
                 }
             },
@@ -3048,7 +3065,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         LaunchedEffect(state.easyModeRP79,playerMenu) {
             if(state.easyModeRP79 && !com.miflix.native2.data.EasyModePolicyRP79.allowsPlayerMenu(playerMenu)) playerMenu=null
         }
-        if(playerMenu in listOf("content","speed","audio","subtitles")) PlayerOptionsDialog(playerMenu!!, player, tracks, speed,
+        if(playerMenu in listOf("content","speed","audio","subtitles")) PlayerOptionsDialog(state,timingMs,playerMenu!!, player, tracks, speed,
             onSpeed={ speed=it; player.setPlaybackSpeed(it) },spanishOnlyRP83=strictSpanishRP83,mandanguitaAudio=trustedMandanguita,
             externalSubtitles=if(com.miflix.native2.data.InstantPlayRP287.enabled(state.easyModeRP79,com.miflix.native2.data.LiteEdition.enabled,state.watchParty!=null,state.kidsMode) && !request.live) (request.stream.subtitles+externalSubtitles).distinctBy {it.url}.filter {extra ->
                 player.currentMediaItem?.localConfiguration?.subtitleConfigurations.orEmpty().none {it.uri.toString()==extra.url}
@@ -3144,6 +3161,10 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                 onMoment={momentNotice=false;showMomentComposer=true},onInfo={ playerMenu="info" },onPip={ parkCurrentPlayback();playerMenu=null;controlsVisible=false;state.miniPlayer=true;state.screen=Screen.HOME },
                 onScores={state.showLiveScoresRP11=true},
                 onStatsRP95={if(statsAllowedRP95) {playerMenu=null;controlsVisible=false;statsOpenRP95=true}},
+                episodeRP298=episodeInfo,quietRP298=tvPlayerRP298 && playerMenu!=null,
+                partyRP298=TvPartyRP298(if(state.watchParty!=null) partyPeopleRP298(state) else emptyList(),state.watchParty?.roomCode.orEmpty(),open={openPlayerParty()},chat={playerMenu="party-chat"},
+                    reactions={quickReactions=true;controlsVisible=false;controlInteraction++},phrases={playerMenu="party-reactions"}),
+                localToolsRP298=if(state.watchParty==null && (state.localExtras.enabled("sleep") || state.localExtras.enabled("technical"))) ({localToolsRP298++}) else null,
                 channelFavoriteRP36={if(request.live) LiveFavoriteRP36(state,request) {controlInteraction++}},
                 onMultiView={ if(state.watchParty!=null || state.pendingPartyCode!=null) confirmMulti=true else state.beginMultiView(request) })
             }
@@ -3191,7 +3212,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                 }
             }
         }
-        if(firstFrame && (controlsVisible || state.partyPlaybackNotice!=null) && !mini && state.watchParty!=null && playerMenu==null && !showPartyActions && !showEpisodes) {
+        if(firstFrame && ((controlsVisible && !tvPlayerRP298) || state.partyPlaybackNotice!=null) && !mini && state.watchParty!=null && playerMenu==null && !showPartyActions && !showEpisodes) {
             PartyMembersOverlay(state,Modifier.align(Alignment.TopCenter).padding(top=if(mobilePlayer) 56.dp else 20.dp),playing=player.playWhenReady) {openPlayerParty()}
         }
         if(controlsVisible && state.accessRequests.isNotEmpty() && !showEpisodes && !showPartyActions) {
@@ -3203,34 +3224,9 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             if(mobilePlayer) MobilePauseRP279(request.item.title,if(request.item.type=="series") listOf(MobilePlayerFormatRP279.code(request),episodeInfo?.title.orEmpty()).filter {it.isNotBlank()}.joinToString(" · ") else "",
                 episodeInfo?.overview?.takeIf { it.isNotBlank() } ?: request.item.overview,
                 com.miflix.native2.player.PlaybackClockRP63.format(clockNow)+if(request.live) " · "+tr("En vivo","Live") else if(durationMs<=0) "" else " · "+tr("Termina ","Ends ")+com.miflix.native2.player.PlaybackClockRP63.format(clockNow+((durationMs-positionMs).coerceAtLeast(0)/speed.coerceAtLeast(0.1f)).toLong()))
-            else Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xC9000000),Color(0x22000000))))) {
-                Column(Modifier.align(Alignment.CenterStart).padding(60.dp).widthIn(max=680.dp)) {
-                    Text(tr("Estás viendo","You're watching"),color=Muted,fontSize=18.sp, lineHeight=22.sp)
-                    Text(request.item.title,color=Color.White,fontSize=38.sp, lineHeight=45.sp,fontWeight=FontWeight.Bold)
-                    if(request.item.type == "series") Text("S${episodeInfo?.displaySeason ?: request.season} E${episodeInfo?.displayEpisode ?: request.episode} · ${episodeInfo?.title.orEmpty()}",color=Color.White,fontSize=22.sp,fontWeight=tvHeadRP287, lineHeight=26.sp)
-                    Spacer(Modifier.height(14.dp))
-                    Text(episodeInfo?.overview?.takeIf { it.isNotBlank() } ?: request.item.overview,color=Color(0xFFE0E0E0),fontSize=19.sp, lineHeight=23.sp,maxLines=5)
-                }
-
-            }
-        }
-        if(!mobilePlayer && !state.easyModeRP79 && !momentNotice && !showMomentComposer && paused && !pauseInfoDismissed && !ended && !showEpisodes && !showPartyActions && playerMenu == null && !quickReactions && state.sourceSelection == null) {
-            val clock = com.miflix.native2.player.PlaybackClockRP63.format(clockNow)
-            val remaining = (durationMs - positionMs).coerceAtLeast(0L) / 1000
-            val remainingText = when {
-                request.live -> tr("En vivo","Live")
-                durationMs <= 0 -> "Tiempo restante no disponible"
-                remaining >= 3600 -> "%d:%02d:%02d".format(remaining / 3600, remaining / 60 % 60, remaining % 60)
-                else -> "%d:%02d".format(remaining / 60, remaining % 60)
-            }
-            Column(Modifier.align(Alignment.BottomEnd).padding(end=35.dp,bottom=100.dp)
-                .background(Color(0xAA000000),RoundedCornerShape(12.dp)).padding(14.dp)) {
-                Text("${tr("Hora","Time")} · $clock",color=Color(0xFFE0E0E0),fontSize=19.sp, lineHeight=23.sp)
-                Text(if(request.live || durationMs <= 0) remainingText else "${tr("Finaliza","Ends")} · "+com.miflix.native2.player.PlaybackClockRP63.format(clockNow+((durationMs-positionMs).coerceAtLeast(0)/speed.coerceAtLeast(0.1f)).toLong()),color=Color(0xFFE0E0E0),fontSize=19.sp, lineHeight=23.sp)
-            }
         }
         if(!request.live && !postNoticeDismissedRP151 && postSceneRP151!=null && positionMs<postSceneRP151.startMs && (positionMs>=durationMs-300_000L || segments.outro?.let {positionMs>=it.startMs}==true) && !mini && playerMenu==null && !showPartyActions && !showEpisodes) {
-            Row(Modifier.align(Alignment.TopEnd).padding(start=24.dp,end=if(mobilePlayer) 14.dp else 24.dp,top=if(mobilePlayer) 60.dp else 24.dp,bottom=24.dp).background(if(mobilePlayer) Color(0xF2161619) else Color(0xf0191725),RoundedCornerShape(18.dp)).padding(14.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {
+            Row(Modifier.align(Alignment.TopEnd).padding(start=24.dp,end=if(mobilePlayer) 14.dp else 24.dp,top=if(mobilePlayer) 60.dp else if(controlsVisible) 88.dp else 24.dp,bottom=24.dp).background(if(mobilePlayer) Color(0xF2161619) else Color(0xf0191725),RoundedCornerShape(18.dp)).padding(14.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {
                 Column {Text(tr("No te vayas todavía","Stay for one more scene"),color=Color.White,fontSize=18.sp);Text(tr("Hay una escena después de los créditos","There is a post-credits scene"),color=Accent,fontSize=13.sp)}
                 FocusButton(tr("Entendido","Got it")) {postNoticeDismissedRP151=true}
             }
@@ -3238,7 +3234,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         if(skipSegmentsVisibleRP257) {
             val intro = introSegmentRP257
             val credits = creditsSegmentRP257
-            if(intro != null || credits != null) Box(Modifier.align(Alignment.BottomEnd).padding(end=if(mobilePlayer) 16.dp else 30.dp,bottom=if(mobilePlayer && !controlsVisible) 28.dp else 100.dp)) {
+            if(intro != null || credits != null) Box(Modifier.align(Alignment.BottomEnd).padding(end=if(mobilePlayer) 16.dp else 30.dp,bottom=if(mobilePlayer && !controlsVisible) 28.dp else if(tvPlayerRP298 && controlsVisible) 152.dp else if(tvPlayerRP298) 48.dp else 100.dp)) {
                 if(intro != null && !introDismissed) SkipIntroDialog(com.miflix.native2.data.SkipFillPolicyRP191.fraction(positionMs,intro.startMs,intro.endMs),{ introDismissed=true;player.seekTo(intro.endMs) }) { introDismissed=true }
                 else if(credits != null) SegmentSkipButtonRP191(if(postSceneRP151!=null && positionMs<postSceneRP151.startMs) tr("Ir a escena poscréditos","Go to post-credits scene") else tr("Saltar créditos","Skip Credits"),com.miflix.native2.data.SkipFillPolicyRP191.fraction(positionMs,credits.startMs,credits.endMs.coerceAtMost(durationMs)),
                     modifier=if(tvCreditsNextRP257) Modifier.focusRequester(creditsFocusRP257).onFocusChanged { creditsFocusedRP257=it.isFocused } else Modifier) {
@@ -3382,7 +3378,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             }
         }
         if(!state.easyModeRP79 && state.watchParty==null) LocalPlayerToolsRC100(state,request,player,
-            visible=!mini && controlsVisible && playerMenu==null && !showEpisodes && !showQueue && !showPartyActions && playbackError==null && !ended,
+            visible=!tvPlayerRP298 && !mini && controlsVisible && playerMenu==null && !showEpisodes && !showQueue && !showPartyActions && playbackError==null && !ended,openedRP298=localToolsRP298,
             onPause={cancelAutoplay=true;userPlayback(false)})
         if(playerMenu=="party-chat") PlayerPartyChatDialog(state) { playerMenu=null;controlInteraction++ }
         if(playerMenu=="party-reactions") PartyActionsDialog(state) { playerMenu=null;controlInteraction++ }
@@ -3625,7 +3621,7 @@ fun SourcePickerOverlay(state: AppState, selection: SourceSelection) {
     val groups=com.miflix.native2.data.SourcePickerGroupingRP259.groups(state.orderedSourceAddonsRP2(),selection.streams).toMutableList()
     val nativeId = com.miflix.native2.data.TvSourceLookup.NATIVE
     if (nativeId in selection.providerReports && groups.none { it.id == nativeId }) {
-        groups.add(com.miflix.native2.data.SourcePickerGroupingRP259.Group(nativeId, "BruniO Native"))
+        groups.add(com.miflix.native2.data.SourcePickerGroupingRP259.Group(nativeId, "BruniO + TorBox"))
     }
     if(state.nativePriorityRP295) groups.sortBy {it.id!=nativeId}
     val filteredStreams=com.miflix.native2.data.SourcePickerGroupingRP259.filtered(selection.streams,addonFilter)
@@ -3685,7 +3681,7 @@ fun SourcePickerOverlay(state: AppState, selection: SourceSelection) {
                 if(state.partyRole==PartyRole.GUEST) Text(tr("Este enlace se cambia solo para ti · sigues sincronizado con el anfitrión","This link changes only for you · You stay synced with the host"),color=Muted)
                 LazyRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(vertical=10.dp)) {
                     item {FocusButton(tr("Todos","All"),primary=addonFilter.isBlank()) {addonFilter=""}}
-                    items(groups,key={it.id}) {group ->FocusButton(group.label,primary=addonFilter==group.id) {addonFilter=group.id}}
+                    items(groups,key={it.id}) {group ->FocusButton(com.miflix.native2.data.sourceLabelRP298(group.label),primary=addonFilter==group.id) {addonFilter=group.id}}
                 }
                 val status = sourceProviderStatus(selection, addonFilter, groups, visibleStreams.size)
                 if (status.isNotBlank()) Text(noticeRP264(status), color=Muted, fontSize=14.sp, lineHeight=18.sp,
@@ -3734,7 +3730,7 @@ private fun SourceLinkCard(stream: com.miflix.native2.model.StreamChoice,modifie
         LaunchedEffect(Unit) {withFrameNanos {};runCatching {first.requestFocus()} }
         Column(Modifier.consumeOpeningPress().fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0x90000000),Color(0x40000000),Color.Transparent))).padding(40.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(18.dp)) {
-                Text(info.heading,color=Color.White,fontSize=26.sp,fontWeight=tvHeadRP287,modifier=Modifier.weight(1f))
+                Text(com.miflix.native2.data.sourceLabelRP298(info.heading),color=Color.White,fontSize=26.sp,fontWeight=tvHeadRP287,modifier=Modifier.weight(1f))
                 FocusButton(tr("Cerrar","Close"),modifier=Modifier.focusRequester(first)) {rawDetails=false}
             }
             Text(listOf(stream.title,stream.filename).filter {it.isNotBlank()}.distinct().joinToString("\n\n"),color=Color.White,fontSize=17.sp,lineHeight=24.sp,modifier=Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).contentFocusBorder().focusable().padding(6.dp))
@@ -3746,7 +3742,7 @@ private fun SourceLinkCard(stream: com.miflix.native2.model.StreamChoice,modifie
         .border(if(focused || playing) 2.dp else 1.dp,if(focused || playing) TvInkRP287 else PanelBorder,RoundedCornerShape(18.dp)).padding(20.dp),
         verticalArrangement=Arrangement.spacedBy(8.dp)) {
         if(playing) Text("▶ "+tr("REPRODUCIENDO","NOW PLAYING"),color=Accent,fontSize=11.sp,fontWeight=FontWeight.Bold)
-        Text(info.heading,color=ink,fontSize=15.sp,lineHeight=20.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Text(com.miflix.native2.data.sourceLabelRP298(info.heading),color=ink,fontSize=15.sp,lineHeight=20.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         if(info.technologies.isNotEmpty()) FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
             info.technologies.forEach {TechnologyBadge(it,ink)}
         }

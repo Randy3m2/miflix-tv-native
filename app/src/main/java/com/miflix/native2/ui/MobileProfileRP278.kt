@@ -184,11 +184,11 @@ internal fun MobileAddonsRP278(state:AppState,torbox:()->Unit,back:()->Unit) {
         }}
         item("order") {Column(Modifier.padding(top=14.dp)) {
             MobileHeadingRP274(tr("Orden de prioridad","Priority order"))
-            MobileNoteRP276(if(state.nativePriorityRP295) tr("Solo Native y RenTV. Los demás complementos permanecen pausados.","Only Native and RenTV. Your other add-ons remain paused.") else tr("BruniO busca primero en el add-on de arriba. Cada idioma guarda su orden.","BruniO tries the top add-on first. Each language keeps its own order."),Modifier.padding(horizontal=20.dp))
+            MobileNoteRP276(if(state.nativePriorityRP295) tr("Solo BruniO + TorBox y RenTV. Los demás complementos permanecen pausados.","Only BruniO + TorBox and RenTV. Your other add-ons remain paused.") else tr("BruniO busca primero en el add-on de arriba. Cada idioma guarda su orden.","BruniO tries the top add-on first. Each language keeps its own order."),Modifier.padding(horizontal=20.dp))
             if(!state.nativePriorityRP295) MobileTabsRP277(listOf("es" to "Español","en" to "English"),language,20.dp) {language=it}
         }}
         if(state.nativePriorityRP295) item("native-priority") {
-            MobileSettingRP278("BruniO Native · TorBox","link",detail=tr("Primera prioridad · Instant Play","First priority · Instant Play"),click=torbox)
+            MobileSettingRP278("BruniO + TorBox","link",detail=tr("Primera prioridad · Instant Play","First priority · Instant Play"),click=torbox)
         }
         itemsIndexed(rows,key={_,it->it.id}) {index,addon->
             val manifest=activeManifests.firstOrNull {AddonPriorityRP2.id(it)==addon.id}

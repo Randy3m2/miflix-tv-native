@@ -123,17 +123,20 @@ private fun PartyToggle(title: String,subtitle: String,checked: Boolean,enabled:
     }
 }
 
+/** Host first. Before the room answers, at least the person watching here. */
+internal fun partyPeopleRP298(state:AppState):List<Profile> =
+    state.partyMembers.sortedWith(compareBy<com.miflix.native2.data.SocialPerson> {it.id!=state.watchParty?.hostUserId}.thenBy {it.nickname}).ifEmpty {
+        listOf(com.miflix.native2.data.SocialPerson(state.session?.userId.orEmpty(),state.nickname.ifBlank {state.activeProfile.name},state.activeProfile.avatarValue))
+    }.map {member->Profile(member.id,member.nickname,if(member.id==state.session?.userId) state.activeProfile.avatarValue else member.avatar)}
+
 @Composable
 internal fun PartyMembersOverlay(state: AppState,modifier: Modifier=Modifier,playing: Boolean?=null,onOpen: () -> Unit) {
-    val members=state.partyMembers.sortedWith(compareBy<com.miflix.native2.data.SocialPerson> {it.id!=state.watchParty?.hostUserId}.thenBy {it.nickname}).ifEmpty {
-        listOf(com.miflix.native2.data.SocialPerson(state.session?.userId.orEmpty(),state.nickname.ifBlank {state.activeProfile.name},state.activeProfile.avatarValue))
-    }
+    val members=partyPeopleRP298(state)
     Row(modifier.semantics {contentDescription=tr("Participantes de la sala","Party members")}
         .contentFocusBorder(24.dp).tvClick(onOpen).clickable(onClick=onOpen).padding(5.dp),
         horizontalArrangement=Arrangement.spacedBy((-6).dp),verticalAlignment=Alignment.CenterVertically) {
         members.take(5).forEach {member ->
-            val avatar=if(member.id==state.session?.userId) state.activeProfile.avatarValue else member.avatar
-            ProfileAvatar(Profile(member.id,member.nickname,avatar),Modifier.size(32.dp).clip(CircleShape).border(1.dp,Color.White.copy(alpha=.7f),CircleShape))
+            ProfileAvatar(member,Modifier.size(32.dp).clip(CircleShape).border(1.dp,Color.White.copy(alpha=.7f),CircleShape))
         }
         if(members.size>5) Text("+${members.size-5}",color=Color.White,fontSize=12.sp,modifier=Modifier.padding(start=10.dp))
         state.partyPlaybackNotice?.takeIf {playing==null || it.resumed==playing}?.let {notice ->

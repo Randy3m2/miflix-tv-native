@@ -550,6 +550,7 @@ fun Sidebar(screen: Screen,profileName: String,onNavigate: (Screen) -> Unit,noti
         }
     }
     var headerHadFocus by remember { mutableStateOf(false) }
+    HomeBackRP298(current==Screen.HOME && screen==Screen.HOME && !headerHadFocus) {runCatching {headerTarget.requestFocus()}.getOrDefault(false) || homeHeaderFallback?.let {runCatching {it.requestFocus()}.getOrDefault(false)}==true}
     TvTypeRP286 {
     Box(Modifier.fillMaxWidth().height(TvLookRP286.bar)
         .then(if(homeHeaderFallback!=null) Modifier.focusRequester(homeHeaderFallback) else Modifier)

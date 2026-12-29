@@ -290,7 +290,7 @@ internal fun MobileSourcesRP133(state:AppState,selection:SourceSelection) {
     var addon by remember(selection.item.cloudId,selection.season,selection.episode) {mutableStateOf("")}
     var sort by remember(selection.item.cloudId,selection.season,selection.episode) {mutableStateOf(NativeCards.Sort.QUALITY)}
     val addons=remember(selection) {
-        // With the native engine on, the other add-ons are paused, so their tabs would always be empty.
+        // With BruniO + TorBox on, the other add-ons are paused, so their tabs would always be empty.
         val native=com.miflix.native2.data.TvSourceLookup.NATIVE in selection.providerReports
         val names=((if(native) listOf(NativeCards.ADDON) else emptyList())+(if(vod && !state.nativePriorityRP295) state.orderedSourceAddonsRP2().map {it.name} else emptyList())+selection.streams.map {mobileAddonRP140(it)}).distinct()
         if(vod) NativeCards.addons(names) else names
@@ -303,7 +303,7 @@ internal fun MobileSourcesRP133(state:AppState,selection:SourceSelection) {
     MobilePanelRP279(tr("Cambiar fuente","Change source"),{state.closeSourcePicker()}) {
         val code=if(selection.season>0 && selection.episode>0) " · "+tr("T","S")+selection.season+" E"+selection.episode else ""
         Text(selection.item.title+code,color=MobileLookRP274.soft,fontSize=14.sp,lineHeight=19.sp,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(horizontal=20.dp))
-        if(addons.size>1) MobileTabsRP277(listOf("" to tr("Todos","All"))+addons.map {it to it},addon,20.dp,small=true) {addon=it}
+        if(addons.size>1) MobileTabsRP277(listOf("" to tr("Todos","All"))+addons.map {it to com.miflix.native2.data.sourceLabelRP298(it)},addon,20.dp,small=true) {addon=it}
         if(vod && visible.any(NativeCards::native)) {
             MobileTabsRP277(listOf(
                 NativeCards.Sort.QUALITY.name to tr("Calidad","Quality"),

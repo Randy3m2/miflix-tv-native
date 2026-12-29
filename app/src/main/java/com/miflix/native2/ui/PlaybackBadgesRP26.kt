@@ -47,51 +47,26 @@ internal fun PlaybackBadgesRP26(player:ExoPlayer?,request:PlayerRequest) {
     val language=badges.language.takeIf {it.isNotBlank()}?.let {
         Locale.forLanguageTag(it).getDisplayLanguage(locale).replaceFirstChar {c->c.titlecase(locale)}
     }.orEmpty()
-    val audio=listOf(language,when(badges.channels) {"Stereo"->tr("Estéreo","Stereo");else->badges.channels})
-        .filter {it.isNotBlank()}.joinToString(" ")
-    if(listOf(badges.resolution,badges.hdr,badges.audio,audio).all {it.isBlank()}) return
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical=3.dp),
-        horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
-        if(badges.resolution.isNotBlank()) PlaybackPillRP26 {Text(badges.resolution,color=Color.White,fontSize=13.sp)}
-        if(badges.hdr.isNotBlank() || badges.audio.isNotBlank()) PlaybackPillRP26 {
-            if(badges.hdr.isNotBlank()) {
-                if(badges.hdr=="Dolby Vision") DolbyMarkRP26()
-                Text(badges.hdr,color=Color.White,fontSize=13.sp)
-            }
-            if(badges.hdr.isNotBlank() && badges.audio.isNotBlank()) Text("·",color=Color.White,fontSize=13.sp)
-            if(badges.audio.isNotBlank()) {
-                if(badges.audio in listOf("Atmos","Dolby Digital","Dolby Digital+")) DolbyMarkRP26()
-                Text(badges.audio,color=Color.White,fontSize=13.sp)
-            }
-        }
-        if(audio.isNotBlank()) PlaybackPillRP26 {PlayerAudioMarkRP26();Text(audio,color=Color.White,fontSize=13.sp)}
+    // The sound format matters only when it is a special one; AAC or plain Dolby says nothing the channels do not.
+    val sound=badges.audio.takeIf {it in setOf("Atmos","TrueHD","DTS-HD","DTS","Dolby Digital+","Dolby Digital")}.orEmpty()
+    val channels=if(badges.channels=="Stereo") tr("Estéreo","Stereo") else badges.channels
+    val source=sourceNameRP298(request.stream)
+    Row(Modifier.fillMaxWidth().padding(vertical=1.dp),horizontalArrangement=Arrangement.spacedBy(7.dp),verticalAlignment=Alignment.CenterVertically) {
+        val tags=listOf(badges.resolution,badges.hdr,sound,channels,language).filter {it.isNotBlank()}
+        tags.forEachIndexed {i,text->PlaybackTagRP298(text,i==0 && text==badges.resolution)}
+        Text(source,Modifier.padding(start=if(tags.isEmpty()) 0.dp else 7.dp).weight(1f,false),color=Color.White.copy(alpha=.74f),fontSize=13.5.sp,lineHeight=18.sp,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 
+/** Solid white for the picture quality, quiet grey for the rest. */
 @Composable
-private fun PlaybackPillRP26(content:@Composable RowScope.()->Unit) {
-    Row(Modifier.background(Color(0x99303C46),RoundedCornerShape(50))
-        .border(1.dp,Color(0xAA5BA5BC),RoundedCornerShape(50)).padding(horizontal=10.dp,vertical=4.dp),
-        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp),content=content)
-}
-
-@Composable
-private fun DolbyMarkRP26() {
-    Canvas(Modifier.size(19.dp,12.dp)) {
-        val w=size.width;val h=size.height
-        val left=Path().apply {moveTo(0f,0f);lineTo(w*.14f,0f);cubicTo(w*.59f,0f,w*.59f,h,w*.14f,h);lineTo(0f,h);close()}
-        val right=Path().apply {moveTo(w,0f);lineTo(w*.86f,0f);cubicTo(w*.41f,0f,w*.41f,h,w*.86f,h);lineTo(w,h);close()}
-        drawPath(left,Color.White);drawPath(right,Color.White)
+private fun PlaybackTagRP298(text:String,strong:Boolean) {
+    Box(Modifier.height(22.dp).background(if(strong) Color.White else Color.White.copy(alpha=.16f),RoundedCornerShape(5.dp)).padding(horizontal=7.dp),contentAlignment=Alignment.Center) {
+        Text(text,color=if(strong) TvSkinRP287.dark else Color.White,fontSize=12.sp,lineHeight=15.sp,fontWeight=androidx.compose.ui.text.font.FontWeight.SemiBold,maxLines=1)
     }
 }
 
-@Composable
-private fun PlayerAudioMarkRP26() {
-    Canvas(Modifier.size(16.dp)) {
-        val w=size.width;val h=size.height
-        val speaker=Path().apply {moveTo(w*.08f,h*.35f);lineTo(w*.28f,h*.35f);lineTo(w*.5f,h*.15f);lineTo(w*.5f,h*.85f);lineTo(w*.28f,h*.65f);lineTo(w*.08f,h*.65f);close()}
-        drawPath(speaker,Color.White)
-        drawArc(Color.White,-55f,110f,false,Offset(w*.3f,h*.25f),Size(w*.48f,h*.5f),style=Stroke(1.2.dp.toPx()))
-        drawArc(Color.White,-55f,110f,false,Offset(w*.21f,h*.08f),Size(w*.76f,h*.84f),style=Stroke(1.2.dp.toPx()))
-    }
-}
+/** One short line: the service for TorBox, otherwise the add-on that found the link. */
+internal fun sourceNameRP298(stream:com.miflix.native2.model.StreamChoice):String =
+    if(stream.nativeSource!=null || com.miflix.native2.data.MobileNativeSourcePresentation.native(stream)) "BruniO + TorBox"
+    else com.miflix.native2.data.sourceLabelRP298(stream.addonName).ifBlank {stream.name}.lineSequence().map {it.trim()}.firstOrNull {it.isNotBlank()}.orEmpty()

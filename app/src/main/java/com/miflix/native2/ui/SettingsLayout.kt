@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 internal data class SettingsCategory(val id: String,val english: String,val spanish: String)
 internal val SettingsCategories = listOf(
     SettingsCategory("account","Account","Cuenta"),
+    SettingsCategory("torbox","BruniO + TorBox","BruniO + TorBox"),
     SettingsCategory("playback","Playback","Reproducción"),
     SettingsCategory("language","Language","Idioma"),
     SettingsCategory("appearance","Appearance","Apariencia"),

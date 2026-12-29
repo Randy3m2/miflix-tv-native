@@ -83,7 +83,7 @@ fun FriendsScreen(state: AppState) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     if(tab==0) {
                         val now=java.text.SimpleDateFormat("yyyy-MM-dd HH:mm",java.util.Locale.US).format(java.util.Date())
-                        TvFriendsHomeRP287(state,search,{search=it},showAllFriends,{showAllFriends=!showAllFriends},recommendationsPreview,previewsLoading,previewError,{person=it},{recommendations=true},
+                        TvFriendsHomeRP287(state,search,{search=it},recommendationsPreview,previewsLoading,previewError,{person=it},{recommendations=true},
                             {state.refreshFriendsTab();previewRevision++},{editSocial=true},{tab=3},state.calendarEvents.filter {eventLocal(it.starts)>=now}.minByOrNull {eventLocal(it.starts)})
                     } else Box(Modifier.fillMaxSize().padding(horizontal=TvLookRP286.margin)) {
                         if(tab==1 && state.session!=null) SharedMomentsContentRP23(state,close={},modifier=Modifier.fillMaxSize(),embedded=true)

@@ -32,7 +32,7 @@ internal fun AddonPrioritySettingsRP2(state:AppState,close:()->Unit) {
     val rows=state.orderedSourceAddonsRP2(language)
     if(state.nativePriorityRP295) {
         SettingsDialogRC103(tr("Fuentes activas","Active sources"),tr("Los demás complementos están pausados.","All other add-ons are paused."),close) {
-            SettingsHeadingRC103("1. BruniO Native · TorBox",tr("Primera prioridad · Instant Play","First priority · Instant Play"))
+            SettingsHeadingRC103("1. BruniO + TorBox",tr("Primera prioridad · Instant Play","First priority · Instant Play"))
             SettingsHeadingRC103("2. RenTV / Mandanguita",tr("Alternativa automática","Automatic fallback"))
         }
         return

@@ -62,29 +62,41 @@ internal fun EasyNavigationRP79(state:AppState,onMoveDown:()->Unit={}) {
             }
         }
     }
-    Row(Modifier.fillMaxWidth().heightIn(min=88.dp).background(Color.Black).padding(horizontal=24.dp,vertical=12.dp)
+    val home=remember {androidx.compose.ui.focus.FocusRequester()}
+    var inside by remember {mutableStateOf(false)}
+    HomeBackRP298(state.screen==Screen.HOME && !inside) {runCatching {home.requestFocus()}.getOrDefault(false)}
+    val live=state.screen==Screen.LIVE_TV
+    TvTypeRP286 {
+    Box(Modifier.fillMaxWidth().height(82.dp).background(Color.Black).onFocusChanged {inside=it.hasFocus}
         .onPreviewKeyEvent {event ->
             if(event.key==Key.DirectionDown) {
                 if(event.type==KeyEventType.KeyDown) runCatching {onMoveDown()}
                 true
             } else false
-        },verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-        if(LiteEdition.enabled) Text("BruniO Lite",color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Bold)
-        else EasyExitLogoRP80(state,onCountdown={exitReady=false;remaining=15;exit=true}) {exitReady=true;remaining=0;exit=true}
-        listOf(Screen.HOME to tr("Inicio","Home"),Screen.SEARCH to tr("🔍 Buscar","🔍 Search"),
-            Screen.MY_LIST to tr("Mi lista","My List")).forEach {(screen,label) ->
-            FocusButton(label,primary=state.screen==screen,horizontalPadding=16.dp) {state.screen=screen}
+        }.padding(start=TvLookRP286.margin-8.dp,end=TvLookRP286.margin-8.dp,top=12.dp)) {
+        Box(Modifier.align(Alignment.CenterStart)) {
+            if(LiteEdition.enabled) Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.miflix.native2.R.drawable.brunio_icon),"BruniO Lite",Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)))
+                Text("Lite",color=Color.White,fontSize=20.sp,fontWeight=FontWeight.SemiBold)
+            } else EasyExitLogoRP80(state,onCountdown={exitReady=false;remaining=15;exit=true}) {exitReady=true;remaining=0;exit=true}
         }
-        FocusButton(tr("TV en vivo","Live TV"),primary=state.screen==Screen.LIVE_TV && !state.easyMlbRP80 && state.liteSportsLeague.isBlank(),horizontalPadding=16.dp) {
-            state.liteSportsLeague="";state.easyMlbRP80=false;state.liveAutoEntryRP83=true;state.screen=Screen.LIVE_TV
+        Row(Modifier.align(Alignment.Center).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xFF17171A)).border(1.dp,Color.White.copy(alpha=.12f),androidx.compose.foundation.shape.CircleShape).padding(5.dp).focusGroup(),
+            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(3.dp)) {
+            EasyTabRP298(tr("Inicio","Home"),state.screen==Screen.HOME,Modifier.focusRequester(home)) {state.screen=Screen.HOME}
+            EasyTabRP298(tr("Buscar","Search"),state.screen==Screen.SEARCH) {state.screen=Screen.SEARCH}
+            EasyTabRP298(tr("Mi lista","My List"),state.screen==Screen.MY_LIST) {state.screen=Screen.MY_LIST}
+            EasyTabRP298(tr("TV en vivo","Live TV"),live && !state.easyMlbRP80 && state.liteSportsLeague.isBlank()) {
+                state.liteSportsLeague="";state.easyMlbRP80=false;state.liveAutoEntryRP83=true;state.screen=Screen.LIVE_TV
+            }
+            EasyTabRP298("MLB",live && state.easyMlbRP80 && state.liteSportsLeague!="NBA") {
+                com.miflix.native2.data.CrashReportRP135.stage("live/baseball/easy");state.liteSportsLeague=if(LiteEdition.enabled) "MLB" else "";state.easyMlbRP80=true;state.screen=Screen.LIVE_TV
+            }
+            if(LiteEdition.enabled) EasyTabRP298("NBA",live && state.liteSportsLeague=="NBA") {
+                state.liteSportsLeague="NBA";state.easyMlbRP80=true;state.screen=Screen.LIVE_TV
+            }
         }
-        FocusButton("MLB",primary=state.screen==Screen.LIVE_TV && state.easyMlbRP80 && state.liteSportsLeague!="NBA",horizontalPadding=16.dp) {
-            com.miflix.native2.data.CrashReportRP135.stage("live/baseball/easy");state.liteSportsLeague=if(LiteEdition.enabled) "MLB" else "";state.easyMlbRP80=true;state.screen=Screen.LIVE_TV
-        }
-        if(LiteEdition.enabled) FocusButton("NBA",primary=state.screen==Screen.LIVE_TV && state.liteSportsLeague=="NBA",horizontalPadding=12.dp) {
-            state.liteSportsLeague="NBA";state.easyMlbRP80=true;state.screen=Screen.LIVE_TV
-        }
-        if(LiteEdition.enabled) FocusButton("Ajustes",horizontalPadding=12.dp) {liteSettings=true}
+        if(LiteEdition.enabled) EasyTabRP298("Ajustes",false,Modifier.align(Alignment.CenterEnd)) {liteSettings=true}
+    }
     }
     if(exit && !LiteEdition.enabled) androidx.compose.ui.window.Dialog(onDismissRequest={exit=false}) {
         val stay=remember {androidx.compose.ui.focus.FocusRequester()}
@@ -96,6 +108,26 @@ internal fun EasyNavigationRP79(state:AppState,onMoveDown:()->Unit={}) {
             if(exitReady) FocusButton(tr("Desactivar modo fácil","Turn off Easy mode")) {exit=false;state.launch {state.setEasyModeRP79(false)}}
             else Text(tr("Podrás salir en ","You can exit in ")+"$remaining s",color=Color.White,fontSize=23.sp,fontWeight=tvHeadRP287)
         }
+    }
+}
+
+/** The main app's bar with larger words that are always readable. White is where the remote is, grey is the open page. */
+@Composable
+private fun EasyTabRP298(label:String,selected:Boolean,modifier:Modifier=Modifier,onClick:()->Unit) {
+    var focused by remember {mutableStateOf(false)}
+    val fill by androidx.compose.animation.animateColorAsState(if(focused) Color.White else Color.White.copy(alpha=if(selected) .18f else 0f),androidx.compose.animation.core.tween(130),label="easyTabFill")
+    Box(modifier.height(46.dp).onFocusChanged {focused=it.isFocused}.remoteRP286(null,onClick).background(fill,androidx.compose.foundation.shape.CircleShape).padding(horizontal=17.dp),contentAlignment=Alignment.Center) {
+        Text(label,color=if(focused) TvLookRP286.dark else Color.White,fontSize=19.sp,lineHeight=24.sp,fontWeight=FontWeight.SemiBold,maxLines=1,softWrap=false)
+    }
+}
+
+/** On the main page, Back first goes up to the bar. From there the app asks once more before closing. */
+@Composable
+internal fun HomeBackRP298(enabled:Boolean,toBar:()->Boolean) {
+    val mobile=LocalMobileBrunioRP133.current
+    val scope=rememberCoroutineScope()
+    BackHandler(enabled=enabled && !mobile) {
+        if(!toBar()) scope.launch {for(attempt in 0 until 8) {withFrameNanos {};if(toBar()) break}}
     }
 }
 

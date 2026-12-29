@@ -208,9 +208,10 @@ internal fun LocalCatalogFiltersRC100(state:AppState,key:String,rows:List<MediaS
 }
 
 @Composable
-internal fun LocalPlayerToolsRC100(state:AppState,request:PlayerRequest,player:Player,visible:Boolean,onPause:()->Unit) {
+internal fun LocalPlayerToolsRC100(state:AppState,request:PlayerRequest,player:Player,visible:Boolean,openedRP298:Int=0,onPause:()->Unit) {
     val extras=state.localExtras
     var show by remember(request.playbackId) {mutableStateOf(false)}
+    LaunchedEffect(openedRP298) {if(openedRP298>0) show=true}
     var tech by remember(request.playbackId) {mutableStateOf(false)}
     var clock by remember {mutableStateOf(android.os.SystemClock.elapsedRealtime())}
     LaunchedEffect(request.playbackId) {extras.playbackStarted(state.localExtrasScope())}

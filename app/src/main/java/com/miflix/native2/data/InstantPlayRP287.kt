@@ -40,6 +40,13 @@ internal object InstantPlayRP287 {
             .distinctBy {it.url}.take(1)
     }
 
+    fun canWarmTvLink(lowMemory:Boolean,availableBytes:Long,heapHeadroom:Long,unmetered:Boolean):Boolean =
+        !lowMemory && availableBytes>=64L*1024*1024 && heapHeadroom>=16L*1024*1024 && unmetered
+
+    // Two simultaneous video decoders are much more expensive than a URL lookup.
+    fun canPrebufferTvNext(lowRam:Boolean,lowMemory:Boolean,memoryClass:Int,availableBytes:Long,heapHeadroom:Long):Boolean =
+        !lowRam && !lowMemory && memoryClass>=256 && availableBytes>=256L*1024*1024 && heapHeadroom>=64L*1024*1024
+
     fun canPrebuffer(lowRam:Boolean,lowMemory:Boolean,memoryClass:Int,availableBytes:Long,heapHeadroom:Long,unmetered:Boolean):Boolean =
         !lowRam && !lowMemory && memoryClass>=192 && availableBytes>=160L*1024*1024 &&
             heapHeadroom>=48L*1024*1024 && unmetered

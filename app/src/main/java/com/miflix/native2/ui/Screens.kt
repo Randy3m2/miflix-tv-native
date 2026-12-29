@@ -2270,35 +2270,35 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         pauseSynopsis = false
         if(paused && !state.easyModeRP79) { delay(5000); if(!pauseInfoDismissed) pauseSynopsis = true }
     }
-    val nextPrebufferEligibleRP167=state.smartPrebufferEnabledRP167 && state.randomEpisodeCloud!=request.item.cloudId && state.queueEntries.isEmpty() && upcoming!=null && !request.live && request.item.type=="series" && state.autoplayNext && !ended && !paused && durationMs>180_000 && durationMs-positionMs in 1..35_000 && state.appForeground && state.watchParty==null && !LocalMobileBrunioRP133.current
-    var nextPrebufferAttemptedRP167 by remember(request.playbackId) {mutableStateOf(false)}
-    LaunchedEffect(nextPrebufferEligibleRP167,request.playbackId) {
-        if(!nextPrebufferEligibleRP167){if(!ended)state.stopNextPrebufferRP167(request.playbackId);return@LaunchedEffect}
-        if(nextPrebufferAttemptedRP167)return@LaunchedEffect
-        nextPrebufferAttemptedRP167=true
-        if(player.bufferedPosition-player.currentPosition<5000)return@LaunchedEffect
-        try {kotlinx.coroutines.withTimeoutOrNull(9000) {upcoming?.let {state.prepareNextPrebufferRP167(request,it) {player.playerError==null && player.bufferedPosition-player.currentPosition>=2000}}}} catch(e:kotlinx.coroutines.CancellationException){throw e} catch(_:OutOfMemoryError) {state.stopNextPrebufferRP167(request.playbackId)} catch(_:Exception) {state.stopNextPrebufferRP167(request.playbackId)}
-    }
-    DisposableEffect(request.playbackId) {onDispose {state.stopNextPrebufferRP167(request.playbackId)}}
-    // Warm a single next link after a stable buffer, independently of any decoder prebuffer.
-    val mobileNextEligible=(LocalMobileBrunioRP133.current || state.nativeSourceEnabled) && state.smartPrebufferEnabledRP167 &&
+    val mobileNextRP293=LocalMobileBrunioRP133.current
+    val nextContextRP293=state.smartPrebufferEnabledRP167 && !state.easyModeRP79 && !state.kidsMode &&
         state.appForeground && state.watchParty==null && state.queueEntries.isEmpty() &&
         state.randomEpisodeCloud!=request.item.cloudId && !request.live && request.item.type=="series" &&
-        request.momentEndMs<=0 && !ended && !paused && firstFrame && upcoming!=null &&
+        request.momentEndMs<=0 && firstFrame && upcoming!=null && !paused && !ended &&
+        (mobileNextRP293 || state.autoplayNext)
+    val nextEligibleRP293=nextContextRP293 &&
         com.miflix.native2.data.MobilePerformancePolicy.allowNextWindow(durationMs,positionMs,player.bufferedPosition)
-    var mobileNextAttempted by remember(request.playbackId) {mutableStateOf(false)}
-    LaunchedEffect(mobileNextEligible,request.playbackId,upcoming?.season,upcoming?.episode) {
-        if(!mobileNextEligible || mobileNextAttempted) return@LaunchedEffect
-        mobileNextAttempted=true
+    // Do not discard an already prepared handoff merely because the current episode ended.
+    LaunchedEffect(nextContextRP293,request.playbackId) {
+        if(!nextContextRP293 && !ended) state.stopNextPrebufferRP167(request.playbackId)
+    }
+    DisposableEffect(request.playbackId) {onDispose {state.stopNextPrebufferRP167(request.playbackId)}}
+    var nextAttemptedRP293 by remember(request.playbackId,upcoming?.season,upcoming?.episode) {mutableStateOf(false)}
+    LaunchedEffect(nextEligibleRP293,request.playbackId,upcoming?.season,upcoming?.episode) {
+        if(!nextEligibleRP293 || nextAttemptedRP293) return@LaunchedEffect
+        nextAttemptedRP293=true
         try {
-            kotlinx.coroutines.withTimeoutOrNull(28_000L) {
-                upcoming?.let {next->state.prepareMobileNextSource(request,next) {
+            kotlinx.coroutines.withTimeoutOrNull(if(mobileNextRP293) 28_000L else 55_000L) {
+                upcoming?.let {next->state.prepareNextSourceRP293(request,next,
+                    decoderWindow={player.duration-player.currentPosition in 8_000L..35_000L && player.bufferedPosition-player.currentPosition>=5_000L}
+                ) {
                     player.playerError==null && player.isPlaying &&
                         player.bufferedPosition-player.currentPosition>=2_000L
                 }}
             }
         } catch(e:kotlinx.coroutines.CancellationException) {throw e}
-        catch(_:Exception) { /* Ordinary playback remains available. */ }
+        catch(_:OutOfMemoryError) {state.stopNextPrebufferRP167(request.playbackId)}
+        catch(_:Exception) {state.stopNextPrebufferRP167(request.playbackId)}
     }
 
     val randomMode=!state.easyModeRP79 && state.randomEpisodeCloud==request.item.cloudId && request.item.type=="series"

@@ -1485,16 +1485,23 @@ class AppState(context: Context) {
         if(InstantPlayRP287.mobile(appContext.packageName))
             return MobilePerformancePolicy.snapshot(appContext)?.let(MobilePerformancePolicy::allowLinkWarmup)==true
         val network=appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager ?: return false
-        return !network.isActiveNetworkMetered
+        val am=appContext.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager ?: return false
+        val info=android.app.ActivityManager.MemoryInfo().also {am.getMemoryInfo(it)}
+        val heap=Runtime.getRuntime()
+        return InstantPlayRP287.canWarmTvLink(info.lowMemory,info.availMem,
+            heap.maxMemory()-(heap.totalMemory()-heap.freeMemory()),network.activeNetwork!=null && !network.isActiveNetworkMetered)
+    }
+    private suspend fun chooseWarmSourceRP293(item:MediaSummary,streams:List<StreamChoice>):StreamChoice? {
+        val device=kotlinx.coroutines.withContext(Dispatchers.IO) {DevicePlaybackRP290.capture(appContext)}
+        val bandwidth=if(adaptiveSource) androidx.media3.exoplayer.upstream.DefaultBandwidthMeter.getSingletonInstance(appContext).bitrateEstimate else 0L
+        val seconds=(details?.takeIf {it.summary.cloudId==item.cloudId}?.runtimeMinutes ?: 0)*60
+        return StreamOrdering.best(streams,audioLanguage,bandwidth,seconds,sourceProviderOrderRP2(),secondaryAudioLanguageRP62,nativeSizeAscendingRP77,nativeSpanishOnlyRP77,device::penalty)
     }
     private suspend fun warmNativeLinkRP292(item:MediaSummary,imdb:String,season:Int,episode:Int,streams:List<StreamChoice>,valid:()->Boolean):Boolean {
         val owner=session?.userId ?: return false
         if(!valid() || !nativeStore.enabled(owner) || !linkWarmupAllowedRP292()) return false
         val key=playbackCacheKey(item,imdb,season,episode)
-        val device=kotlinx.coroutines.withContext(Dispatchers.IO) {DevicePlaybackRP290.capture(appContext)}
-        val bandwidth=if(adaptiveSource) androidx.media3.exoplayer.upstream.DefaultBandwidthMeter.getSingletonInstance(appContext).bitrateEstimate else 0L
-        val seconds=(details?.takeIf {it.summary.cloudId==item.cloudId}?.runtimeMinutes ?: 0)*60
-        val chosen=StreamOrdering.best(streams,audioLanguage,bandwidth,seconds,sourceProviderOrderRP2(),secondaryAudioLanguageRP62,nativeSizeAscendingRP77,nativeSpanishOnlyRP77,device::penalty) ?: return false
+        val chosen=chooseWarmSourceRP293(item,streams) ?: return false
         if(!InstantPlayRP287.nativeWarmable(chosen)) return false
         fun current()=valid() && key==playbackCacheKey(item,imdb,season,episode) && linkWarmupAllowedRP292()
         if(!current()) return false
@@ -1504,7 +1511,7 @@ class AppState(context: Context) {
             true
         }==true
     }
-    internal suspend fun prepareMobileNextSource(current:PlayerRequest,next:EpisodeSummary,safe:()->Boolean) {
+    internal suspend fun prepareNextSourceRP293(current:PlayerRequest,next:EpisodeSummary,decoderWindow:()->Boolean,safe:()->Boolean) {
         if(current.live || current.item.type!="series" || current.momentEndMs>0 || easyModeRP79 || kidsMode || watchParty!=null) return
         val owner=localExtrasScope()
         fun valid()=owner==localExtrasScope() && smartPrebufferEnabledRP167 && appForeground &&
@@ -1521,36 +1528,49 @@ class AppState(context: Context) {
         val imdb=details?.takeIf {it.summary.cloudId==current.item.cloudId}?.imdbId ?: tmdb.details(current.item).imdbId ?: return
         if(!valid()) return
         val streams=resolveCachedSourcesRP90(current.item,imdb,next.season,next.episode)
-        if(valid() && streams.isNotEmpty()) warmNativeLinkRP292(current.item,imdb,next.season,next.episode,streams,::valid)
+        if(!valid() || streams.isEmpty()) return
+        val warmKey=playbackCacheKey(current.item,imdb,next.season,next.episode)
+        val chosen=chooseWarmSourceRP293(current.item,streams) ?: return
+        // Resolve one candidate first, on every regular device. TV can reuse this exact link
+        // for the optional second decoder; mobile and low-RAM TV use just the URL cache.
+        val resolved=if(InstantPlayRP287.nativeWarmable(chosen)) {
+            if(!valid() || !nativeStore.enabled(session?.userId)) return
+            withTimeoutOrNull(InstantPlayRP287.NATIVE_PREPARE_MS) {
+                nativeSources.materialize(chosen,nativeStore.token(session?.userId)) {
+                    valid() && warmKey==playbackCacheKey(current.item,imdb,next.season,next.episode)
+                }
+            } ?: return
+        } else chosen.takeIf(InstantPlayRP287::direct) ?: return
+        if(InstantPlayRP287.mobile(appContext.packageName) || !valid() || !autoplayNext || !tvNextDecoderAllowedRP293()) return
+        // Avoid simultaneous UHD decoding; link-only warming is still available at every resolution.
+        if(StreamOrdering.quality(current.stream) !in 1..1080 || StreamOrdering.quality(resolved) !in 1..1080) return
+        // Keep the secondary player's lifetime short, so it is fresh even after the autoplay countdown.
+        while(valid() && autoplayNext && !decoderWindow()) delay(500)
+        if(!valid() || !autoplayNext || !decoderWindow() || !tvNextDecoderAllowedRP293()) return
+        prepareNextPrebufferRP167(current,next,imdb,resolved,chosen.url) {valid() && autoplayNext && warmKey==playbackCacheKey(current.item,imdb,next.season,next.episode) && tvNextDecoderAllowedRP293()}
     }
-    internal suspend fun prepareNextPrebufferRP167(current:PlayerRequest,next:EpisodeSummary,safe:()->Boolean) {
-        if(!smartPrebufferEnabledRP167 || InstantPlayRP287.mobile(appContext.packageName) || easyModeRP79 || kidsMode || watchParty!=null || current.live || playerRequest?.playbackId!=current.playbackId)return
-        val memory=appContext.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager ?: return
-        if(memory.isLowRamDevice || memory.memoryClass<256)return
-        val runtime=Runtime.getRuntime();if(runtime.maxMemory()-(runtime.totalMemory()-runtime.freeMemory())<48L*1024*1024)return
-        val memoryInfo=android.app.ActivityManager.MemoryInfo();memory.getMemoryInfo(memoryInfo)
-        if(memoryInfo.lowMemory || memoryInfo.availMem<128L*1024*1024)return
-        val connectivity=appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
-        if(connectivity?.isActiveNetworkMetered!=false)return
-        val owner=localExtrasScope()
-        fun valid()=smartPrebufferEnabledRP167 && safe() && owner==localExtrasScope() && appForeground && watchParty==null && playerRequest?.playbackId==current.playbackId
-        val imdb=tmdb.details(current.item).imdbId ?: return
-        val streams=resolveCachedSourcesRP90(current.item,imdb,next.season,next.episode)
-        if(!valid())return
-        val chosen=StreamOrdering.best(streams,audioLanguage,0L,0,sourceProviderOrderRP2(),secondaryAudioLanguageRP62,nativeSizeAscendingRP77,nativeSpanishOnlyRP77) ?: return
-        if(chosen.nativeSource!=null || !chosen.url.startsWith("https://") && !chosen.url.startsWith("http://"))return
+    private fun tvNextDecoderAllowedRP293():Boolean {
+        val am=appContext.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager ?: return false
+        val info=android.app.ActivityManager.MemoryInfo().also {am.getMemoryInfo(it)}
+        val heap=Runtime.getRuntime()
+        return instantPrebufferAllowed() && InstantPlayRP287.canPrebufferTvNext(am.isLowRamDevice,info.lowMemory,am.memoryClass,info.availMem,
+            heap.maxMemory()-(heap.totalMemory()-heap.freeMemory()))
+    }
+    private suspend fun prepareNextPrebufferRP167(current:PlayerRequest,next:EpisodeSummary,imdb:String,chosen:StreamChoice,originalUrl:String,valid:()->Boolean) {
+        if(!valid() || !InstantPlayRP287.direct(chosen)) return
         discardPreparedVideoRP91()
         val request=PlayerRequest(current.item,chosen,next.season,next.episode,0L)
         val timing=com.miflix.native2.player.SubtitleTiming()
-        val player=createWarmPlaybackRP92(appContext,this,request,timing,::valid)
+        val player=createWarmPlaybackRP92(appContext,this,request,timing,valid)
         if(!valid()){player.release();return}
         player.volume=0f;player.playWhenReady=false
-        val entry=PreparedVideoRP91(warmIdentityRP91(current.item,imdb,next.season,next.episode),imdb,request,chosen.url,player,timing,android.os.SystemClock.elapsedRealtime())
+        val entry=PreparedVideoRP91(warmIdentityRP91(current.item,imdb,next.season,next.episode),imdb,request,originalUrl,player,timing,android.os.SystemClock.elapsedRealtime())
         preparedVideoRP91=entry;smartNextEntryRP167=entry;smartNextOriginRP167=current.playbackId
         val listener=object:androidx.media3.common.Player.Listener {override fun onPlayerError(error:androidx.media3.common.PlaybackException){if(preparedVideoRP91===entry)discardPreparedVideoRP91()}}
         entry.listener=listener;player.addListener(listener)
-        if(valid() && instantPrebufferAllowed()) player.prepare()
-        entry.expiryJob=appScope.launch {delay(55_000);if(preparedVideoRP91===entry)discardPreparedVideoRP91()}
+        if(!valid()) {discardPreparedVideoRP91();return}
+        try {player.prepare()} catch(e:Exception) {discardPreparedVideoRP91();throw e}
+        entry.expiryJob=appScope.launch {delay(WarmVideoPolicyRP91.TTL_MS);if(preparedVideoRP91===entry)discardPreparedVideoRP91()}
     }
     private var preparedVideoRP91:PreparedVideoRP91?=null
     private data class WarmRetryPlanRP92(
@@ -1736,7 +1756,6 @@ class AppState(context: Context) {
         return warmIdentityRP91(item,imdb,target.first,target.second)
     }
     internal suspend fun prefetchDetailsRP90(item:MediaSummary,identity:Any) {
-        if(!InstantPlayRP287.mobile(appContext.packageName)) delay(DetailsPrefetchRP90.DELAY_MS)
         if(BuildConfig.APPLICATION_ID.startsWith("com.brunio.mobile")) {
             val target=primaryEpisodeRP292(item) ?: return
             val owner=MobileDownloadsRP134.owner(appContext)

@@ -53,27 +53,27 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: RP292-${{ matrix.module }}-build-diagnostics
+          name: RP293-${{ matrix.module }}-build-diagnostics
           path: ${{ runner.temp }}/mobile-build.log
       - name: Upload preview APK
         if: matrix.module == 'mobile'
         uses: actions/upload-artifact@v4
         with:
-          name: BruniO-Mobile-RP292-Integrated-Preview
+          name: BruniO-Mobile-RP293-Integrated-Preview
           path: mobile/build/outputs/apk/debug/mobile-debug.apk
           if-no-files-found: error
       - name: Upload TV debug preview
         if: matrix.module == 'app'
         uses: actions/upload-artifact@v4
         with:
-          name: BruniO-TV-RP292-Integrated-Preview
+          name: BruniO-TV-RP293-Integrated-Preview
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
       - name: Upload Lite debug preview
         if: matrix.module == 'lite'
         uses: actions/upload-artifact@v4
         with:
-          name: BruniO-Lite-RP292-Validation
+          name: BruniO-Lite-RP293-Validation
           path: lite/build/outputs/apk/debug/lite-debug.apk
           if-no-files-found: error
       - name: Restore existing release signing key if configured
@@ -102,7 +102,7 @@ jobs:
         if: matrix.module == 'mobile' && steps.signing.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: BruniO-Mobile-RP292-Integrated-Signed
+          name: BruniO-Mobile-RP293-Integrated-Signed
           path: BruniO-Mobile.apk
           if-no-files-found: error
       - name: Remove temporary signing key

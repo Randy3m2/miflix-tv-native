@@ -67,6 +67,15 @@ class InstantPlayRP287Test {
         assertFalse(InstantPlayRP287.canPrebuffer(false,false,128,200*mib,60*mib,true))
         assertFalse(InstantPlayRP287.canPrebuffer(false,false,256,200*mib,60*mib,false))
     }
+    @Test fun tvCanWarmLinksWithoutEnoughMemoryForTwoDecoders() {
+        val mib=1024L*1024
+        assertTrue(InstantPlayRP287.canWarmTvLink(false,96*mib,24*mib,true))
+        assertFalse(InstantPlayRP287.canWarmTvLink(true,96*mib,24*mib,true))
+        assertFalse(InstantPlayRP287.canWarmTvLink(false,96*mib,24*mib,false))
+        assertFalse(InstantPlayRP287.canPrebufferTvNext(true,false,256,300*mib,80*mib))
+        assertFalse(InstantPlayRP287.canPrebufferTvNext(false,false,256,200*mib,80*mib))
+        assertTrue(InstantPlayRP287.canPrebufferTvNext(false,false,256,300*mib,80*mib))
+    }
     @Test fun startupTraceMeasuresStagesWithoutOverwritingFirstFrame() {
         val trace=InstantPlayTraceRP287(1000)
         trace.sourcesReady(1300);trace.linkReady(1600,true);trace.playerReady(2000);trace.retry()

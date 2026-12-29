@@ -29,7 +29,7 @@ create policy fixture_events_send on public.rp1_miflix_party_events for insert t
 grant select on public.rp1_miflix_watch_parties,public.rp1_miflix_party_members to authenticated;
 grant insert on public.rp1_miflix_party_events to authenticated;
 
-\ir ../optional_sql/brunio_windows_party_member_controls.sql
+\ir ../supabase/optional-sql/brunio_windows_party_member_controls.sql
 
 insert into public.brunio_rp1_actors values
   ('10000000-0000-0000-0000-000000000001'),

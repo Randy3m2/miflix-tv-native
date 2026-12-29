@@ -3,7 +3,7 @@ name: BruniO Party moderation PostgreSQL tests
 on:
   pull_request:
     paths:
-      - 'optional_sql/brunio_windows_party_member_controls.sql'
+      - 'supabase/optional-sql/brunio_windows_party_member_controls.sql'
       - 'verification/WindowsPartyModerationTest.sql'
       - '.github/workflows/brunio-party-moderation-check.yml'
 

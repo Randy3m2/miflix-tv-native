@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('fs'),assert=require('assert'),path=require('path');
-const base='app/src/main/java/com/miflix/native2/',read=p=>fs.readFileSync(p,'utf8');
+const base='android-shared/src/main/java/com/miflix/native2/',read=p=>fs.readFileSync(p,'utf8');
 const state=read(base+'ui/AppState.kt'),screens=read(base+'ui/Screens.kt'),sheet=read(base+'ui/PartyPresentation.kt');
 assert.equal((state.match(/social\.requests\(s\)/g)||[]).length,1,'incoming requests must remain manual-only');
 assert(read(base+'data/SocialRepository.kt').includes('rpc/brunio_presence_event'));
@@ -19,6 +19,6 @@ const policy=read(base+'data/PartySourcePolicy.kt');assert(!policy.includes('str
 const hero=read(base+'ui/BrowseHero.kt');assert(hero.includes('.height(height)'));assert(hero.includes('delay(350)'));assert(hero.includes('delay(650)'));
 const rails=read(base+'ui/CinematicBrowsing.kt');assert(rails.includes('delay(3000)'));assert(rails.includes('if(!pinned) Column'));
 assert(read(base+'ui/SmoothRowFocus.kt').includes('VerticalRepeatGate()'));
-for(const name of ['model/Models.kt','data/SupabaseRepository.kt','data/SocialRepository.kt','data/PartySourcePolicy.kt','data/TmdbRepository.kt','ui/AppState.kt','ui/Screens.kt','ui/QueueCalendar.kt','ui/PartyPresentation.kt','ui/PlaybackTools.kt','ui/BrowseHero.kt','ui/CinematicBrowsing.kt','ui/Components.kt','ui/SmoothRowFocus.kt','ui/SocialScreens.kt','ui/UpdateNotes.kt']) assert.equal(read(base+name),read('main/java/com/miflix/native2/'+name),name);
+for(const name of ['model/Models.kt','data/SupabaseRepository.kt','data/SocialRepository.kt','data/PartySourcePolicy.kt','data/TmdbRepository.kt','ui/AppState.kt','ui/Screens.kt','ui/QueueCalendar.kt','ui/PartyPresentation.kt','ui/PlaybackTools.kt','ui/BrowseHero.kt','ui/CinematicBrowsing.kt','ui/Components.kt','ui/SmoothRowFocus.kt','ui/SocialScreens.kt','ui/UpdateNotes.kt']) assert(fs.existsSync('android-shared/src/main/java/com/miflix/native2/'+name), 'Missing canonical shared source');
 assert(read('app/build.gradle').includes("versionName '2.0.0-rc98'"));
-console.log('PASS: RC63 UI/source wiring, manual requests, throttles, metadata privacy, bounded logo preview, 3-second expansion, mirrored sources, version');
+console.log('PASS: RC63 UI/source wiring, manual requests, throttles, metadata privacy, bounded logo preview, 3-second expansion, canonical shared source, version');

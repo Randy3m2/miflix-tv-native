@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const read=p=>fs.readFileSync('app/src/main/'+p,'utf8');
+const read=p=>fs.readFileSync('android-shared/src/main/'+p,'utf8');
 const youtube=read('assets/discovery_youtube.html');
 const script=youtube.match(/<script>([\s\S]*?)<\/script>/)[1];
 let tick,events=[],state=1,paused=0;

@@ -5,7 +5,10 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - 'app/src/**'
+      - 'mobile/src/**'
+      - 'android-shared/src/**'
+      - 'settings.gradle'
+      - 'build.gradle'
       - 'mobile/build.gradle'
       - '.github/workflows/build-brunio-mobile-apk.yml'
   push:
@@ -53,7 +56,7 @@ jobs:
           names=['MIFLIX_SIGNING_KEYSTORE_BASE64','MIFLIX_SIGNING_STORE_PASSWORD','MIFLIX_SIGNING_KEY_ALIAS','MIFLIX_SIGNING_KEY_PASSWORD']
           missing=[name for name in names if not os.environ.get(name)]
           if missing:
-              raise SystemExit('Configure these repository Actions secrets first: '+', '.join(missing)+'. See RC17_SETUP.md.')
+              raise SystemExit('Configure these repository Actions secrets first: '+', '.join(missing)+'. See documentation/guides/RC17_SETUP.md.')
           path=pathlib.Path(os.environ['RUNNER_TEMP'])/'brunio-signing.p12'
           path.write_bytes(base64.b64decode(os.environ[names[0]],validate=True))
           path.chmod(0o600)
@@ -99,8 +102,29 @@ jobs:
             ${{ steps.prepare.outputs.apk }}
             update.json
 
+      - name: Detect version bump before publishing
+        id: release_gate
+        shell: bash
+        env:
+          PREVIOUS_SHA: ${{ github.event.before }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          publish=false
+          if [[ "$EVENT_NAME" == workflow_dispatch ]]; then
+            publish=true
+          elif [[ "$EVENT_NAME" == push ]]; then
+            git fetch --no-tags --depth=1 origin "$PREVIOUS_SHA"
+            previous="$(git show "$PREVIOUS_SHA:mobile/build.gradle" 2>/dev/null || git show "$PREVIOUS_SHA:mobile/build.gradle")"
+            old_code="$(printf '%s\n' "$previous" | sed -nE 's/^[[:space:]]*versionCode[[:space:]]+([0-9]+).*/\1/p')"
+            new_code="$(sed -nE 's/^[[:space:]]*versionCode[[:space:]]+([0-9]+).*/\1/p' mobile/build.gradle)"
+            test -n "$old_code" && test -n "$new_code"
+            if (( new_code > old_code )); then publish=true; fi
+          fi
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+
       - name: Publish versioned release
-        if: ${{ github.ref == 'refs/heads/main' }}
+        if: ${{ github.ref == 'refs/heads/main' && steps.release_gate.outputs.publish == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_VERSION: ${{ steps.prepare.outputs.version }}
@@ -111,7 +135,7 @@ jobs:
           gh release upload "$TAG" "${RELEASE_APK}" update.json --clobber
 
       - name: Update permanent latest channel
-        if: ${{ github.ref == 'refs/heads/main' }}
+        if: ${{ github.ref == 'refs/heads/main' && steps.release_gate.outputs.publish == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_VERSION: ${{ steps.prepare.outputs.version }}

@@ -1,7 +1,7 @@
 """Static integration guards, not an Android compile or UI test. Run from patch/repository root."""
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
-u=root/'app/src/main/java/com/miflix/native2/ui'
+u=root/'android-shared/src/main/java/com/miflix/native2/ui'
 s=(u/'AppState.kt').read_text();app=(u/'MiFlixNativeApp.kt').read_text()
 controls=(u/'PlayerControls.kt').read_text();screens=(u/'Screens.kt').read_text();ui=(u/'EasyModeRP79.kt').read_text()
 def require(value,message):
@@ -32,5 +32,5 @@ require('Screen.FRIENDS' not in ui and 'Screen.SETTINGS' not in ui,'advanced nav
 require('saveEasySnapshotRP79()' in s.split('progress[req.item.cloudId] = row',1)[1][:100],'local progress snapshot missing')
 require('cloud.' not in s.split('private fun saveEasySnapshotRP79()',1)[1].split('suspend fun setEasyModeRP79',1)[0],'local snapshot must not write cloud')
 require('if(saved.updatedAt>(progress[key]?.updatedAt ?: 0L))' in s,'older local progress must not replace newer cloud progress')
-require('versionCode 22183' in (root/'app/build.gradle').read_text(),'wrong build version')
+require('versionCode 22183' in (root/'tv/build.gradle').read_text(),'wrong build version')
 print('PASS: static wiring for routing, social/background gates, cache isolation, basic controls and local progress')

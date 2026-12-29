@@ -1,11 +1,11 @@
 'use strict';
 const fs=require('fs'),assert=require('assert');
-const root='app/src/main/java/com/miflix/native2/';const read=p=>fs.readFileSync(root+p,'utf8');
+const root='android-shared/src/main/java/com/miflix/native2/';const read=p=>fs.readFileSync(root+p,'utf8');
 const remote=read('ui/LidomYoutubePlayer.kt'),home=read('ui/Screens.kt'),stats=read('data/LocalCinemaStats.kt'),hub=read('ui/CinemaHub.kt');
 assert(remote.includes('val frame=android.widget.FrameLayout(c)'));
 assert(remote.includes('MATCH_PARENT,android.view.ViewGroup.LayoutParams.MATCH_PARENT'));
 assert(remote.includes('LAYER_TYPE_HARDWARE'));assert(remote.includes('remoteController else Modifier'));
-const html=fs.readFileSync('app/src/main/assets/discovery_youtube.html','utf8');
+const html=fs.readFileSync('android-shared/src/main/assets/discovery_youtube.html','utf8');
 assert(html.includes("width:'100%',height:'100%'"));assert(html.includes('player.setSize(window.innerWidth,window.innerHeight)'));assert(html.includes('position:fixed;inset:0'));
 const mood=read('ui/DiscoveryHome.kt');
 for(const value of ['christmas','happy','sad','documentary','marathon','background','twist','cozy','romantic','adrenaline','mindbending','family','nostalgia']) assert(mood.includes('"'+value+'"'));
@@ -24,5 +24,5 @@ const order=read('data/StreamOrdering.kt');assert(order.indexOf('if(spanish) lan
 assert(read('ui/CinemaJourneys.kt').includes('state.episodeWatched'));assert(read('ui/CinemaJourneys.kt').includes('state.saveCinemaJourney(name)'));
 assert(read('ui/TasteTuning.kt').includes('not analysis of those qualities in the video'));
 assert(read('data/TmdbRepository.kt').includes('val gate=Semaphore(3)'));
-for(const file of ['data/AdaptiveSourcePolicy.java','data/MovieNightPolicy.java','data/TrailerRemotePolicy.java','data/TasteQuery.java','data/LocalCinemaStats.kt','data/StreamOrdering.kt','data/TmdbRepository.kt','model/Models.kt','ui/LidomYoutubePlayer.kt','ui/DiscoveryHome.kt','ui/HomeOrder.kt','ui/CinemaHub.kt','ui/CinemaJourneys.kt','ui/TasteTuning.kt','ui/AppState.kt','ui/Screens.kt','ui/CinematicBrowsing.kt','ui/UpdateNotes.kt']) assert.equal(read(file),fs.readFileSync('main/java/com/miflix/native2/'+file,'utf8'),file);
-console.log('PASS: video sizing/remote wiring, mood design, reordered focus shelves, local bounded stats, manual comparisons, private local ballots, audio-before-bandwidth policy, curated progress and mirrored sources');
+for(const file of ['data/AdaptiveSourcePolicy.java','data/MovieNightPolicy.java','data/TrailerRemotePolicy.java','data/TasteQuery.java','data/LocalCinemaStats.kt','data/StreamOrdering.kt','data/TmdbRepository.kt','model/Models.kt','ui/LidomYoutubePlayer.kt','ui/DiscoveryHome.kt','ui/HomeOrder.kt','ui/CinemaHub.kt','ui/CinemaJourneys.kt','ui/TasteTuning.kt','ui/AppState.kt','ui/Screens.kt','ui/CinematicBrowsing.kt','ui/UpdateNotes.kt']) assert(fs.existsSync('android-shared/src/main/java/com/miflix/native2/'+file), 'Missing canonical shared source');
+console.log('PASS: video sizing/remote wiring, mood design, reordered focus shelves, local bounded stats, manual comparisons, private local ballots, audio-before-bandwidth policy, curated progress and canonical shared source');

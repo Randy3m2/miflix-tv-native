@@ -5,12 +5,20 @@ name: BruniO Desktop integration candidate
 on:
   pull_request:
     paths:
-      - 'desktop/brunio-desktop2/**'
+      - 'pc/brunio-desktop2/**'
+      - 'pc/brunio-pc/**'
+      - 'android-shared/src/main/assets/**'
+      - 'android-shared/src/main/res/**'
+      - 'documentation/attribution/PROFILE_AVATAR_SOURCES.json'
       - '.github/workflows/brunio-desktop2-preview.yml'
   push:
     branches: [main]
     paths:
-      - 'desktop/brunio-desktop2/**'
+      - 'pc/brunio-desktop2/**'
+      - 'pc/brunio-pc/**'
+      - 'android-shared/src/main/assets/**'
+      - 'android-shared/src/main/res/**'
+      - 'documentation/attribution/PROFILE_AVATAR_SOURCES.json'
       - '.github/workflows/brunio-desktop2-preview.yml'
   workflow_dispatch:
 
@@ -88,7 +96,7 @@ jobs:
         shell: pwsh
         run: |
           git lfs install
-          python desktop/brunio-desktop2/tools/prepare_nuvio.py --output _brunio_desktop2_build
+          python pc/brunio-desktop2/tools/prepare_nuvio.py --output _brunio_desktop2_build
           if ($LASTEXITCODE -ne 0) { throw 'Could not pin or patch Nuvio upstream' }
           $runtime="_brunio_desktop2_build/composeApp/src/desktopMain/native/windows/runtime/libmpv-2.dll"
           if (!(Test-Path $runtime)) { throw 'Missing Windows libmpv runtime' }

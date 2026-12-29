@@ -17,7 +17,7 @@ insert into rp1_miflix_presence values
  ('33333333-3333-4333-8333-333333333333','FOREIGN','tmdb:movie:3',0,0,'tv:c',now()+interval '1 hour',now()),
  ('44444444-4444-4444-8444-444444444444','OLD','tmdb:movie:4',0,0,'tv:d',now()-interval '1 hour',now()),
  ('55555555-5555-4555-8555-555555555555','PHONE','tmdb:movie:5',0,0,'mobile:e',now()+interval '1 hour',now());`);
-const sql=fs.readFileSync(new URL('../../supabase_now_playing_rp162.sql',import.meta.url),'utf8');
+const sql=fs.readFileSync(new URL('../../supabase/manual-sql/supabase_now_playing_rp162.sql',import.meta.url),'utf8');
 await db.exec(sql);await db.exec(sql);
 await db.exec("set request.jwt.claim.sub='11111111-1111-4111-8111-111111111111';set role authenticated");
 let rows=(await db.query('select * from public.brunio_now_playing_rp162()')).rows;

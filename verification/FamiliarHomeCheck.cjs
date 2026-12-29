@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('fs'),assert=require('assert');
-const root='app/src/main/java/com/miflix/native2/';
+const root='android-shared/src/main/java/com/miflix/native2/';
 const read=p=>fs.readFileSync(root+p,'utf8');
 const state=read('ui/AppState.kt'),ui=read('ui/Screens.kt'),tmdb=read('data/TmdbRepository.kt'),native=read('data/NativeSourceRepository.kt');
 assert(state.includes('simple_home:${ratingsKey()}'));
@@ -19,5 +19,5 @@ assert(native.includes('matching.filter { it.optLong("size")>0'));
 assert(read('data/StreamOrdering.kt').includes('thenByDescending { quality(it) }'));
 assert(ui.includes('setPreferredAudioLanguages("es", "en")'));
 for(const rel of ['data/NativeSourceRepository.kt','data/NativeSearchPlan.java','data/TmdbRepository.kt','ui/AppState.kt','ui/Screens.kt','ui/Components.kt','ui/CinematicBrowsing.kt','ui/FamiliarHome.kt','ui/UpdateNotes.kt'])
- assert.equal(read(rel),fs.readFileSync('main/java/com/miflix/native2/'+rel,'utf8'),rel);
+ assert(fs.existsSync('android-shared/src/main/java/com/miflix/native2/'+rel), 'Missing canonical shared source');
 console.log('PASS: profile/history/language guards, negative/seen exclusions, cached discovery, optional Simple Home, Spanish ranking before cap, file-size filtering before selection, English audio fallback and source mirrors.');

@@ -1,7 +1,7 @@
 """Integration checks; no Android runtime or live TorBox credentials required."""
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
-u=root/'app/src/main/java/com/miflix/native2/ui';d=root/'app/src/main/java/com/miflix/native2/data'
+u=root/'android-shared/src/main/java/com/miflix/native2/ui';d=root/'android-shared/src/main/java/com/miflix/native2/data'
 s=(u/'Screens.kt').read_text();settings=(u/'NativeSourcesSettings.kt').read_text();qr=(u/'TorBoxKeyQrRP76.kt').read_text();store=(d/'NativeSourceStore.kt').read_text();server=(d/'TorBoxKeyServerRP76.java').read_text()
 assert 'TorBoxSetupRP75(state)' not in s and 'offerTorBoxRP75' not in s
 assert 'if(showTasteSetup && !state.kidsMode) TasteOnboardingRC102' in s

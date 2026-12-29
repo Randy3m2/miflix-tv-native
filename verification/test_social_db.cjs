@@ -3,14 +3,14 @@ const A='11111111-1111-4111-8111-111111111111',B='22222222-2222-4222-8222-222222
 (async()=>{
 const db=new PGlite();await db.exec(`create role authenticated;create role anon;create role service_role bypassrls;create schema auth;create table auth.users(id uuid primary key);insert into auth.users values('${A}'),('${B}'),('${C}');create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;grant usage on schema public,auth to authenticated;grant execute on function auth.uid() to authenticated;`);
 // Start from the actual Beta schema, then upgrade: this is the reported failure case.
-await db.exec(fs.readFileSync('SUPABASE_WATCH_PARTY.sql','utf8'));
+await db.exec(fs.readFileSync('supabase/manual-sql/SUPABASE_WATCH_PARTY.sql','utf8'));
 await db.exec(`insert into public.miflix_watch_parties(room_code,host_user_id,cloud_id,media_type)values('123456','${A}','tmdb:movie:99','movie');`);
-await db.exec(fs.readFileSync('supabase_watch_party_repair.sql','utf8'));
-await db.exec(fs.readFileSync('supabase_social_setup.sql','utf8'));
+await db.exec(fs.readFileSync('supabase/manual-sql/supabase_watch_party_repair.sql','utf8'));
+await db.exec(fs.readFileSync('supabase/manual-sql/supabase_social_setup.sql','utf8'));
 // Repeat migration to confirm safe reruns.
-await db.exec(fs.readFileSync('supabase_social_setup.sql','utf8'));
-await db.exec(fs.readFileSync('supabase_final_upgrade.sql','utf8'));
-await db.exec(fs.readFileSync('supabase_final_upgrade.sql','utf8'));
+await db.exec(fs.readFileSync('supabase/manual-sql/supabase_social_setup.sql','utf8'));
+await db.exec(fs.readFileSync('supabase/manual-sql/supabase_final_upgrade.sql','utf8'));
+await db.exec(fs.readFileSync('supabase/manual-sql/supabase_final_upgrade.sql','utf8'));
 const legacy=(await db.query('select state from miflix_watch_parties')).rows[0].state;assert.equal(legacy.cloudId,'tmdb:movie:99');
 async function as(uid){await db.exec(`reset role;set role authenticated;select set_config('request.jwt.claim.sub','${uid}',false);`)}
 async function denied(sql){let bad=false;try{await db.exec(sql)}catch{bad=true}assert(bad,'Expected RLS/constraint rejection: '+sql)}

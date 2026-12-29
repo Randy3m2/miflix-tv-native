@@ -1,5 +1,5 @@
 const fs=require('fs'),assert=require('assert');
-const root='app/src/main/java/com/miflix/native2/';
+const root='android-shared/src/main/java/com/miflix/native2/';
 const read=f=>fs.readFileSync(root+f,'utf8');
 const state=read('ui/AppState.kt'),screen=read('ui/Screens.kt');
 const same=state.slice(state.indexOf('if(current!=null && current.item.cloudId==remote.cloudId'),state.indexOf('if(remote.cloudId.isBlank()) return',state.indexOf('suspend fun switchToPartyState')));
@@ -16,5 +16,5 @@ const party=repo.slice(repo.indexOf('private fun partyStateJson'));
 for(const f of ['title','overview','poster','logo','sourceName','sourceKey','shareStream','hostOnlyControls'])assert(party.includes('p.'+f));
 assert(read('ui/SmoothRowFocus.kt').includes('VerticalRepeatGate()'));assert(read('data/HorizontalRepeatGate.java').includes('HoldMotionPolicy.interval(false,scrolling'));
 assert(read('ui/Components.kt').includes('Brush.verticalGradient(listOf(Color.Black.copy(alpha=.8f)'));
-assert(fs.readFileSync('app/build.gradle','utf8').includes("versionName '2.0.0-rc98'"));
+assert(fs.readFileSync('tv/build.gradle','utf8').includes("versionName '2.0.0-rc98'"));
 console.log('PASS: manual party return, snapshot extrapolation, bounded drift correction, pause alignment, notice/state matching, bounded live fallback, progress/party serializer separation, navigation and version');

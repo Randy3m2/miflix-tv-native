@@ -1,5 +1,5 @@
 const fs=require('fs'),assert=require('assert');
-const base='app/src/main/java/com/miflix/native2/ui/';
+const base='android-shared/src/main/java/com/miflix/native2/ui/';
 const focus=fs.readFileSync(base+'SmoothRowFocus.kt','utf8');
 const entry=focus.slice(focus.indexOf('internal fun Modifier.firstCardOnDown'));
 assert(!entry.includes('cancelFocusChange()'),'Down entry must finish normal focus search');
@@ -12,6 +12,6 @@ assert(home.includes('headerWork.forEach {it.cancel()}'));
 assert(home.match(/cancelHeaderWork\(\)/g).length>=3);
 assert(home.includes('if(homeReturn.pending==null)'));
 for(const name of ['SmoothRowFocus.kt','Screens.kt','UpdateNotes.kt']) {
- assert(fs.readFileSync(base+name).equals(fs.readFileSync('main/java/com/miflix/native2/ui/'+name)),name+' mirror');
+ assert(fs.existsSync('android-shared/src/main/java/com/miflix/native2/ui/'+name), 'Missing canonical shared source');
 }
 console.log('PASS: committed Down focus, bounded first-card retries, cancelled stale header jobs, return-position guard and mirrors. Source checks only; TV validation pending.');

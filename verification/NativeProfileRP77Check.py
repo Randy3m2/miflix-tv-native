@@ -1,6 +1,6 @@
 """Source wiring checks, not an Android runtime test."""
 from pathlib import Path
-r=Path(__file__).resolve().parents[1]/'app/src/main/java/com/miflix/native2'
+r=Path(__file__).resolve().parents[1]/'android-shared/src/main/java/com/miflix/native2'
 s=(r/'ui/AppState.kt').read_text();settings=(r/'ui/NativeSourcesSettings.kt').read_text();repo=(r/'data/NativeSourceRepository.kt').read_text();ordering=(r/'data/StreamOrdering.kt').read_text()
 assert 'profileAudioKeyRP77()="audio_rp77:${localExtrasScope()}"' in s
 assert 'putString("audio",audio)' not in s

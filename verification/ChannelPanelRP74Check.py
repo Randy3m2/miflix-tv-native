@@ -3,7 +3,7 @@ from pathlib import Path
 import re
 from types import SimpleNamespace as NS
 root=Path(__file__).resolve().parents[1]
-ui=root/'app/src/main/java/com/miflix/native2/ui'
+ui=root/'android-shared/src/main/java/com/miflix/native2/ui'
 s=(ui/'Screens.kt').read_text();b=(ui/'LiveChannelBrowserRP34.kt').read_text()
 # Evaluate the actual Kotlin navigation guard with equivalent Python booleans.
 guard=re.search(r'else if\((request.live[^\n]*\(firstFrame \|\| hadPlaybackError\)[\s\S]*?)\) \{\n            if\(event.type',s).group(1)

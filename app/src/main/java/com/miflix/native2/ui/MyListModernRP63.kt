@@ -93,10 +93,21 @@ internal fun ModernMyListScreenRP63(state:AppState,onBack:()->Unit) {
     val movieMore=page.moreMovies || pending.any {it.startsWith("tmdb:movie:")}
     val grid=rememberLazyGridState()
     LaunchedEffect(owner,order,filterSignature) {grid.scrollToItem(0)}
+    if(TvSkinRP287.on && !gridMode) {
+        BrowseReturnScope("mylist:$owner") {
+            TvMyListRP287(state,owner,TvListStateRP287(rows.first,rows.second,visible,ids.size,state.myListLoading,state.myListMessage,state.favoritesSyncMessageRP164,
+                if(ids.isEmpty()) tr("Guarda tus próximos favoritos aquí.","Save your next favorites here.") else tr("No hay títulos con estos filtros.","No titles match these filters."),
+                nextSeries.takeIf {seriesMore},nextMovies.takeIf {movieMore}),order,
+                listOf("last_added" to tr("Recientes","Newest added"),"oldest" to tr("Más antiguos","Oldest added"),"alphabetical" to "A–Z"),{order=it},prefs!=null && filtered.size!=titles.size,
+                if(state.localExtras.enabled("filters")) {{filters=true}} else null,
+                onTrakt={state.launch {state.traktImport();state.refreshFavoritesRP164()}},onRefresh={state.launch {state.refreshFavoritesRP164()}},onRetry={state.launch {state.loadMyListPage(owner,requested)}})
+        }
+        return
+    }
     BrowseReturnScope("mylist:$owner:$order") {
         AppShell(state,Screen.MY_LIST,{state.screen=it}) {
             Column(Modifier.fillMaxSize().padding(top=6.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                Row(Modifier.fillMaxWidth().padding(horizontal=34.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal=tvMarginRP286(34.dp)),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
                     Column(Modifier.weight(1f)) {
                         Text(tr("Mi lista","My List"),color=Color.White,fontSize=29.sp,fontWeight=FontWeight.Bold)
                         Text(state.activeProfile.name+" · ${visible.size} / ${ids.size} "+tr("títulos","titles"),color=Muted,fontSize=12.sp)
@@ -104,7 +115,7 @@ internal fun ModernMyListScreenRP63(state:AppState,onBack:()->Unit) {
                     MyListAction("Trakt",onClick={state.launch {state.traktImport();state.refreshFavoritesRP164()}})
                     if(state.localExtras.enabled("filters")) MyListAction(tr("Filtros","Filters"),onClick={filters=true})
                 }
-                Row(Modifier.fillMaxWidth().padding(horizontal=34.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal=tvMarginRP286(34.dp)),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     listOf(
                         "last_added" to tr("Recientes","Newest added"),
                         "oldest" to tr("Más antiguos","Oldest added"),
@@ -121,7 +132,7 @@ internal fun ModernMyListScreenRP63(state:AppState,onBack:()->Unit) {
                     val posterHeight=cellWidth*1.5f
                     val initialLoading=state.myListLoading
                     LazyVerticalGrid(GridCells.Fixed(7),state=grid,modifier=Modifier.fillMaxSize().smoothVerticalDpad {!grid.isScrollInProgress},
-                        horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(horizontal=if(gridMode) 4.dp else 34.dp,vertical=6.dp)) {
+                        horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(horizontal=if(TvSkinRP287.on) 48.dp else if(gridMode) 4.dp else 34.dp,vertical=6.dp)) {
                         if(!gridMode) {
                             if(rows.first.isNotEmpty()) item(key="mylist-series",span={GridItemSpan(maxLineSpan)}) {
                                 ContentCarouselRow(state,"mylist:$owner:$order:series",tr("Series","Series"),rows.first,
@@ -175,6 +186,7 @@ internal fun ModernMyListScreenRP63(state:AppState,onBack:()->Unit) {
 
 @Composable
 private fun MyListAction(label: String, selected: Boolean=false, onClick: () -> Unit) {
+    if(TvSkinRP287.on) {TvTextTabRP287(label,selected,onClick=onClick);return}
     var focused by remember { mutableStateOf(false) }
     val shape=RoundedCornerShape(9.dp)
     val fill=when {
@@ -195,6 +207,7 @@ private fun MyListAction(label: String, selected: Boolean=false, onClick: () -> 
 @Composable
 private fun MyListCardRP65(item:MediaSummary,posterHeight:androidx.compose.ui.unit.Dp,
     modifier:Modifier=Modifier,progress:Double?,onLongClick:()->Unit,onClick:()->Unit) {
+    if(TvSkinRP287.on) {TvPosterRP287(item,modifier,progress,onHold=onLongClick,onClick=onClick);return}
     var focused by remember(item.cloudId) {mutableStateOf(false)}
     val preview=LocalBrowsePreview.current
     val scale by androidx.compose.animation.core.animateFloatAsState(
@@ -204,7 +217,7 @@ private fun MyListCardRP65(item:MediaSummary,posterHeight:androidx.compose.ui.un
         .contentFocusBorder(18.dp)
         .onFocusChanged {focused=it.isFocused;if(it.isFocused) preview?.invoke(item)}
         .tvPlaybackClick(onClick,onLongClick).clickable(onClick=onClick)
-        .clip(RoundedCornerShape(18.dp)).background(Color(0xFF1A1A1A))) {
+        .clip(RoundedCornerShape(18.dp)).background(tvSurfaceRP287(Color(0xFF1A1A1A)))) {
         LoadingArtworkRP58(item.poster ?: item.backdrop,item.title,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
         Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(
             0f to Color.Transparent,.52f to Color.Transparent,1f to Color(0xDB000000))))

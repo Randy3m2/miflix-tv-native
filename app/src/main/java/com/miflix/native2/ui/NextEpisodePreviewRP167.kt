@@ -27,7 +27,7 @@ import com.miflix.native2.model.EpisodeSummary
  if(LocalMobileBrunioRP133.current) {MobileNextRP279(next,poster,seconds,autoplay,modifier,play,episodes,dismiss);return}
  val playNextFocus=remember { FocusRequester() }
  val shape=RoundedCornerShape(20.dp)
- Column(modifier.onFocusChanged { onFocusChanged(it.hasFocus) }.focusGroup().widthIn(max=580.dp).background(Color(0xF20B0D13),shape).border(1.dp,Accent.copy(alpha=.7f),shape).padding(18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+ Column(modifier.onFocusChanged { onFocusChanged(it.hasFocus) }.focusGroup().widthIn(max=580.dp).background(tvSurfaceRP287(Color(0xF20B0D13)),shape).border(1.dp,Accent.copy(alpha=.7f),shape).padding(18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
   Text(tr("A CONTINUACIÓN","UP NEXT"),color=Accent,fontSize=12.sp)
   Row(horizontalArrangement=Arrangement.spacedBy(14.dp)) {
    AsyncImage(next.still ?: poster,null,Modifier.width(150.dp).height(92.dp).clip(RoundedCornerShape(10.dp)),contentScale=ContentScale.Crop)

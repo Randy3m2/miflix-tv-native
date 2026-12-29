@@ -24,9 +24,9 @@ internal fun Modifier.contentFocusBorder(radius: Dp=12.dp): Modifier = composed 
         drawContent()
         // Remove the previous tile's highlight immediately; only the focused tile animates in.
         if(focused && width>0f) {
-            val inset=2.dp.toPx()
+            val inset=(if(TvSkinRP287.on) 4.dp else 2.dp).toPx()
             drawRoundRect(ink,Offset(-inset,-inset),Size(size.width+2*inset,size.height+2*inset),
-                CornerRadius(radius.toPx()),style=Stroke(width.dp.toPx()))
+                CornerRadius(radius.toPx()+(if(TvSkinRP287.on) inset else 0f)),style=Stroke((if(TvSkinRP287.on) width*1.25f else width).dp.toPx()))
         }
     }
 }

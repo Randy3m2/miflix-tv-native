@@ -110,12 +110,12 @@ internal fun MoodPageRP269(state:AppState,onBack:()->Unit) {
                 LazyColumn(Modifier.fillMaxSize().smoothVerticalDpad {!hub.scroll.isScrollInProgress},
                     state=hub.scroll,contentPadding=PaddingValues(top=8.dp,bottom=100.dp)) {
                     item {
-                        Text(state.platformTitle,modifier=Modifier.padding(horizontal=34.dp,vertical=12.dp),
+                        Text(state.platformTitle,modifier=Modifier.padding(horizontal=tvMarginRP286(34.dp),vertical=12.dp),
                             color=Color.White,fontSize=29.sp,fontWeight=FontWeight.Black)
                     }
                     items(populated,key={hub.shelves.indexOf(it)}) {s ->
                         val id="mood:${hub.mood}:${hub.shelves.indexOf(s)}"
-                        ContentCarouselRow(state,id,s.label,s.titles.toList(),modifier=Modifier.padding(horizontal=34.dp,vertical=8.dp),
+                        ContentCarouselRow(state,id,s.label,s.titles.toList(),modifier=Modifier.padding(horizontal=tvMarginRP286(34.dp),vertical=8.dp),
                             requestInitialFocus=state.platformEntryFocusPending && s===populated.first(),
                             onFocused={state.platformEntryFocusPending=false},
                             loadingMore=s.busy,loadMore=if(!s.more) null else {{scope.launch {hub.load(state,s)};Unit}},

@@ -394,9 +394,9 @@ internal fun LiveChannelBrowserRP34(state:AppState,initialProvider:String,select
             BoxWithConstraints(Modifier.fillMaxSize().consumeOpeningPress()) {
                 Column(Modifier.align(Alignment.CenterEnd)
                     .fillMaxWidth(if(maxWidth<700.dp) .8f else .4f)
-                    .background(Color(0xFC101010),RoundedCornerShape(18.dp))
+                    .background(tvSurfaceRP287(Color(0xFC101010)),RoundedCornerShape(18.dp))
                     .padding(24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-                    Text(entry.value.name,color=Color.White,fontSize=23.sp)
+                    Text(entry.value.name,color=Color.White,fontSize=23.sp,fontWeight=tvHeadRP287)
                     FocusButton(tr(if(isFav) "Quitar de favoritos" else "Agregar a favoritos",
                         if(isFav) "Remove from Favorites" else "Add to Favorites"),modifier=Modifier.fillMaxWidth()) {
                         LiveLibrary.toggle(context,state,entry.provider,entry.value)
@@ -434,7 +434,7 @@ private fun BrowserChannelRowRP34(channel:LiveChannel,number:Int,favorite:Boolea
     val bring=remember {BringIntoViewRequester()}
     LaunchedEffect(focused) {if(focused) {withFrameNanos {};bring.bringIntoView()}}
     Row(modifier.fillMaxWidth().bringIntoViewRequester(bring).clip(RoundedCornerShape(8.dp)).background(GlassActionBrushRP108(focused))
-        .border(if(focused) 1.dp else 0.dp,if(focused) Accent else Color.Transparent,RoundedCornerShape(8.dp))
+        .border(if(focused) 1.dp else 0.dp,if(focused) TvInkRP287 else Color.Transparent,RoundedCornerShape(8.dp))
         .onFocusChanged {focused=it.isFocused}.tvChannelTimedClickRP54(click,favoriteHold,optionsHold).focusable().padding(horizontal=10.dp,vertical=9.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
         Box(Modifier.size(40.dp),contentAlignment=Alignment.Center) {
@@ -465,7 +465,7 @@ internal fun LiveFavoriteRP36(state:AppState,request:PlayerRequest,onInteraction
     }
     Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp))
         .background(GlassActionBrushRP108(focused))
-        .border(if(focused) 1.dp else 0.dp,if(focused) Accent else Color.Transparent,RoundedCornerShape(12.dp))
+        .border(if(focused) 1.dp else 0.dp,if(focused) TvInkRP287 else Color.Transparent,RoundedCornerShape(12.dp))
         .semantics {contentDescription=action;stateDescription=if(favorite) "Favorito" else "Sin marcar"}
         .onFocusChanged {focused=it.isFocused;if(it.isFocused) onInteraction()}
         .tvClick(toggle).clickable(onClick=toggle),contentAlignment=Alignment.Center) {

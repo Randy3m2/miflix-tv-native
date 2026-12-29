@@ -79,7 +79,7 @@ internal object TvLookRP286 {
 /** True inside the redesigned Inicio. Shared rows keep their previous look everywhere else. */
 internal val LocalTvCinemaRP286=staticCompositionLocalOf {false}
 @Composable internal fun tvMarginRP286(other:Dp)=if(LocalTvCinemaRP286.current) TvLookRP286.margin else other
-@Composable internal fun tvFocusInkRP286():Color=if(LocalTvCinemaRP286.current) Color.White else Accent
+@Composable internal fun tvFocusInkRP286():Color=if(LocalTvCinemaRP286.current || TvSkinRP287.on) TvInkRP287 else Accent
 
 @Composable
 internal fun TvTypeRP286(content:@Composable ()->Unit) {
@@ -88,9 +88,12 @@ internal fun TvTypeRP286(content:@Composable ()->Unit) {
 
 /** The remote's own click handling, without the grey overlay of the default indication. */
 @Composable
-private fun Modifier.remoteRP286(label:String?,onClick:()->Unit):Modifier {
+internal fun Modifier.remoteRP286(label:String?,onClick:()->Unit):Modifier=tvClick(onClick).remoteTouchRP287(label,onClick)
+
+@Composable
+internal fun Modifier.remoteTouchRP287(label:String?,onClick:()->Unit):Modifier {
     val touch=remember {MutableInteractionSource()}
-    return tvClick(onClick).clickable(touch,null,role=Role.Button,onClick=onClick)
+    return clickable(touch,null,role=Role.Button,onClick=onClick)
         .then(if(label!=null) Modifier.semantics {contentDescription=label} else Modifier)
 }
 
@@ -177,17 +180,17 @@ internal fun TvBarIconRP286(icon:String,label:String,selected:Boolean,modifier:M
 
 /** Main actions of the banner. */
 @Composable
-internal fun TvPillRP286(label:String,icon:String,modifier:Modifier=Modifier,iconOnly:Boolean=false,onClick:()->Unit) {
+internal fun TvPillRP286(label:String,icon:String,modifier:Modifier=Modifier,iconOnly:Boolean=false,onFocus:(Boolean)->Unit={},onHold:(()->Unit)?=null,onClick:()->Unit) {
     var focused by remember {mutableStateOf(false)}
     val fill by animateColorAsState(if(focused) Color.White else TvLookRP286.glass,tween(140),label="tvPillFill")
     val ink by animateColorAsState(if(focused) TvLookRP286.dark else Color.White,tween(140),label="tvPillInk")
     val grow by animateFloatAsState(if(focused) 1.04f else 1f,tween(160),label="tvPillGrow")
     Row(modifier.graphicsLayer {scaleX=grow;scaleY=grow}.height(44.dp).then(if(iconOnly) Modifier.width(44.dp) else Modifier)
-        .onFocusChanged {focused=it.isFocused}.remoteRP286(if(iconOnly) label else null,onClick)
+        .onFocusChanged {if(focused!=it.isFocused) {focused=it.isFocused;onFocus(it.isFocused)}}.remotePressRP287(if(iconOnly) label else null,onClick,onHold)
         .background(fill,CircleShape).padding(horizontal=if(iconOnly) 0.dp else 22.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp,Alignment.CenterHorizontally)) {
         MobileGlyphRP274(icon,tint=ink,filled=icon=="play",size=if(icon=="play") 14.dp else 19.dp)
-        if(!iconOnly) Text(label,color=ink,fontSize=16.sp,lineHeight=20.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.01).em,maxLines=1)
+        if(!iconOnly) Text(label,color=ink,fontSize=16.sp,lineHeight=20.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.01).em,maxLines=1,overflow=TextOverflow.Ellipsis)
     }
 }
 
@@ -211,22 +214,22 @@ internal fun Modifier.tvDissolveRP286(scroll:LazyListState,key:String,distance:D
     alpha=(1f+offset/distance.toPx()).coerceIn(0f,1f)
 }
 
-private fun Modifier.outlineRP286(on:Boolean,radius:Dp)=drawBehind {
+internal fun Modifier.outlineRP286(on:Boolean,radius:Dp)=drawBehind {
     if(on) {
         val gap=4.dp.toPx()
-        drawRoundRect(Color.White,Offset(-gap,-gap),Size(size.width+gap*2,size.height+gap*2),CornerRadius(radius.toPx()+gap),style=Stroke(2.5.dp.toPx()))
+        drawRoundRect(TvInkRP287,Offset(-gap,-gap),Size(size.width+gap*2,size.height+gap*2),CornerRadius(radius.toPx()+gap),style=Stroke(2.5.dp.toPx()))
     }
 }
 
 /** Uses the page margins too, so cards enter and leave at the screen edge. */
-private fun Modifier.bleedRP286(margin:Dp)=layout {item,limits->
+internal fun Modifier.bleedRP286(margin:Dp)=layout {item,limits->
     val extra=margin.roundToPx()
     val placed=item.measure(limits.copy(minWidth=limits.maxWidth+extra*2,maxWidth=limits.maxWidth+extra*2))
     layout(limits.maxWidth,placed.height) {placed.place(-extra,0)}
 }
 
 @Composable
-private fun BoxScope.TvProgressRP286(percent:Double?,inset:Dp=10.dp) {
+internal fun BoxScope.TvProgressRP286(percent:Double?,inset:Dp=10.dp) {
     if(percent==null || percent<=0.0 || percent>=100.0) return
     MobileProgressRP274(percent,Modifier.align(Alignment.BottomStart).padding(horizontal=inset,vertical=inset-1.dp))
 }
@@ -283,7 +286,7 @@ internal fun TvResumeRailRP286(controller:Modifier,titles:List<MediaSummary>,ind
 }
 
 @Composable
-private fun TvBadgeRP286(label:String,modifier:Modifier) {
+internal fun TvBadgeRP286(label:String,modifier:Modifier) {
     Text(label,modifier.background(Color(0xD9111114),CircleShape).padding(horizontal=9.dp,vertical=3.dp),color=Color.White,fontSize=12.sp,lineHeight=16.sp,
         fontWeight=FontWeight.Medium,maxLines=1,overflow=TextOverflow.Ellipsis)
 }

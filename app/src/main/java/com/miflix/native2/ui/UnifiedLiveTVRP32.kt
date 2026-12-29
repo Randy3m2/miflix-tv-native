@@ -143,7 +143,37 @@ internal fun UnifiedLiveTVRP32(state:AppState,modifier:Modifier=Modifier) {
             finally {if(stamp==generation) busy=false}
         }
     }
-    Column(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+    if(TvSkinRP287.on && !state.easyModeRP79) {
+        var searching by remember {mutableStateOf(query.isNotBlank())}
+        val names=remember(rows) {rows.associate {it.key to IptvPlaylist.searchKey(it.channel.name)}}
+        val visible=remember(rows,query,names) {val q=IptvPlaylist.searchKey(query);rows.filter {q.isBlank() || names[it.key].orEmpty().contains(q) || it.channel.number.toString()==query.trim()}}
+        val numbers=remember(rows) {rows.withIndex().associate {(i,entry)->entry.key to (i+1)}}
+        val saved=LiveLibrary.revision
+        val favorites by androidx.compose.runtime.produceState(emptySet<String>(),saved,ownerRP46) {value=withContext(Dispatchers.IO) {LiveLibrary.favorites(context,state).map {it.provider+":"+it.channel.id}.toSet()}}
+        BoxWithConstraints(modifier) {
+            val columns=if(maxWidth>=640.dp) 2 else 1
+            Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                    val names=androidx.compose.foundation.lazy.rememberLazyListState()
+                    LazyRow(Modifier.weight(1f).tvEdgeRP287(names),state=names,horizontalArrangement=Arrangement.spacedBy(2.dp)) {items(groups,key={it.key}) {g->TvTextTabRP287(g.category.name,selected==g.key) {selected=g.key}}}
+                    TvTextTabRP287("",searching,icon="search",description=tr("Buscar canales","Search channels")) {searching=!searching;if(!searching) {query="";state.liveSearch=""}}
+                }
+                if(searching) NativeTextField(query,{query=it;state.liveSearch=it},tr("Buscar canales","Search channels"),modifier=Modifier.fillMaxWidth().padding(horizontal=6.dp))
+                if(busy) TvNoteRP287(tr("Cargando canales…","Loading channels…"),Modifier.padding(horizontal=14.dp))
+                if(message.isNotBlank()) TvNoteRP287(message,Modifier.padding(horizontal=14.dp))
+                if(!busy && groups.isEmpty()) FocusButton(tr("Reintentar","Retry")) {retry++}
+                LazyVerticalGrid(GridCells.Fixed(columns),Modifier.weight(1f).fillMaxWidth().tvFadeRP287(),horizontalArrangement=Arrangement.spacedBy(16.dp),verticalArrangement=Arrangement.spacedBy(2.dp),contentPadding=PaddingValues(bottom=56.dp)) {
+                    items(visible,key={it.key}) {entry->
+                        val custom=entry.provider==CustomChannelsRP45.provider
+                        TvChannelRowRP287(entry.channel.name,entry.channel.number.takeIf {it>0} ?: numbers.getValue(entry.key),entry.channel.poster,
+                            listOf(entry.channel.number.takeIf {it>0 && !entry.channel.poster.isNullOrBlank()}?.toString().orEmpty(),active.firstOrNull()?.category?.name.orEmpty()).filter {it.isNotBlank()}.joinToString(" · "),entry.provider+":"+entry.channel.id in favorites,
+                            onHold={if(custom) customManageRP48=CustomChannelsRP45.findRP48(context,ownerRP46,entry.channel.id) else LiveLibrary.toggle(context,state,entry.provider,entry.channel)}) {openChannel(entry)}
+                    }
+                    if(more && !busy) item(span={GridItemSpan(maxLineSpan)}) {TvTextTabRP287(tr("Cargar más canales","Load more channels"),false,icon="plus") {scope.launch {page(false)}}}
+                }
+            }
+        }
+    } else Column(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
         Text(tr("CATEGORÍAS","CATEGORIES"),color=Muted)
         LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(horizontal=4.dp,vertical=4.dp)) {
             items(groups,key={it.key}) {g ->HubCategoryChipRP42(g.category.name,selected==g.key) {selected=g.key}}
@@ -167,7 +197,7 @@ internal fun UnifiedLiveTVRP32(state:AppState,modifier:Modifier=Modifier) {
         }
     }
     if(links.isNotEmpty()) Dialog(onDismissRequest={links=emptyList();chosen=null},properties=DialogProperties(usePlatformDefaultWidth=false)) {
-        Column(Modifier.fillMaxSize().background(Bg).padding(30.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        Column((if(TvSkinRP287.on) Modifier.consumeOpeningPress().width(560.dp).heightIn(max=480.dp).tvPanelRP287() else Modifier.fillMaxSize().background(Bg)).padding(if(TvSkinRP287.on) 22.dp else 30.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Text(chosen?.channel?.name.orEmpty(),color=Color.White)
             FocusButton(tr("Cerrar","Close")) {links=emptyList();chosen=null}
             androidx.compose.foundation.lazy.LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp)) {items(links) {stream ->FocusButton(stream.name+" · "+stream.title) {chosen?.let {play(it,stream)}}}}

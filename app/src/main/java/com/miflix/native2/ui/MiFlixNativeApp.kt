@@ -22,7 +22,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -78,7 +77,7 @@ private fun MiFlixNativeAppImplRP150(initialPartyCode: String? = null,initialCon
     val originalDensity=androidx.compose.ui.platform.LocalDensity.current
     CompositionLocalProvider(LocalSimpleHome provides state.easyModeRP79,androidx.compose.ui.platform.LocalDensity provides
         androidx.compose.ui.unit.Density(originalDensity.density,if(state.easyModeRP79) maxOf(originalDensity.fontScale,1.2f) else originalDensity.fontScale)) {
-    MaterialTheme {
+    TvThemeRP287(mobileRP133) {
         var bootstrapped by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) {
             val animation = launch { delay(2400) }
@@ -92,7 +91,7 @@ private fun MiFlixNativeAppImplRP150(initialPartyCode: String? = null,initialCon
         }
         if (!bootstrapped) {
             BruniOSplashScreen()
-            return@MaterialTheme
+            return@TvThemeRP287
         }
         if(guestRP150) androidx.activity.compose.BackHandler(enabled=state.screen==Screen.HOME) {exitGuestRP150()}
         MobilePlayerEnvironmentRP133(mobileRP133 && state.screen in listOf(Screen.PLAYER,Screen.MULTIVIEW))
@@ -344,7 +343,7 @@ private fun MiFlixNativeAppImplRP150(initialPartyCode: String? = null,initialCon
         }
         if(homeExitArmedAt!=0L && state.screen==Screen.HOME) Box(Modifier.fillMaxSize(),contentAlignment=Alignment.BottomCenter) {
             Text(tr("Pulsa Atrás otra vez para salir","Press Back again to exit"),color=Color.White,fontSize=16.sp,
-                modifier=Modifier.padding(bottom=32.dp).background(Color(0xE6222222),RoundedCornerShape(16.dp)).padding(horizontal=24.dp,vertical=14.dp))
+                modifier=Modifier.padding(bottom=32.dp).background(tvSurfaceRP287(Color(0xE6222222)),RoundedCornerShape(16.dp)).padding(horizontal=24.dp,vertical=14.dp))
         }
         if(!state.easyModeRP79 && state.changelogOpen) ChangelogDialog(state) {state.changelogOpen=false}
         if(!mobileRP133) MenuScreensaver(state)
@@ -380,7 +379,7 @@ private fun MiFlixNativeAppImplRP150(initialPartyCode: String? = null,initialCon
                 LaunchedEffect(Unit) { withFrameNanos { };confirm.requestFocus() }
                 Column(Modifier.width(480.dp).background(Color(0xFF252525),RoundedCornerShape(20.dp)).padding(28.dp),
                     verticalArrangement=Arrangement.spacedBy(22.dp)) {
-                    Text(tr("La sala fue cerrada","The party was closed"),color=Color.White,fontSize=24.sp)
+                    Text(tr("La sala fue cerrada","The party was closed"),color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287)
                     FocusButton("OK",modifier=Modifier.focusRequester(confirm)) { state.partyClosedNotice=false }
                 }
             }

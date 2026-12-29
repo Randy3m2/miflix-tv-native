@@ -74,7 +74,7 @@ internal fun LocalListCardRC104(preview:LocalListPreviewRC104,modifier:Modifier=
             Text(preview.name,color=Color.White,fontSize=21.sp,lineHeight=25.sp,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
             Text(if(preview.count==0) tr("Lista vacía · Añade tus favoritos","Empty list · Add your favorites") else "${preview.count} "+tr("títulos","titles"),color=Muted,fontSize=12.sp)
         }
-        Box(Modifier.fillMaxSize().border(if(active) 2.dp else 1.dp,if(active) Accent else Color.White.copy(alpha=.16f),shape))
+        Box(Modifier.fillMaxSize().border(if(active) 2.dp else 1.dp,if(active) TvInkRP287 else Color.White.copy(alpha=.16f),shape))
     }
 }
 
@@ -87,12 +87,12 @@ private fun CreateListCardRC104(modifier:Modifier=Modifier,onClick:()->Unit) {
     // Home can constrain the shelf height below 208dp. Keep the primary action centered
     // and omit secondary copy when there is insufficient room, instead of clipping it.
     BoxWithConstraints(modifier.height(208.dp).onFocusChanged {focused=it.isFocused}.clip(shape)
-        .background(GlassActionBrushRP108(focused || hovered)).border(if(focused || hovered) 2.dp else 1.dp,if(focused || hovered) Accent else PanelBorder,shape)
+        .background(GlassActionBrushRP108(focused || hovered)).border(if(focused || hovered) 2.dp else 1.dp,if(focused || hovered) TvInkRP287 else PanelBorder,shape)
         .hoverable(source).clickable(role=Role.Button,onClick=onClick),contentAlignment=Alignment.Center) {
         val showSubtitle=maxHeight>=132.dp
         Row(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
             Box(Modifier.size(38.dp).background(Color.White.copy(alpha=.08f),RoundedCornerShape(12.dp)),contentAlignment=Alignment.Center) {
-                Text("+",color=Color.White,fontSize=27.sp,lineHeight=30.sp)
+                Text("+",color=Color.White,fontSize=27.sp,fontWeight=tvHeadRP287,lineHeight=30.sp)
             }
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(7.dp)) {
                 Text(tr("Crear lista","Create list"),color=Color.White,fontSize=20.sp,lineHeight=25.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)

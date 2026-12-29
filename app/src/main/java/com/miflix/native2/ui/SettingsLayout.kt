@@ -2,6 +2,7 @@
 
 package com.miflix.native2.ui
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -38,7 +39,7 @@ internal fun SettingsSectionCard(onFocused: () -> Unit = {},content: @Composable
     Column(Modifier.fillMaxWidth().settingsCardHeaderRP129().onFocusChanged {
         focused=it.hasFocus
         if(it.hasFocus) onFocused()
-    }.background(Panel,RoundedCornerShape(16.dp))
-        .border(1.dp,if(focused) Accent else PanelBorder,RoundedCornerShape(16.dp))
-        .padding(20.dp).focusGroup(),verticalArrangement=Arrangement.spacedBy(12.dp),content=content)
+    }.then(if(TvSkinRP287.on) Modifier.background(Color.White.copy(alpha=.045f),RoundedCornerShape(20.dp)) else Modifier.background(Panel,RoundedCornerShape(16.dp))
+        .border(1.dp,if(focused) TvInkRP287 else PanelBorder,RoundedCornerShape(16.dp)))
+        .padding(if(TvSkinRP287.on) 16.dp else 20.dp).focusGroup(),verticalArrangement=Arrangement.spacedBy(12.dp),content=content)
 }

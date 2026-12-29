@@ -28,6 +28,7 @@ internal fun observeCardFreshness(item:MediaSummary):String? {
 
 @Composable
 internal fun CardFreshnessTag(label:String,modifier:Modifier=Modifier) {
+    if(TvSkinRP287.on) {TvBadgeRP286(label,modifier);return}
     Text(label,color=Color.White,fontSize=10.sp,lineHeight=13.sp,fontWeight=FontWeight.Bold,
         maxLines=1,overflow=TextOverflow.Ellipsis,
         modifier=modifier.background(Color(0xEF512785),RoundedCornerShape(5.dp)).padding(horizontal=7.dp,vertical=4.dp))

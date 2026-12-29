@@ -53,7 +53,7 @@ internal fun SegmentSkipButtonRP191(label:String,progress:Float,modifier:Modifie
         .semantics {contentDescription=label}
         .clip(shape).background(Color(0xE6202020))
         .drawBehind {drawRect(Color.White,size=Size(size.width*fill.value,size.height))}
-        .border(if(focused) 2.dp else 1.dp,if(focused) Accent else Color.White.copy(alpha=.65f),shape),
+        .border(if(focused) 2.dp else 1.dp,if(focused) TvInkRP287 else Color.White.copy(alpha=.65f),shape),
         contentAlignment=Alignment.Center) {
         Text(label,color=Color.White,fontSize=15.sp,lineHeight=20.sp,fontWeight=FontWeight.Bold,
             maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(horizontal=24.dp,vertical=12.dp).clearAndSetSemantics { })

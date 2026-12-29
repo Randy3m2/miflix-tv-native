@@ -76,7 +76,7 @@ private fun MoodTile(mood:String,selected:Boolean,modifier:Modifier=Modifier,ima
         .clickable(onClick=onClick)) {
         if(image!=null) AsyncImage(image,contentDescription=moodTitle(mood),contentScale=ContentScale.Crop,modifier=Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color.Black.copy(alpha=.18f),Color.Black.copy(alpha=.90f)))))
-        if(selected || image==null) Text(if(selected) "✓" else moodGlyph(mood),color=hue,fontSize=23.sp,
+        if(selected || image==null) Text(if(selected) "✓" else moodGlyph(mood),color=hue,fontSize=23.sp,fontWeight=tvHeadRP287,
             modifier=Modifier.align(Alignment.TopStart).padding(10.dp))
         Text(moodTitle(mood),color=Color.White,fontSize=13.sp,lineHeight=17.sp,fontWeight=FontWeight.Bold,
             maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,
@@ -126,7 +126,7 @@ internal fun DiscoveryActionsRP193(
 ) {
     CompositionLocalProvider(LocalSimpleHome provides false) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal=40.dp,vertical=6.dp),
+            Modifier.fillMaxWidth().padding(horizontal=tvMarginRP286(40.dp),vertical=6.dp),
             horizontalArrangement=Arrangement.spacedBy(12.dp)
         ) {
             FocusButton("▶  "+tr("Deslúmbrame","Dazzle me"),modifier=homeReturnFocus("discovery:trailers"),onClick=onTrailers)
@@ -204,7 +204,7 @@ internal fun DiscoveryTrailers(state:AppState,candidates:List<MediaSummary>,mood
             watch={close();state.launch {state.surpriseDiscovery(listOf(item))}},swipe=swipe)
     } else {
         Column(Modifier.fillMaxSize().background(Color.Black).padding(28.dp).then(swipe),verticalArrangement=Arrangement.spacedBy(18.dp)) {
-            Text(item?.title ?: tr("Tráileres","Trailers"),color=Color.White,fontSize=24.sp)
+            Text(item?.title ?: tr("Tráileres","Trailers"),color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287)
             Text(if(queueLoading || loading && item!=null) tr("Cargando tráiler…","Loading trailer…") else if(queueError) tr("No se pudo cargar esta selección.","Could not load this selection.") else if(rows.isEmpty()) tr("No hay tráileres disponibles para esta selección.","No trailers available for this selection.") else message,color=Muted)
             Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                 if(index>0) FocusButton("←") {index--}

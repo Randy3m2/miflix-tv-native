@@ -70,8 +70,8 @@ internal fun PlayerMenuDialog(onDismissRequest: () -> Unit,properties: DialogPro
             Box(Modifier.align(Alignment.CenterEnd).width(width).fillMaxHeight().padding(14.dp)
                 .graphicsLayer {translationX=(1f-reveal.value)*size.width}
                 .clip(RoundedCornerShape(24.dp))
-                .background(Color(0xF014141E),RoundedCornerShape(24.dp))
-                .border(1.dp,Color(0x405F5A76),RoundedCornerShape(24.dp)),contentAlignment=Alignment.TopStart) {
+                .background(TvSkinRP287.panel,RoundedCornerShape(24.dp))
+                .border(1.dp,TvSkinRP287.line,RoundedCornerShape(24.dp)),contentAlignment=Alignment.TopStart) {
                 CompositionLocalProvider(LocalPlayerMenuSide provides true) {content()}
             }
         }

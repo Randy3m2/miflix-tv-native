@@ -68,7 +68,7 @@ internal fun NatGeoCarouselScreen(state: AppState,onBack: () -> Unit) {
                 CompositionLocalProvider(LocalBringIntoViewSpec provides homeVerticalFocusSpec()) {
                     LazyColumn(
                         modifier=Modifier.fillMaxSize(),
-                        contentPadding=PaddingValues(horizontal=34.dp,vertical=20.dp),
+                        contentPadding=PaddingValues(horizontal=tvMarginRP286(34.dp),vertical=20.dp),
                         verticalArrangement=Arrangement.spacedBy(20.dp)
                     ) {
                         item(key="natgeo-heading") {
@@ -111,6 +111,7 @@ internal fun NatGeoCarouselScreen(state: AppState,onBack: () -> Unit) {
 
 @Composable
 internal fun BruniOCategoryTile(label: String,selected: Boolean,modifier: Modifier=Modifier,onSelect: () -> Unit) {
+    if(TvSkinRP287.on) {TvTextTabRP287(label,selected,modifier,onClick=onSelect);return}
     var focused by remember { mutableStateOf(false) }
     val shape=RoundedCornerShape(14.dp)
     val fill=when {
@@ -194,7 +195,7 @@ internal fun ContentCarouselRow(
     val localFocus = remember(shelfId) { FocusRequester() }
     val tileFocus = entryFocus ?: localFocus
     val compact=state.compactCardsRP264 && !state.kidsMode && !state.easyModeRP79
-    val cinema=LocalTvCinemaRP286.current && !compact
+    val cinema=(LocalTvCinemaRP286.current || TvSkinRP287.on) && !compact
     val resumeStrip=cinema && resumeOrder!=null
     // A keyed LazyRow otherwise follows the previous first visible poster when a card is
     // removed. That poster may now be the featured card itself, even after a same-size refill.

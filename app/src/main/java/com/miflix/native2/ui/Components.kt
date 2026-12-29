@@ -115,7 +115,7 @@ internal object ThemeRuntimeRP177 {
     }
 }
 val Bg: Color get() = Color(ThemeRuntimeRP177.background)
-val Panel: Color get() = Color(ThemeRuntimeRP177.panel)
+val Panel: Color get() = if(TvSkinRP287.on && ThemeRuntimeRP177.id.isBlank()) TvSkinRP287.panel else Color(ThemeRuntimeRP177.panel)
 val Muted: Color get() = Color(ThemeRuntimeRP177.muted)
 val SoftWhite = Color(0xFFF3F3F3)
 internal object FocusTheme {
@@ -124,10 +124,10 @@ internal object FocusTheme {
         get()=if(ThemeRuntimeRP177.originalPageRP189()) 0xFFB792FF.toInt() else savedArgb
         set(value) {savedArgb=value}
 }
-val Accent: Color get() = Color(FocusTheme.argb)
+val Accent: Color get() = if(TvSkinRP287.standard) MobileLookRP274.progress else Color(FocusTheme.argb)
 val FocusInk: Color get() = if(Accent.luminance()>.179f) Color.Black else Color.White
 val FocusedPanel: Color get() = Color(ThemeRuntimeRP177.focusedPanel)
-val PanelBorder: Color get() = Color(ThemeRuntimeRP177.border)
+val PanelBorder: Color get() = if(TvSkinRP287.on && ThemeRuntimeRP177.id.isBlank()) TvSkinRP287.line else Color(ThemeRuntimeRP177.border)
 internal typealias ProfileMenuAction = () -> Unit
 internal val LocalProfileManage=staticCompositionLocalOf<ProfileMenuAction?> {null}
 internal val LocalCastPair=staticCompositionLocalOf<ProfileMenuAction?> {null}
@@ -198,6 +198,7 @@ fun FocusButton(
     onClick: () -> Unit
 ) {
     if(LocalMobileBrunioRP133.current) {MobileFocusButtonRP279(text,modifier,primary,onFocused,onLongClick,horizontalPadding,destructive,onClick);return}
+    if(TvSkinRP287.on) {TvButtonRP287(text,modifier,primary,onFocused,onLongClick,horizontalPadding,destructive,onClick);return}
     var focused by remember { mutableStateOf(false) }
     val actionFocused=actionFocusVisibleRP64(focused)
     val actionShape=themeShapeRP181(if(ThemeRuntimeRP177.id.isBlank()) 50.dp else 16.dp)
@@ -235,6 +236,7 @@ fun FocusButton(
 
 @Composable
 fun BackIconButton(whiteFocus: Boolean=false, onClick: () -> Unit) {
+    if(TvSkinRP287.on) {TvPillRP286(tr("Volver","Back"),"back",iconOnly=true,onClick=onClick);return}
     var focused by remember { mutableStateOf(false) }
     val actionFocused=actionFocusVisibleRP64(focused)
     val whiteActive=whiteFocus && actionFocused
@@ -242,9 +244,9 @@ fun BackIconButton(whiteFocus: Boolean=false, onClick: () -> Unit) {
     Box(Modifier.size(44.dp).semantics { contentDescription=tr("Volver","Back") }.onFocusChanged { focused=it.isFocused }.tvClick(onClick)
         .clickable(onClick=onClick)
         .then(if(whiteActive) Modifier.background(Color(0xFFF5F5F5),shape) else Modifier.background(GlassActionBrushRP108(actionFocused),shape))
-        .border(if(actionFocused) 2.dp else 1.dp,if(whiteActive) Color(0xFFF5F5F5) else if(actionFocused) Accent else Color(0x557D8AA3),shape),
+        .border(if(actionFocused) 2.dp else 1.dp,if(whiteActive) Color(0xFFF5F5F5) else if(actionFocused) TvInkRP287 else Color(0x557D8AA3),shape),
         contentAlignment=Alignment.Center) {
-        Text("‹",color=if(whiteActive) Color(0xFF161616) else Color.White,fontSize=32.sp, lineHeight=38.sp)
+        Text("‹",color=if(whiteActive) Color(0xFF161616) else Color.White,fontSize=32.sp,fontWeight=tvHeadRP287, lineHeight=38.sp)
     }
 }
 
@@ -265,6 +267,13 @@ fun MediaCard(
     allowContextMenu: Boolean = true,
     onClick: () -> Unit
 ) {
+    if(TvSkinRP287.on && !landscape && LocalPosterDwellTrailerRP200.current==null) {
+        Column(modifier.width(if(compact) 144.dp else 168.dp).padding(7.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            TvPosterRP287(item,progress=progressPercent,hold=allowContextMenu,onHold=onLongClick,onFocused={onFocused(item)},onClick=onClick)
+            if(showCaption) Text(item.title,color=TvLookRP286.ink,fontSize=13.sp,lineHeight=17.sp,fontWeight=FontWeight.Medium,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
+        return
+    }
     val publishPreview=LocalBrowsePreview.current
     val titleActions=LocalTitleActions.current
     val hold=onLongClick ?: titleActions?.takeIf {allowContextMenu}?.let {action -> {action(item)}}
@@ -311,7 +320,7 @@ fun MediaCard(
                 .then(if(hold==null) Modifier.tvClick(onClick) else Modifier.tvPlaybackClick(onClick,hold))
                 .clickable(onClick = onClick)
                 .clip(RoundedCornerShape(18.dp))
-                .background(Color(0xFF1A1A1A))
+                .background(tvSurfaceRP287(Color(0xFF1A1A1A)))
         ) {
             LoadingArtworkRP58(
                 model = if (landscape) item.backdrop ?: item.poster else item.poster ?: item.backdrop,
@@ -457,24 +466,25 @@ fun NativeTextField(
     var editing by remember { mutableStateOf(false) }
     val keyboard=LocalSoftwareKeyboardController.current
     Box(modifier.onFocusChanged { focused=it.isFocused }.tvClick { editing=true }
-        .clickable { editing=true }.background(GlassActionBrushRP108(focused),RoundedCornerShape(12.dp))
-        .border(if(focused) 2.dp else 1.dp,if(focused) Accent else PanelBorder,RoundedCornerShape(12.dp)).padding(15.dp)) {
+        .clickable { editing=true }.then(if(TvSkinRP287.on) Modifier.background(if(focused) Color.White else TvLookRP286.glass,RoundedCornerShape(50)).padding(horizontal=20.dp,vertical=13.dp)
+            else Modifier.background(GlassActionBrushRP108(focused),RoundedCornerShape(12.dp))
+        .border(if(focused) 2.dp else 1.dp,if(focused) TvInkRP287 else PanelBorder,RoundedCornerShape(12.dp)).padding(15.dp))) {
         Text(if(value.isBlank()) hint else if(password) "•".repeat(value.length.coerceAtMost(24)) else value,
-            color=if(value.isBlank()) Muted else Color.White,fontSize=16.sp, lineHeight=19.sp,maxLines=1)
+            color=if(TvSkinRP287.on && focused) TvSkinRP287.dark.copy(alpha=if(value.isBlank()) .6f else 1f) else if(value.isBlank()) Muted else Color.White,fontSize=16.sp, lineHeight=19.sp,maxLines=1)
     }
     if(editing) {
         val editorFocus=remember { FocusRequester() }
         DisposableEffect(Unit) { onDispose { keyboard?.hide() } }
         fun close() { keyboard?.hide(); editing=false; onSubmit?.invoke() }
         Dialog(onDismissRequest={ close() },properties=DialogProperties(usePlatformDefaultWidth=false)) {
-            Column(Modifier.width(560.dp).background(Panel,RoundedCornerShape(20.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
-                Text(hint,color=Color.White,fontSize=22.sp, lineHeight=26.sp)
+            Column(Modifier.width(560.dp).then(if(TvSkinRP287.on) Modifier.tvPanelRP287() else Modifier.background(Panel,RoundedCornerShape(20.dp))).padding(24.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
+                Text(hint,color=Color.White,fontSize=22.sp, lineHeight=26.sp,fontWeight=if(TvSkinRP287.on) FontWeight.SemiBold else null)
                 BasicTextField(value=value,onValueChange=onValueChange,singleLine=true,
                     keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(imeAction=androidx.compose.ui.text.input.ImeAction.Done),
                     keyboardActions=androidx.compose.foundation.text.KeyboardActions(onDone={ close() }),
                     textStyle=TextStyle(color=Color.White,fontSize=19.sp, lineHeight=23.sp),cursorBrush=SolidColor(Color.White),
                     visualTransformation=if(password) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
-                    modifier=Modifier.fillMaxWidth().focusRequester(editorFocus).background(Panel,RoundedCornerShape(12.dp)).padding(16.dp))
+                    modifier=Modifier.fillMaxWidth().focusRequester(editorFocus).background(if(TvSkinRP287.on) TvLookRP286.glass else Panel,RoundedCornerShape(if(TvSkinRP287.on) 16.dp else 12.dp)).padding(16.dp))
                 FocusButton(tr("Listo","Done"),primary=true) { close() }
             }
             LaunchedEffect(Unit) { delay(150); editorFocus.requestFocus(); keyboard?.show() }
@@ -608,9 +618,9 @@ fun Sidebar(screen: Screen,profileName: String,onNavigate: (Screen) -> Unit,noti
             }
             fun profileActionModifier(action:String)=Modifier.fillMaxWidth().then(if(firstProfileAction==action) Modifier.focusRequester(menuFocus) else Modifier)
             LaunchedEffect(Unit) { withFrameNanos { };runCatching { menuFocus.requestFocus() } }
-            Column(Modifier.width(290.dp).heightIn(max=420.dp).verticalScroll(rememberScrollState()).background(Color.Black,RoundedCornerShape(14.dp))
-                .border(1.dp,PanelBorder,RoundedCornerShape(14.dp)).padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                Text(profileName,color=Muted,fontSize=13.sp,modifier=Modifier.padding(8.dp))
+            Column(Modifier.width(290.dp).heightIn(max=420.dp).verticalScroll(rememberScrollState()).tvPanelRP287(22.dp).padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                Text(profileName,color=Color.White,fontSize=17.sp,fontWeight=FontWeight.SemiBold,modifier=Modifier.padding(horizontal=14.dp,vertical=8.dp))
+                CompositionLocalProvider(LocalTvListRP287 provides true) {
                 if(!kids) manageProfile?.let {manage -> FocusButton(tr("Administrar perfil","Manage profile"),modifier=profileActionModifier("manage")) {profileMenu=false;manage()} }
                 if(!kids && guestExitRP150==null) onPassport?.let { passport ->
                     FocusButton(tr("Pasaporte BruniO","BruniO Passport"),modifier=profileActionModifier("passport")) {profileMenu=false;passport()}
@@ -618,6 +628,7 @@ fun Sidebar(screen: Screen,profileName: String,onNavigate: (Screen) -> Unit,noti
                 if(!kids) pairTv?.let {pair -> FocusButton(tr("Conectar teléfono / PC","Connect phone / PC"),modifier=profileActionModifier("pair")) {profileMenu=false;pair()} }
                 onEditPicture?.let { edit -> FocusButton(tr("Editar foto","Edit picture"),modifier=profileActionModifier("picture")) { profileMenu=false;edit() } }
                 FocusButton(tr("Cambiar perfil","Switch profile"),modifier=profileActionModifier("switch")) { profileMenu=false;navigateHeader(Screen.PROFILES) }
+                }
             }
         }
         }
@@ -628,9 +639,10 @@ fun Sidebar(screen: Screen,profileName: String,onNavigate: (Screen) -> Unit,noti
 
 @Composable
 internal fun NavigationTab(text: String,selected: Boolean,onFocused: (Boolean) -> Unit = {},modifier:Modifier=Modifier,sharedHighlightRP195:Boolean=false,onClick: () -> Unit) {
+    if(TvSkinRP287.on) {TvTextTabRP287(text,selected,modifier,onFocus=onFocused,onClick=onClick);return}
     var focused by remember { mutableStateOf(false) }
     val focusScaleRP194 by animateFloatAsState(if(focused) 1.04f else 1f,tween(115),label="tabNavScale")
-    val borderRP194 by animateColorAsState(if(focused) Accent.copy(alpha=.78f) else Color.White.copy(alpha=if(selected) .17f else .055f),tween(115),label="tabNavBorder")
+    val borderRP194 by animateColorAsState(if(focused) TvInkRP287.copy(alpha=.78f) else Color.White.copy(alpha=if(selected) .17f else .055f),tween(115),label="tabNavBorder")
     val localFillRP198 by animateColorAsState(if(focused && !sharedHighlightRP195) Color(0xFFF5F5F5) else Color.Transparent,tween(120),label="subTabWhiteFillRP198")
     Box(modifier.height(38.dp).graphicsLayer { val scale=if(sharedHighlightRP195) 1f else focusScaleRP194;scaleX=scale;scaleY=scale }.onFocusChanged {focused=it.isFocused;onFocused(it.isFocused)}
         .tvClick(onClick).clickable(onClick=onClick)

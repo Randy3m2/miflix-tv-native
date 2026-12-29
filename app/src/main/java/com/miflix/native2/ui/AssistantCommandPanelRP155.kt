@@ -47,7 +47,7 @@ internal fun AssistantCommandPanelRP155(state:AppState,command:AssistantCommandR
     }
     if(calendar) CalendarDialog(state) {calendar=false}
     if(queue) QueueDialog(state) {queue=false}
-    Column(Modifier.fillMaxWidth().background(Color(0xff111115),RoundedCornerShape(16.dp)).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth().background(tvSurfaceRP287(Color(0xff111115)),RoundedCornerShape(16.dp)).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         Text(tr("BruniO puede ayudarte","BruniO can help"),color=Color.White,fontSize=19.sp)
         if(busy) Text(tr("Consultando…","Checking…"),color=Muted)
         if(message.isNotBlank()) Text(message,color=Muted,fontSize=13.sp)

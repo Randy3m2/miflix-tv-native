@@ -801,10 +801,10 @@ internal fun ChangelogDialog(state: AppState,close: ()->Unit) {
         androidx.compose.foundation.layout.Column(
             androidx.compose.ui.Modifier.widthIn(max=680.dp).heightIn(max=480.dp).background(Panel,androidx.compose.foundation.shape.RoundedCornerShape(24.dp)).padding(24.dp),
             verticalArrangement=androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)) {
-            androidx.tv.material3.Text("Changelog / Details · ${BuildConfig.VERSION_NAME}",color=androidx.compose.ui.graphics.Color.White,fontSize=24.sp)
+            androidx.tv.material3.Text("Changelog / Details · ${BuildConfig.VERSION_NAME}",color=androidx.compose.ui.graphics.Color.White,fontSize=24.sp,fontWeight=tvHeadRP287)
             androidx.compose.foundation.lazy.LazyColumn(androidx.compose.ui.Modifier.weight(1f,false),verticalArrangement=androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
                 items(UpdateNotes.changes.size) {index -> val change=UpdateNotes.changes[index];androidx.tv.material3.Text("• "+tr(change.first,change.second),color=Muted,fontSize=15.sp,modifier=androidx.compose.ui.Modifier.fillMaxWidth().contentFocusBorder().focusable().padding(10.dp)) }
-                item {androidx.tv.material3.Text(tr("Versiones anteriores","Earlier versions"),color=Accent,fontSize=20.sp)}
+                item {androidx.tv.material3.Text(tr("Versiones anteriores","Earlier versions"),color=Accent,fontSize=20.sp,fontWeight=tvHeadRP287)}
                 items(UpdateNotes.previousChanges.size) {index -> val change=UpdateNotes.previousChanges[index];androidx.tv.material3.Text("• "+tr(change.first,change.second),color=Muted,fontSize=15.sp,modifier=androidx.compose.ui.Modifier.fillMaxWidth().contentFocusBorder().focusable().padding(10.dp)) }
             }
             FocusButton(tr("Cerrar","Close"),modifier=androidx.compose.ui.Modifier.focusRequester(focus)) {state.markNoticesRead(UpdateNotes.id);close()}

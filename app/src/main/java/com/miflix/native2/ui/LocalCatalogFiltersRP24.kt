@@ -45,7 +45,7 @@ internal fun LocalCatalogFiltersRP24(state:AppState,key:String,rows:List<MediaSu
             val panelWidth=minOf(900.dp,(maxWidth-32.dp).coerceAtLeast(1.dp))
             val panelHeight=minOf(580.dp,(maxHeight-32.dp).coerceAtLeast(1.dp))
             Column(Modifier.consumeOpeningPress().width(panelWidth).height(panelHeight)
-                .background(Color(0xFF090909),RoundedCornerShape(24.dp))
+                .background(tvSurfaceRP287(Color(0xFF090909)),RoundedCornerShape(24.dp))
                 .border(1.dp,Color(0xFF333333),RoundedCornerShape(24.dp)).padding(22.dp),
                 verticalArrangement=Arrangement.spacedBy(16.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
@@ -90,7 +90,7 @@ internal fun LocalCatalogFiltersRP24(state:AppState,key:String,rows:List<MediaSu
                         }
                         if(!wide) Text(help,color=Muted,fontSize=13.sp,lineHeight=18.sp,modifier=Modifier.padding(4.dp))
                     }
-                    if(wide) Column(Modifier.width(224.dp).fillMaxHeight().background(Color(0xFF121212),RoundedCornerShape(18.dp)).padding(18.dp),
+                    if(wide) Column(Modifier.width(224.dp).fillMaxHeight().background(tvSurfaceRP287(Color(0xFF121212)),RoundedCornerShape(18.dp)).padding(18.dp),
                         verticalArrangement=Arrangement.spacedBy(14.dp)) {
                         Text(tr("TU VISTA","YOUR VIEW"),color=Muted,fontSize=11.sp,lineHeight=14.sp,fontWeight=FontWeight.Bold)
                         Text("$count",color=Color.White,fontSize=40.sp,lineHeight=44.sp,fontWeight=FontWeight.Bold)
@@ -117,7 +117,7 @@ internal fun LocalCatalogFiltersRP24(state:AppState,key:String,rows:List<MediaSu
 
 @Composable
 private fun LocalFilterSectionRP24(title:String,content:@Composable ColumnScope.()->Unit) {
-    Column(Modifier.fillMaxWidth().background(Color(0xFF111111),RoundedCornerShape(16.dp))
+    Column(Modifier.fillMaxWidth().background(tvSurfaceRP287(Color(0xFF111111)),RoundedCornerShape(16.dp))
         .border(1.dp,Color(0xFF282828),RoundedCornerShape(16.dp)).padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
         Text(title,color=Color.White,fontSize=15.sp,lineHeight=19.sp,fontWeight=FontWeight.Bold)
         content()
@@ -130,7 +130,7 @@ private fun LocalFilterChoiceRP24(label:String,selected:Boolean,modifier:Modifie
     val active=actionFocusVisibleRP64(focused)
     Box(modifier.onFocusChanged {focused=it.isFocused;if(it.isFocused) onFocused()}.tvClick(onClick).clickable(onClick=onClick)
         .background(GlassActionBrushRP108(active,selected),RoundedCornerShape(12.dp))
-        .border(if(focused) 2.dp else 1.dp,if(focused) Accent else if(selected) Color(0xFFB0B0B0) else Color(0xFF414141),RoundedCornerShape(12.dp))
+        .border(if(focused) 2.dp else 1.dp,if(focused) TvInkRP287 else if(selected) Color(0xFFB0B0B0) else Color(0xFF414141),RoundedCornerShape(12.dp))
         .padding(horizontal=14.dp,vertical=10.dp),contentAlignment=Alignment.Center) {
         Text((if(selected) "✓  " else "")+label,color=if(active) Color.White else Color.White,fontSize=13.sp,lineHeight=17.sp,fontWeight=if(selected || active) FontWeight.Bold else FontWeight.Normal)
     }

@@ -73,7 +73,7 @@ fun QueueAddDialog(state: AppState,item: MediaSummary,close: () -> Unit) {
     LaunchedEffect(item.cloudId,season) { state.socialAction { count=state.tmdb.details(item).seasonCount;episodes=state.tmdb.browseSeason(item,season) } }
     PlayerMenuDialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Column(Modifier.width(680.dp).heightIn(max=500.dp).background(Panel,RoundedCornerShape(20.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-            Text(tr("Añadir episodio a la cola","Add episode to queue"),color=Color.White,fontSize=24.sp)
+            Text(tr("Añadir episodio a la cola","Add episode to queue"),color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287)
             Text(item.title,color=Muted)
             FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 FocusButton("‹") { if(season>1) season-- };Text("S$season",color=Color.White)
@@ -97,7 +97,7 @@ fun QueueDialog(state: AppState, close: () -> Unit) {
     LaunchedEffect(Unit) { withFrameNanos { };first.requestFocus() }
     PlayerMenuDialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Column(Modifier.width(760.dp).heightIn(max=500.dp).background(Panel,RoundedCornerShape(22.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-            Text(tr("Tu cola","Your queue"),color=Color.White,fontSize=26.sp)
+            Text(tr("Tu cola","Your queue"),color=Color.White,fontSize=26.sp,fontWeight=tvHeadRP287)
             Text(tr("Se reproduce al terminar el contenido actual. La reproducción manual conserva la cola.","Plays when the current title ends. Manual playback preserves your queue."),color=Muted)
             LazyColumn(Modifier.weight(1f,false),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 if(state.queueEntries.isEmpty()) item { Text(tr("Cola vacía","Queue is empty"),color=Muted) }
@@ -148,10 +148,10 @@ fun CalendarDialog(state: AppState, close: () -> Unit) {
     LaunchedEffect(Unit) { state.socialAction { state.refreshCalendar();state.refreshFriends() } }
     PlayerMenuDialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Column(Modifier.width(820.dp).heightIn(max=560.dp).background(Panel,RoundedCornerShape(22.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            Text(tr("Calendario","Calendar"),color=Color.White,fontSize=26.sp)
+            Text(tr("Calendario","Calendar"),color=Color.White,fontSize=26.sp,fontWeight=tvHeadRP287)
             Row(horizontalArrangement=Arrangement.spacedBy(14.dp)) {
                 FocusButton("‹") { offset--;day=null }
-                Text(prefix,color=Color.White,fontSize=22.sp)
+                Text(prefix,color=Color.White,fontSize=22.sp,fontWeight=tvHeadRP287)
                 FocusButton("›") { offset++;day=null }
                 FocusButton(tr("Suscripciones","Subscriptions")) {subscriptionsRP120=true}
                 FocusButton(tr("Crear evento","Create event"),modifier=Modifier.focusRequester(first)) { creating=true }
@@ -182,7 +182,7 @@ fun CalendarDialog(state: AppState, close: () -> Unit) {
                 if(events.isEmpty() && sportRowsRP120.isEmpty()) item { Text(tr("No hay eventos en este período","No events in this period"),color=Muted) }
                 items(events,key={it.id}) { event ->
                     Column(Modifier.background(Panel,RoundedCornerShape(14.dp)).padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                        Text(event.title,color=Color.White,fontSize=20.sp)
+                        Text(event.title,color=Color.White,fontSize=20.sp,fontWeight=tvHeadRP287)
                         Text(eventLocal(event.starts)+" · "+event.kind+if(event.season>0) " · S${event.season} E${event.episode}" else "",color=Muted)
                         Text(if(event.owner==state.session?.userId) tr("Organizado por ti","Organized by you")+" · ${event.guests.size} "+tr("invitados","guests") else tr("Te han invitado","You're invited"),color=Muted)
                         Row(horizontalArrangement=Arrangement.spacedBy(14.dp)) {
@@ -237,7 +237,7 @@ private fun CreateEventDialog(state: AppState, day: String?, close: () -> Unit) 
     }
     PlayerMenuDialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         LazyColumn(Modifier.width(760.dp).heightIn(max=550.dp).background(Panel,RoundedCornerShape(20.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-            item { Text(tr("Crear evento","Create event"),color=Color.White,fontSize=26.sp) }
+            item { Text(tr("Crear evento","Create event"),color=Color.White,fontSize=26.sp,fontWeight=tvHeadRP287) }
             item { Row(horizontalArrangement=Arrangement.spacedBy(14.dp)) { listOf("movie" to tr("Película","Movie"),"series" to tr("Serie","Series"),"live" to tr("TV en vivo","Live TV"),"sports" to tr("Deportes en vivo","Live Sports")).forEach { (k,name) -> FocusButton(name,primary=kind==k,modifier=if(k=="movie") Modifier.focusRequester(first) else Modifier) { kind=k;item=null;channel=null;channels=emptyList();categories=emptyList();category=null;results=emptyList();query="" } } } }
             item { NativeTextField(title,{title=it},tr("Título del evento","Event title")) }
             item { NativeTextField(date,{date=it},"YYYY-MM-DD HH:mm") }
@@ -330,7 +330,7 @@ fun PlayerPartyChatDialog(state: AppState, close: () -> Unit) {
     if(!mobileRP279) PlayerMenuDialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Column(Modifier.width(850.dp).heightIn(max=570.dp).background(Panel,RoundedCornerShape(22.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                Text("${tr("Chat de la sala","Party chat")} · ${room.orEmpty()}",color=Color.White,fontSize=26.sp,modifier=Modifier.weight(1f))
+                Text("${tr("Chat de la sala","Party chat")} · ${room.orEmpty()}",color=Color.White,fontSize=26.sp,fontWeight=tvHeadRP287,modifier=Modifier.weight(1f))
                 if(room!=null) {
                     FocusButton(tr("Chat QR","Chat QR")) { showQr=true }
                     Spacer(Modifier.width(10.dp))
@@ -379,7 +379,7 @@ fun PlayerPartyChatDialog(state: AppState, close: () -> Unit) {
         val qrClose=remember { FocusRequester() }
         LaunchedEffect(Unit) { withFrameNanos { };runCatching { qrClose.requestFocus() } }
         Column(Modifier.width(440.dp).background(Panel,RoundedCornerShape(20.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(16.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-            Text("Chat · $room",color=Color.White,fontSize=24.sp)
+            Text("Chat · $room",color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287)
             QrCode("https://randy3m2.github.io/miflix-tv-native/party/?room=$room",220.dp)
             Text(tr("Escanea para usar el chat desde tu celular.","Scan to chat from your phone."),color=Muted)
             FocusButton(tr("Volver al chat","Back to chat"),modifier=Modifier.focusRequester(qrClose)) { showQr=false }
@@ -409,7 +409,7 @@ internal fun InlineCalendar(state: AppState,modifier: Modifier=Modifier) {
     Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
             FocusButton("‹",horizontalPadding=14.dp) { offset--;day=null }
-            Text(prefix,color=Color.White,fontSize=20.sp)
+            Text(prefix,color=Color.White,fontSize=20.sp,fontWeight=tvHeadRP287)
             FocusButton("›",horizontalPadding=14.dp) { offset++;day=null }
             Spacer(Modifier.weight(1f))
             FocusButton(tr("Suscripciones","Subscriptions")) {subscriptionsRP120=true}
@@ -466,7 +466,7 @@ private fun CalendarDay(number: Int,count: Int,selected: Boolean,modifier: Modif
     var focused by remember { mutableStateOf(false) }
     Box(modifier.height(height).onFocusChanged { focused=it.isFocused }.tvClick(onClick).clickable(onClick=onClick)
         .background(GlassActionBrushRP108(focused,selected),RoundedCornerShape(7.dp))
-        .border(1.dp,if(focused) Accent else if(selected) PanelBorder else Color.Transparent,RoundedCornerShape(7.dp)),contentAlignment=Alignment.Center) {
+        .border(1.dp,if(focused) TvInkRP287 else if(selected) PanelBorder else Color.Transparent,RoundedCornerShape(7.dp)),contentAlignment=Alignment.Center) {
         Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(2.dp)) {
             Text(number.toString()+(if(count>0) " •" else ""),color=Color.White,fontSize=12.sp,fontWeight=if(focused || selected) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal,maxLines=1)
             if(logosRP120.isNotEmpty()) Row(horizontalArrangement=Arrangement.spacedBy(2.dp)) {

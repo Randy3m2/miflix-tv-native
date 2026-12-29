@@ -2,6 +2,8 @@
 
 package com.miflix.native2.ui
 
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.focusProperties
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.async
 
@@ -132,13 +134,19 @@ internal val StreamingTiles = listOf(
 )
 
 @Composable
-internal fun AppShell(state: AppState, screen: Screen, onNavigate: (Screen) -> Unit, claimHeaderFocus: Boolean=true, content: @Composable BoxScope.() -> Unit) {
+internal fun AppShell(state: AppState, screen: Screen, onNavigate: (Screen) -> Unit, claimHeaderFocus: Boolean=true, stage: (@Composable () -> Unit)?=null, content: @Composable BoxScope.() -> Unit) {
     val contentFocus=remember { FocusRequester() }
-    Column(Modifier.fillMaxSize().themePageRP186()) {
+    val art=stage?.takeIf {TvSkinRP287.on && !state.easyModeRP79}
+    CompositionLocalProvider(LocalTvCinemaRP286 provides TvSkinRP287.on) {
+    Box(Modifier.fillMaxSize()) {
+    art?.invoke()
+    Column(Modifier.fillMaxSize().then(if(art==null) Modifier.themePageRP186() else Modifier)) {
         if(state.easyModeRP79) EasyNavigationRP79(state,onMoveDown={contentFocus.requestFocus()})
         else Sidebar(screen, state.activeProfile.name, onNavigate, state.unreadNoticeCount, state.activeProfile,
             claimInitialFocus=claimHeaderFocus,onMoveDown={ contentFocus.requestFocus(); Unit },onEditPicture={ state.profilePhotoEditor=state.activeProfile },kids=state.kidsMode,onPassport={state.openPairing(passport=true)})
-        Box(Modifier.weight(1f).fillMaxWidth().padding(bottom=24.dp).focusRequester(contentFocus).focusGroup(), content = content)
+        Box(Modifier.weight(1f).fillMaxWidth().padding(bottom=if(TvSkinRP287.on) 0.dp else 24.dp).focusRequester(contentFocus).focusGroup(), content = content)
+    }
+    }
     }
 }
 
@@ -386,7 +394,7 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                 }
                 if(simple) shelf(key="simple-actions") {
                     Column(Modifier.padding(horizontal=TvLookRP286.margin,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                        Text(tr("Elige una portada y presiona OK para ver sus opciones.","Choose a cover and press OK to see its options."),color=Color.White,fontSize=20.sp)
+                        Text(tr("Elige una portada y presiona OK para ver sus opciones.","Choose a cover and press OK to see its options."),color=Color.White,fontSize=20.sp,fontWeight=tvHeadRP287)
                         Row(horizontalArrangement=Arrangement.spacedBy(14.dp)) {
                             FocusButton(tr("Buscar","Search")) {onNavigate(Screen.SEARCH)}
                             FocusButton(tr("Mi lista","My List")) {onNavigate(Screen.MY_LIST)}
@@ -704,8 +712,8 @@ fun CatalogScreen(state: AppState, title: String, catalog: List<MediaSummary>, o
     }
     BrowseReturnScope("catalog:$title") {
     AppShell(state, state.screen, { state.screen = it }) {
-        Column(Modifier.fillMaxSize().padding(start=34.dp,top=8.dp,end=34.dp)) {
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+        Column(Modifier.fillMaxSize().padding(start=tvMarginRP286(34.dp),top=8.dp,end=if(TvSkinRP287.on) 0.dp else 34.dp)) {
+            Row(Modifier.fillMaxWidth().padding(end=if(TvSkinRP287.on) 48.dp else 0.dp),verticalAlignment=Alignment.CenterVertically) {
                 Text(title,color=Color.White,fontSize=24.sp,lineHeight=29.sp,fontWeight=FontWeight.Black,modifier=Modifier.weight(1f))
                 Text("${visibleCatalog.size}/${catalog.size} "+tr("cargados","loaded"),color=Muted,fontSize=12.sp)
                 if(state.localExtras.enabled("filters")) CatalogFilterRP270(tr("Filtros locales","Local filters")) {showLocalFilters=true}
@@ -743,7 +751,7 @@ fun CollectionsScreen(state: AppState, onBack: () -> Unit) {
     AppShell(state, Screen.COLLECTIONS, { state.screen = it }) {
         CatalogListRP270(state,"collections") {
             item {
-                Column(Modifier.padding(horizontal = 34.dp)) {
+                Column(Modifier.padding(horizontal=tvMarginRP286(34.dp))) {
                     Text(tr("Colecciones","Collections"), color = Color.White, fontSize = 32.sp, lineHeight=38.sp, fontWeight = FontWeight.Black)
                     Spacer(Modifier.height(5.dp))
                     Text(tr("Plataformas, géneros y películas por año.","Streaming services, genres and movies by year."), color = Muted, fontSize = 14.sp, lineHeight=17.sp)
@@ -765,19 +773,19 @@ fun CollectionsScreen(state: AppState, onBack: () -> Unit) {
             }
             if(state.christmasCollectionPicks.isNotEmpty()) item("christmas-all") {
                         FeatureActionCard(tr("Explorar Navidad","Explore Christmas Movies"),tr("Las mejores · Carga 25 más","Best rated · Load 25 more"),
-                            modifier=Modifier.padding(start=34.dp,bottom=20.dp).width(370.dp).then(homeReturnFocus("collections:christmas"))) {
+                            modifier=Modifier.padding(start=tvMarginRP286(34.dp),bottom=20.dp).width(370.dp).then(homeReturnFocus("collections:christmas"))) {
                             state.launch {state.openChristmasCollection()}
                         }
             } else item("christmas-empty") {
-                    Column(Modifier.padding(horizontal=34.dp,vertical=18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.padding(horizontal=tvMarginRP286(34.dp),vertical=18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                         Text(tr("Películas navideñas","Christmas Movies"),color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold)
                         Text(if(state.christmasCollectionLoading) tr("Cargando…","Loading…") else state.christmasCollectionMessage,color=Muted)
                         if(!state.christmasCollectionLoading) FocusButton(tr("Reintentar","Retry")) {state.launch {state.loadChristmasCollection()}}
                     }
             }
             item("franchises") {
-                Text(tr("Franquicias","Franchises"),color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(start=34.dp,bottom=12.dp))
-                LazyRow(Modifier.fillMaxWidth(),contentPadding=PaddingValues(horizontal=28.dp,vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(16.dp)) {
+                Text(tr("Franquicias","Franchises"),color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(start=tvMarginRP286(34.dp),bottom=12.dp))
+                LazyRow(Modifier.fillMaxWidth(),contentPadding=PaddingValues(horizontal=tvMarginRP286(28.dp),vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(16.dp)) {
                     items(franchiseTilesRP262(),key={it.id}) { tile ->
                         Box(homeReturnFocus(tile.id)) {CollectionCard(tile) {state.launch {state.openFranchiseTileRP262(tile)}}}
                     }
@@ -786,8 +794,8 @@ fun CollectionsScreen(state: AppState, onBack: () -> Unit) {
             }
             item("genres") { Column {
                 Text(tr("Géneros","Genres"),color=Color.White,fontSize=24.sp,lineHeight=29.sp,fontWeight=FontWeight.Bold,
-                    modifier=Modifier.padding(start=34.dp,bottom=16.dp))
-                LazyRow(modifier=Modifier.fillMaxWidth().padding(horizontal=26.dp).firstCardOnDown(genreScroll,firstGenre),state=genreScroll,contentPadding=PaddingValues(horizontal=8.dp,vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(18.dp)) {
+                    modifier=Modifier.padding(start=tvMarginRP286(34.dp),bottom=16.dp))
+                LazyRow(modifier=Modifier.fillMaxWidth().padding(horizontal=if(TvSkinRP287.on) 0.dp else 26.dp).firstCardOnDown(genreScroll,firstGenre),state=genreScroll,contentPadding=PaddingValues(horizontal=if(TvSkinRP287.on) 48.dp else 8.dp,vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(18.dp)) {
                     items(state.genres,key={it.id}) { genre -> GenreCard(genre.copy(coverUrl=state.genreCovers[genre.id] ?: genre.coverUrl),modifier=(if(genre.id==state.genres.firstOrNull()?.id) Modifier.focusRequester(firstGenre) else Modifier).then(homeReturnFocus("genre:${genre.id}"))) { state.launch { state.openGenre(genre) } } }
                 }
                 Spacer(Modifier.height(24.dp))
@@ -798,16 +806,16 @@ fun CollectionsScreen(state: AppState, onBack: () -> Unit) {
             item("providers") { CollectionRail(tr("Plataformas","Streaming"), StreamingTiles) { tile -> state.launch { state.openCollection(tile.id, tile.title) } } }
             listOf("series" to tr("Series por año","Series by Year"),"documentary" to tr("Documentales por año","Documentaries by Year")).forEach { (category,label) ->
                 item("years:$category") {
-                    Text(label,color=Color.White,fontSize=22.sp,modifier=Modifier.padding(start=34.dp,top=8.dp,bottom=10.dp))
-                    LazyRow(Modifier.fillMaxWidth().padding(horizontal=26.dp),contentPadding=PaddingValues(horizontal=8.dp,vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                    Text(label,color=Color.White,fontSize=22.sp,fontWeight=tvHeadRP287,modifier=Modifier.padding(start=tvMarginRP286(34.dp),top=8.dp,bottom=10.dp))
+                    LazyRow(Modifier.fillMaxWidth().padding(horizontal=if(TvSkinRP287.on) 0.dp else 26.dp),contentPadding=PaddingValues(horizontal=if(TvSkinRP287.on) 48.dp else 8.dp,vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                         items(years,key={it.id}) { tile -> CatalogFilterRP270(tile.title,modifier=Modifier.width(106.dp).then(homeReturnFocus("year:$category:${tile.id}"))) { state.launch { state.openYear(tile.title.toInt(),category) } } }
                     }
                     Spacer(Modifier.height(28.dp))
                 }
             }
             item("years:movie") {
-                Text(tr("Películas por año","Movies by Year"), color = Color.White, fontSize = 22.sp, lineHeight=26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 34.dp, top = 8.dp, bottom = 10.dp))
-                LazyRow(modifier=Modifier.fillMaxWidth().padding(horizontal=26.dp),contentPadding = PaddingValues(horizontal=8.dp,vertical=8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(tr("Películas por año","Movies by Year"), color = Color.White, fontSize = 22.sp, lineHeight=26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start=tvMarginRP286(34.dp), top = 8.dp, bottom = 10.dp))
+                LazyRow(modifier=Modifier.fillMaxWidth().padding(horizontal=if(TvSkinRP287.on) 0.dp else 26.dp),contentPadding = PaddingValues(horizontal=if(TvSkinRP287.on) 48.dp else 8.dp,vertical=8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(years, key = { it.id }) { tile ->
                         CatalogFilterRP270(tile.title, modifier = Modifier.width(106.dp).then(homeReturnFocus("year:movies:${tile.id}"))) { state.launch { state.openCollection(tile.id, tile.title) } }
                     }
@@ -909,7 +917,7 @@ fun PlatformScreen(state: AppState, onBack: () -> Unit) {
                 LazyColumn(Modifier.fillMaxSize().smoothVerticalDpad {!scroll.isScrollInProgress},state=scroll,
                     contentPadding=PaddingValues(top=32.dp,bottom=64.dp)) {
                     item {
-                        Column(Modifier.padding(horizontal=34.dp)) {
+                        Column(Modifier.padding(horizontal=tvMarginRP286(34.dp))) {
                             Text(state.platformTitle,color=Color.White,fontSize=34.sp,lineHeight=41.sp,fontWeight=FontWeight.Black)
                             Spacer(Modifier.height(24.dp))
                         }
@@ -918,10 +926,10 @@ fun PlatformScreen(state: AppState, onBack: () -> Unit) {
                     if(orderedMoods.size > 1) item(key="platform-mood") {
                         Column(Modifier.fillMaxWidth().padding(vertical=12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                             Text(tr("¿Qué te apetece hoy?","What are you in the mood for?"),color=Color.White,
-                                fontSize=22.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(horizontal=40.dp))
+                                fontSize=22.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(horizontal=tvMarginRP286(40.dp)))
                             LazyRow(
                                 Modifier.fillMaxWidth().smoothHorizontalDpad(),
-                                contentPadding=PaddingValues(horizontal=40.dp,vertical=4.dp),
+                                contentPadding=PaddingValues(horizontal=tvMarginRP286(40.dp),vertical=4.dp),
                                 horizontalArrangement=Arrangement.spacedBy(12.dp)
                             ) {
                                 items(orderedMoods,key={it.first}) { (id,label,cover) ->
@@ -977,13 +985,13 @@ internal fun PlatformMoodCard(label: String, cover: String?, selected: Boolean, 
     var focused by remember { mutableStateOf(false) }
     val outline = when {
         focused -> Color.White
-        selected -> Accent
-        else -> Color.White.copy(alpha=.18f)
+        selected -> if(TvSkinRP287.on) Color.White.copy(alpha=.6f) else Accent
+        else -> Color.White.copy(alpha=if(TvSkinRP287.on) .09f else .18f)
     }
     Box(
         Modifier.width(218.dp).height(114.dp)
             .onFocusChanged { focused=it.isFocused }.tvClick(onClick).clickable(onClick=onClick)
-            .clip(shape).background(Brush.linearGradient(listOf(Color(0xFF302044),Color(0xFF101423))))
+            .clip(shape).background(Brush.linearGradient(if(TvSkinRP287.on) listOf(Color(0xFF2A2A2E),Color(0xFF141417)) else listOf(Color(0xFF302044),Color(0xFF101423))))
             .border(if(focused) 3.dp else if(selected) 2.dp else 1.dp,outline,shape)
     ) {
         if(cover!=null) LoadingArtworkRP58(cover,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
@@ -1033,10 +1041,16 @@ fun DetailsScreen(state: AppState, onBack: () -> Unit) {
     var similarLoading by remember(item.cloudId) { mutableStateOf(false) }
     var similar by remember(item.cloudId) { mutableStateOf<List<MediaSummary>>(emptyList()) }
     val menuScope=rememberCoroutineScope()
+    val tv=TvSkinRP287.on
+    var tab by androidx.compose.runtime.saveable.rememberSaveable(item.cloudId) {mutableStateOf(if(item.type=="series") "episodes" else if(state.kidsMode) "similar" else "cast")}
+    var similarAsked by remember(item.cloudId) {mutableStateOf(!tv)}
+    var similarLoaded by remember(item.cloudId) {mutableStateOf(false)}
+    LaunchedEffect(tv,tab) {if(tv && tab=="similar") showSimilar=true}
     fun jumpTo(index:Int,focus:FocusRequester) {
         menuScope.launch {
+            if(tv) {tab=when(focus) {similarFocus->"similar";creditsFocus->"cast";else->"episodes"};delay(60)}
             withFrameNanos { }
-            detailScroll.animateScrollToItem(index)
+            if(!tv) detailScroll.animateScrollToItem(index)
             withFrameNanos { }
             runCatching { focus.requestFocus() }
         }
@@ -1072,12 +1086,12 @@ fun DetailsScreen(state: AppState, onBack: () -> Unit) {
         try { similar=state.tmdb.recommendations(item).filterNot {it.cloudId==item.cloudId} }
         catch(e:kotlinx.coroutines.CancellationException) { throw e }
         catch(_:Exception) { similar=emptyList() }
-        finally { similarLoading=false }
-        if(similar.isNotEmpty()) jumpTo(if(item.type=="series") 2 else 1,similarFocus)
+        finally { similarLoading=false;similarLoaded=true }
+        if(similar.isNotEmpty() && similarAsked) jumpTo(if(item.type=="series") 2 else 1,similarFocus)
     }
     val entrance=remember(item.cloudId) { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(item.cloudId) {
-        detailScroll.scrollToItem(0)
+        if(!tv) detailScroll.scrollToItem(0)
         for(attempt in 0 until 6) {
             withFrameNanos { }
             if(runCatching { playFocus.requestFocus() }.getOrDefault(false)) break
@@ -1107,7 +1121,7 @@ fun DetailsScreen(state: AppState, onBack: () -> Unit) {
             add(DetailOptionRP68(tr("Títulos similares","Similar titles"),"browse") {
                 showMore=false
                 if(showSimilar) jumpTo(if(item.type=="series") 2 else 1,similarFocus)
-                else showSimilar=true
+                else {similarAsked=true;tab="similar";showSimilar=true}
             })
             add(DetailOptionRP68(tr("Tráiler","Trailer"),"play") {showMore=false;showTitleTrailerRP31=true})
             if(!state.kidsMode) {
@@ -1130,7 +1144,15 @@ fun DetailsScreen(state: AppState, onBack: () -> Unit) {
         DetailOptionsPanelRP68(item.title,item.backdrop ?: item.poster,playbackActions,collectionActions) {showMore=false}
     }
 
-    AppShell(state,state.detailsReturnScreen,{ state.screen=it },claimHeaderFocus=false) {
+    AppShell(state,state.detailsReturnScreen,{ state.screen=it },claimHeaderFocus=false,stage={TvStageRP287(item.backdrop ?: item.poster)}) {
+    if(tv) {
+        TvDetailLayoutRP287(state,item,details,playFocus,
+            Modifier.onPreviewKeyEvent { event -> if(event.type==KeyEventType.KeyDown) interaction++;false }.graphicsLayer {alpha=.4f+.6f*entrance.value;translationY=(1f-entrance.value)*10.dp.toPx()},
+            onBack=onBack,onPlayFocus={playFocused=it},onPlay={if(state.selectedUpcoming) state.remindMe(item) else playTitle()},onTrailer={showTitleTrailerRP31=true},onMore={showMore=true}) {area->
+            TvDetailPanelRP287(state,item,details,cast,tab,area,similar,similarLoading,similarLoaded,creditsFocus,similarFocus,{tab=it},{episodeChoice=it})
+        }
+        return@AppShell
+    }
     val detailCanvasRP189=Color(0xFF050505)
     BoxWithConstraints(Modifier.fillMaxSize().background(detailCanvasRP189).clipToBounds()
         .onPreviewKeyEvent { event -> if(event.type==KeyEventType.KeyDown) interaction++;false }
@@ -1333,7 +1355,7 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
         Dialog(onDismissRequest={ showUsage=false }) {
             Column(Modifier.widthIn(max=560.dp).background(Panel,RoundedCornerShape(20.dp)).padding(26.dp),
                 verticalArrangement=Arrangement.spacedBy(16.dp)) {
-                Text(tr("Tiempo de uso de BruniO", "BruniO usage time"),color=Color.White,fontSize=24.sp)
+                Text(tr("Tiempo de uso de BruniO", "BruniO usage time"),color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287)
                 Text(usageLabel,color=Color.White,fontSize=34.sp,fontWeight=FontWeight.Bold)
                 Text(tr("Total en este dispositivo, sumando todos los perfiles. Incluye navegación y reproducción mientras la app está visible.",
                     "Total on this device, across all profiles. Includes browsing and playback while the app is visible."),color=Muted,fontSize=16.sp)
@@ -1363,7 +1385,9 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
     AppShell(state, Screen.SETTINGS, { state.screen = it }) {
         SocialBackdrop()
         CompositionLocalProvider(LocalSettingsViewportRP129 provides (if(category=="appearance") null else settingsViewportRP129),LocalSettingsHelpRC103 provides {visualHelp=it},LocalBringIntoViewSpec provides SettingsBringRP138) {
-        Column(Modifier.fillMaxSize().padding(horizontal=34.dp)) {
+        val tv=TvSkinRP287.on
+        Column(Modifier.fillMaxSize().padding(horizontal=tvMarginRP286(34.dp))) {
+            if(!tv) {
             Text(tr("Ajustes","Settings"),color=Color.White,fontSize=34.sp,lineHeight=41.sp,fontWeight=FontWeight.Black,
                 modifier=Modifier.padding(top=24.dp))
             Text(tr("Tu experiencia, a tu manera.","Make BruniO yours."),color=Muted,fontSize=15.sp,modifier=Modifier.padding(top=4.dp,bottom=18.dp))
@@ -1373,8 +1397,18 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(18.dp))
-            Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(22.dp)) {
-                SettingsScrollColumnRP138(Modifier.weight(.7f).fillMaxHeight().onGloballyPositioned {settingsViewportRP129=it.boundsInWindow()},settingsScroll) {
+            }
+            Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(if(tv) 36.dp else 22.dp)) {
+                if(tv) TvSettingsMenuRP287(state,category,Modifier.width(226.dp).fillMaxHeight().padding(bottom=20.dp)) {category=it}
+                Column(Modifier.weight(.7f).fillMaxHeight()) {
+                if(tv) {
+                    val open=SettingsCategories.first {it.id==category}
+                    TvTitleRP287(if(open.id=="sources") tr("Complementos","Add-ons") else tr(open.spanish,open.english),Modifier.padding(start=16.dp,top=4.dp))
+                    // What the focused setting does and its current value.
+                    Text(((visualHelp?.description ?: helpDescription)+(if(helpValue.isBlank()) "" else "  "+tr("Ahora: ","Now: ")+helpValue)),color=TvSkinRP287.muted,fontSize=14.sp,lineHeight=19.sp,maxLines=2,
+                        overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,modifier=Modifier.padding(start=16.dp,end=16.dp,top=4.dp,bottom=8.dp).height(38.dp))
+                }
+                SettingsScrollColumnRP138(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned {settingsViewportRP129=it.boundsInWindow()},settingsScroll) {
                     if(category=="ai" && !state.kidsMode) item(key="assistant-settings-rp152") {
                         SettingsSectionCard(onFocused={helpTitle=tr("IA de BruniO","BruniO AI");helpDescription=tr("Configura Gemini y descubre cómo funciona tu asistente.","Configure Gemini and learn how your assistant works.");visualHelp=null}) {AssistantSettingsRP152(state)}
                     }
@@ -1393,7 +1427,7 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                     }
                     if(category=="system" && state.session!=null) item(key="settings-backup-rp83") {
                         SettingsSectionCard {
-                            Text(tr("Respaldo de ajustes","Settings backup"),color=Color.White,fontSize=24.sp)
+                            Text(tr("Respaldo de ajustes","Settings backup"),color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287)
                             Text(state.settingsBackupStatusRP83.ifBlank {tr("Se guarda por cuenta y perfil al cambiar ajustes.","Saved per account and profile when settings change.")},color=Muted,fontSize=17.sp)
                             FocusButton(tr("Guardar ajustes ahora","Save settings now")) {state.launch {state.saveSettingsNowRP83()}}
                             FocusButton(tr("Restaurar ajustes de la cuenta","Restore account settings")) {state.launch {state.restoreSettingsRP83(discardLocal=true)}}
@@ -1417,7 +1451,7 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                     }
                     if(category=="language") item(key="setting-1") {
                         SettingsSectionCard(onFocused={ visualHelp=null;helpTitle=tr("Idioma de la aplicación","App language");helpDescription=tr("Elige el idioma de los menús y la información del catálogo.","Choose English or Spanish for menus and catalog information.");helpIndex=1 }) {
-                Text(tr("Idioma de la app","App language"),color=Color.White,fontSize=22.sp, lineHeight=26.sp)
+                Text(tr("Idioma de la app","App language"),color=Color.White,fontSize=22.sp,fontWeight=tvHeadRP287, lineHeight=26.sp)
 
                 FlowRow(horizontalArrangement=Arrangement.spacedBy(14.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                     FocusButton("Español (Latinoamérica)",primary=state.interfaceLanguage=="es") { state.launch { state.setInterfaceLanguage("es") } }
@@ -1465,7 +1499,7 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                     }
                     if(category=="language") item(key="setting-3") {
                         SettingsSectionCard(onFocused={ visualHelp=null;helpTitle=tr("Idioma del audio","Audio language");helpDescription=tr("Idioma principal y secundario de reproducción. El secundario se guarda por perfil y se intenta si no está el principal.","Primary and secondary playback language. The secondary language is saved per profile and tried when the primary is unavailable.");helpIndex=3 }) {
-                Text(tr("Preferencias de reproducción","Playback preferences"),color=Color.White,fontSize=22.sp, lineHeight=26.sp)
+                Text(tr("Preferencias de reproducción","Playback preferences"),color=Color.White,fontSize=22.sp,fontWeight=tvHeadRP287, lineHeight=26.sp)
                 Text(tr("Auriculares: ajuste estéreo automático al conectarlos a la TV. La sincronización depende también de la TV y los auriculares.","Headphones: automatic stereo adjustment when connected to the TV. Sync also depends on your TV and headphones."),color=Muted,fontSize=14.sp)
                 Text("Audio: ${playbackLanguageRP264(state.audioLanguage)}",color=Muted)
                 if(com.miflix.native2.data.StreamLanguagePriority.prefersSpanish(state.audioLanguage)) {
@@ -1557,7 +1591,7 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                     if(category=="playback") item(key="setting-4") {
                         SettingsSectionCard(onFocused={ visualHelp=null;helpTitle=tr("Límite de tamaño de los enlaces","Playback link size limit");helpDescription=tr("Elige el tamaño máximo del archivo. Se ocultan los tamaños desconocidos, excepto en Addon Latam, Nuve+, Deepflix y Mandanguita TV.","Choose a maximum file size. Unknown sizes are hidden except Addon Latam, Nuve+, Deepflix and Mandanguita TV.");helpIndex=4 }) {
                 var customLimit by remember(state.streamSizeLimitGb) { mutableStateOf(if(state.streamSizeLimitGb>0) state.streamSizeLimitGb.toString() else "") }
-                Text(tr("Límite de tamaño de enlaces","Playback link size limit"),color=Color.White,fontSize=22.sp,lineHeight=26.sp)
+                Text(tr("Límite de tamaño de enlaces","Playback link size limit"),color=Color.White,fontSize=22.sp,fontWeight=tvHeadRP287,lineHeight=26.sp)
                 Text(if(state.streamSizeLimitGb==0.0) tr("Sin límite","Unlimited") else "${tr("Máximo","Maximum")}: ${state.streamSizeLimitGb} GB",color=Muted)
 
                 FlowRow(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -1650,7 +1684,7 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                             helpDescription=tr("Busca una fuente al abrir la sinopsis. El video empieza al pulsar Reproducir. Disponible en modo normal y se guarda por perfil.","Finds a source when you open the synopsis. Video starts when you press Play. Available in normal mode and saved per profile.")
                             helpIndex=-1
                         }) {
-                            Text(tr("Inicio más rápido","Faster playback start"),color=Color.White,fontSize=22.sp)
+                            Text(tr("Inicio más rápido","Faster playback start"),color=Color.White,fontSize=22.sp,fontWeight=tvHeadRP287)
                             FocusButton(tr("Buscar enlace al abrir detalles","Find source in details")+": "+if(state.sourcePrefetchEnabledRP90) tr("Activado","ON") else tr("Desactivado","OFF"),modifier=Modifier.fillMaxWidth()) {
                                 state.saveSourcePrefetchRP90(!state.sourcePrefetchEnabledRP90)
                             }
@@ -1674,7 +1708,7 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                     }
                     if(category=="system") item(key="setting-10") {
                         SettingsSectionCard(onFocused={ visualHelp=null;helpTitle=tr("Almacenamiento","Storage");helpDescription=tr("Elimina las imágenes temporales sin modificar tu cuenta ni tus favoritos.","Clear temporary artwork without changing your account or favorites.");helpIndex=10 }) {
-                Text(tr("Almacenamiento","Storage"),color=Color.White,fontSize=22.sp,lineHeight=26.sp)
+                Text(tr("Almacenamiento","Storage"),color=Color.White,fontSize=22.sp,fontWeight=tvHeadRP287,lineHeight=26.sp)
 
                 Text(tr("Limpia las imágenes temporales. Conserva tu cuenta, perfiles, favoritos y ajustes.",
                     "Clear temporary images. Keep your account, profiles, favorites and settings."),color=Muted,fontSize=14.sp,lineHeight=18.sp)
@@ -1692,7 +1726,7 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                     }
                     if(category=="system") item(key="setting-11") {
                         SettingsSectionCard(onFocused={ visualHelp=null;helpTitle=tr("Actualizaciones","Updates");helpDescription=tr("Busca una versión nueva de BruniO.","Check for a newer BruniO version.");helpIndex=11 }) {
-                Text(tr("Actualizaciones","Updates"),color=Color.White,fontSize=22.sp)
+                Text(tr("Actualizaciones","Updates"),color=Color.White,fontSize=22.sp,fontWeight=tvHeadRP287)
 
                 Text("BruniO ${BuildConfig.VERSION_NAME}",color=Muted)
 
@@ -1701,7 +1735,8 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                         }
                     }
                 }
-                Column(Modifier.weight(.3f).fillMaxHeight().background(Panel,RoundedCornerShape(16.dp)).border(1.dp,PanelBorder,RoundedCornerShape(16.dp)).padding(16.dp),
+                }
+                if(!tv) Column(Modifier.weight(.3f).fillMaxHeight().background(Panel,RoundedCornerShape(16.dp)).border(1.dp,PanelBorder,RoundedCornerShape(16.dp)).padding(16.dp),
                     verticalArrangement=Arrangement.spacedBy(14.dp)) {
                     Text(visualHelp?.title ?: helpTitle,color=Color.White,fontSize=20.sp,lineHeight=24.sp,fontWeight=FontWeight.Bold,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     Text(visualHelp?.description ?: helpDescription,color=Muted,fontSize=14.sp,lineHeight=20.sp,maxLines=8,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
@@ -2863,7 +2898,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         if(!state.easyModeRP79) ContentWarningOverlayRP31(state,request,firstFrame,visible=!mini && state.appForeground && playerMenu==null && !showEpisodes && !showPartyActions,
             modifier=Modifier.align(Alignment.TopStart).padding(start=if(mobilePlayer) 14.dp else 28.dp,top=if(mobilePlayer) 62.dp else 24.dp))
         if(mini) {
-            Row(Modifier.align(Alignment.BottomCenter).background(Color(0xEE171717)).padding(6.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.align(Alignment.BottomCenter).background(tvSurfaceRP287(Color(0xEE171717))).padding(6.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                 if(!request.live) FocusButton(if(paused) "▶" else "Ⅱ",horizontalPadding=12.dp) { userPlayback(!player.playWhenReady) }
                 FocusButton(tr("Ampliar","Expand"),horizontalPadding=14.dp) { state.launch {
                     if(!request.live) { state.open(request.item);if(request.season>1) state.loadSeason(request.season) }
@@ -2882,7 +2917,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             }
             // Inline notice: no Dialog/window, no focus target, no key interception.
             Column(Modifier.align(Alignment.TopStart).padding(start=if(mobilePlayer) 14.dp else 24.dp,top=if(mobilePlayer) 62.dp else 24.dp,end=if(mobilePlayer) 14.dp else 24.dp,bottom=24.dp).widthIn(max=470.dp)
-                .background(Color(0xEE171717),RoundedCornerShape(14.dp)).padding(18.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                .background(tvSurfaceRP287(Color(0xEE171717)),RoundedCornerShape(14.dp)).padding(18.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 Text(if(sportsExhaustedRP137) tr("No hay enlaces disponibles para este juego","No links available for this game") else tr("No se pudo reproducir este canal","This channel could not be played"),color=Color.White,fontSize=18.sp)
                 Text(request.item.title,color=Muted,fontSize=14.sp,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 if(LocalMobileBrunioRP133.current) {
@@ -2906,8 +2941,8 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             } else PlayerMenuDialog(onDismissRequest={ playbackError=null;controlsVisible=true },properties=DialogProperties(usePlatformDefaultWidth=false)) {
             val retryFocus=remember { FocusRequester() }
             LaunchedEffect(Unit) { withFrameNanos { };runCatching { retryFocus.requestFocus() } }
-            Column(Modifier.width(600.dp).background(Color(0xEE171717),RoundedCornerShape(18.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
-                Text(tr("No se pudo reproducir este enlace","This link could not be played"),color=Color.White,fontSize=22.sp,lineHeight=27.sp)
+            Column(Modifier.width(600.dp).background(tvSurfaceRP287(Color(0xEE171717)),RoundedCornerShape(18.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+                Text(tr("No se pudo reproducir este enlace","This link could not be played"),color=Color.White,fontSize=22.sp,fontWeight=tvHeadRP287,lineHeight=27.sp)
                 Text(playbackError.orEmpty(),color=Muted)
                 Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                     FocusButton(tr("Reintentar","Retry"),modifier=Modifier.focusRequester(retryFocus)) { playbackError=null; surfaceGeneration++; player.prepare() }
@@ -3075,7 +3110,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                 Column(Modifier.align(Alignment.CenterStart).padding(60.dp).widthIn(max=680.dp)) {
                     Text(tr("Estás viendo","You're watching"),color=Muted,fontSize=18.sp, lineHeight=22.sp)
                     Text(request.item.title,color=Color.White,fontSize=38.sp, lineHeight=45.sp,fontWeight=FontWeight.Bold)
-                    if(request.item.type == "series") Text("S${episodeInfo?.displaySeason ?: request.season} E${episodeInfo?.displayEpisode ?: request.episode} · ${episodeInfo?.title.orEmpty()}",color=Color.White,fontSize=22.sp, lineHeight=26.sp)
+                    if(request.item.type == "series") Text("S${episodeInfo?.displaySeason ?: request.season} E${episodeInfo?.displayEpisode ?: request.episode} · ${episodeInfo?.title.orEmpty()}",color=Color.White,fontSize=22.sp,fontWeight=tvHeadRP287, lineHeight=26.sp)
                     Spacer(Modifier.height(14.dp))
                     Text(episodeInfo?.overview?.takeIf { it.isNotBlank() } ?: request.item.overview,color=Color(0xFFE0E0E0),fontSize=19.sp, lineHeight=23.sp,maxLines=5)
                 }
@@ -3164,16 +3199,16 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         } else if(state.easyModeRP79 && ended && state.playbackLoading==null) PlayerMenuDialog(onDismissRequest={cancelAutoplay=true;onClose()}) {
             val endFocusRP89=remember {FocusRequester()}
             LaunchedEffect(upcoming,nextEpisodeLoadingRP89,nextEpisodeErrorRP89) {withFrameNanos {};runCatching {endFocusRP89.requestFocus()}}
-            Column(Modifier.width(580.dp).background(Color(0xFA101010),RoundedCornerShape(24.dp)).padding(30.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
-                Text(tr("Terminaste este episodio","Episode finished").takeIf {request.item.type=="series"} ?: tr("Terminó la reproducción","Playback ended"),color=Color.White,fontSize=30.sp)
+            Column(Modifier.width(580.dp).background(tvSurfaceRP287(Color(0xFA101010)),RoundedCornerShape(24.dp)).padding(30.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
+                Text(tr("Terminaste este episodio","Episode finished").takeIf {request.item.type=="series"} ?: tr("Terminó la reproducción","Playback ended"),color=Color.White,fontSize=30.sp,fontWeight=tvHeadRP287)
                 upcoming?.let {next ->
-                    Text("${tr("Siguiente","Next")}: S${next.displaySeason} · E${next.displayEpisode}",color=Muted,fontSize=22.sp)
+                    Text("${tr("Siguiente","Next")}: S${next.displaySeason} · E${next.displayEpisode}",color=Muted,fontSize=22.sp,fontWeight=tvHeadRP287)
                     FocusButton(tr("Siguiente episodio","Next episode")+if(state.autoplayNext && !cancelAutoplay) " · ${countdown}s" else "",
                         modifier=Modifier.fillMaxWidth().heightIn(min=64.dp).focusRequester(endFocusRP89),primary=true) {
                         cancelAutoplay=true;state.launch {state.socialAction {state.playNext(request,next)}}
                     }
                 }
-                if(nextEpisodeLoadingRP89) Text(tr("Buscando el siguiente episodio…","Finding the next episode…"),color=Muted,fontSize=20.sp)
+                if(nextEpisodeLoadingRP89) Text(tr("Buscando el siguiente episodio…","Finding the next episode…"),color=Muted,fontSize=20.sp,fontWeight=tvHeadRP287)
                 if(nextEpisodeErrorRP89) FocusButton(tr("Reintentar siguiente episodio","Retry next episode"),modifier=Modifier.fillMaxWidth().focusRequester(endFocusRP89)) {
                     if(!nextEpisodeLoadingRP89) state.launch {
                         nextEpisodeLoadingRP89=true
@@ -3202,10 +3237,10 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                 }
                 MobileEndRP279(request.item,card,start,others,recommendations,{item->cancelAutoplay=true; state.launch { state.open(item) }},{ cancelAutoplay=true; rateAtEnd=true },{ cancelAutoplay=true; onClose() }) { cancelAutoplay=true; onClose() }
             } else PlayerMenuDialog(onDismissRequest={ cancelAutoplay=true; onClose() },properties=DialogProperties(usePlatformDefaultWidth=false)) {
-                Column(Modifier.width(850.dp).heightIn(max=600.dp).verticalScroll(rememberScrollState()).background(Color(0xF00B0B0B),RoundedCornerShape(20.dp)).padding(25.dp)) {
-                    Text("${tr("Terminaste","You finished")} ${request.item.title}",color=Color.White,fontSize=26.sp, lineHeight=31.sp)
+                Column(Modifier.width(850.dp).heightIn(max=600.dp).verticalScroll(rememberScrollState()).background(tvSurfaceRP287(Color(0xF00B0B0B)),RoundedCornerShape(20.dp)).padding(25.dp)) {
+                    Text("${tr("Terminaste","You finished")} ${request.item.title}",color=Color.White,fontSize=26.sp,fontWeight=tvHeadRP287, lineHeight=31.sp)
                     queueNext?.let { entry ->
-                        Text(tr("Siguiente en tu cola","Next in your queue")+": "+entry.title+if(entry.season>0) " · S${entry.season} E${entry.episode}" else "",color=Color.White,fontSize=20.sp)
+                        Text(tr("Siguiente en tu cola","Next in your queue")+": "+entry.title+if(entry.season>0) " · S${entry.season} E${entry.episode}" else "",color=Color.White,fontSize=20.sp,fontWeight=tvHeadRP287)
                         Text(queueSynopsis,color=Color.White,fontSize=15.sp,lineHeight=20.sp,maxLines=4)
                         FlowRow(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                             FocusButton(if(!cancelAutoplay) "${tr("Reproducir cola","Play queue")} · ${countdown}s" else tr("Reproducir cola","Play queue")) { cancelAutoplay=true;state.launch { state.socialAction { state.playQueued(request,entry) } } }
@@ -3214,7 +3249,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                         }
                     }
                     if(queueNext==null && randomMode) {
-                        Text(tr("Siguiente episodio aleatorio","Next random episode"),color=Muted,fontSize=20.sp)
+                        Text(tr("Siguiente episodio aleatorio","Next random episode"),color=Muted,fontSize=20.sp,fontWeight=tvHeadRP287)
                         FlowRow(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                             FocusButton(tr("Reproducir aleatorio","Play random")+if(!cancelAutoplay && state.autoplayNext) " · ${countdown}s" else "") {cancelAutoplay=true;state.launch {state.playRandomEpisode(request.item)}}
                             FocusButton(tr("Detener aleatorio","Stop shuffle")) {cancelAutoplay=true;state.stopRandomEpisodes()}
@@ -3236,7 +3271,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                             FocusButton(tr("Cancelar reproducción automática","Cancel autoplay")) { cancelAutoplay=true }
                         }
                     }
-                    Text(tr("También te puede gustar","You may also like"),color=Color.White,fontSize=22.sp, lineHeight=26.sp)
+                    Text(tr("También te puede gustar","You may also like"),color=Color.White,fontSize=22.sp,fontWeight=tvHeadRP287, lineHeight=26.sp)
                     LazyRow(horizontalArrangement=Arrangement.spacedBy(12.dp),modifier=Modifier.height(280.dp)) {
                         items(recommendations,key={it.cloudId}) { item ->
                             MediaCard(item,compact=true,showCaption=true,allowContextMenu=false) { cancelAutoplay=true; state.launch { state.open(item) } }
@@ -3319,7 +3354,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                 modifier=if(mobilePortraitRP133) Modifier.fillMaxSize().padding(top=mobileVideoHeightRP133) else Modifier.align(Alignment.CenterEnd).fillMaxWidth(.36f))
         }
         if(!mini && exitArmedAt!=0L) Text(tr("Presiona dos veces para salir","Double tap to exit"),color=Color.White,fontSize=18.sp,
-            modifier=Modifier.align(Alignment.TopCenter).padding(top=32.dp).background(Color(0xE6222222),RoundedCornerShape(16.dp)).padding(horizontal=24.dp,vertical=14.dp))
+            modifier=Modifier.align(Alignment.TopCenter).padding(top=32.dp).background(tvSurfaceRP287(Color(0xE6222222)),RoundedCornerShape(16.dp)).padding(horizontal=24.dp,vertical=14.dp))
     }
 }
 
@@ -3341,9 +3376,9 @@ private fun EpisodePickerOverlay(state: AppState, request: PlayerRequest, onClos
         } else if(!entered) { withFrameNanos { }; closeFocus.requestFocus() }
     }
     PlayerMenuDialog(onDismissRequest=onClose,properties=DialogProperties(usePlatformDefaultWidth=false)) {
-    Box(Modifier.fillMaxSize().background(Color(0xB8000000))) {
+    Box(Modifier.fillMaxSize().background(if(TvSkinRP287.on) Color.Black.copy(alpha=.35f) else Color(0xB8000000))) {
         Column(
-            Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(620.dp).background(Color(0xFF0B0B0B)).padding(26.dp)
+            Modifier.align(Alignment.CenterEnd).fillMaxHeight().then(if(TvSkinRP287.on) Modifier.padding(14.dp).width(500.dp).tvPanelRP287().padding(20.dp) else Modifier.width(620.dp).background(Color(0xFF0B0B0B)).padding(26.dp))
         ) {
             FlowRow(horizontalArrangement=Arrangement.spacedBy(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text(tr("Episodios","Episodes"), color = Color.White, fontSize = 29.sp, lineHeight=35.sp, fontWeight = FontWeight.Black)
@@ -3372,6 +3407,7 @@ private fun EpisodePickerOverlay(state: AppState, request: PlayerRequest, onClos
 
 @Composable
 private fun EpisodeListRow(ep: EpisodeSummary, active: Boolean, hidden: Boolean, modifier: Modifier=Modifier, onLongClick: () -> Unit, onClick: () -> Unit) {
+    if(TvSkinRP287.on) {TvEpisodeRowRP287(ep,hidden,modifier,playing=active,onHold=onLongClick,onClick=onClick);return}
     var focused by remember(ep.season, ep.episode) { mutableStateOf(false) }
     Row(
         modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }.tvPlaybackClick(onClick, onLongClick).clickable(onClick = onClick)
@@ -3399,7 +3435,7 @@ private fun InfoLine(label: String, value: String) {
 }
 
 @Composable
-private fun CastCard(person: CastMember, state: AppState,modifier: Modifier=Modifier) {
+internal fun CastCard(person: CastMember, state: AppState,modifier: Modifier=Modifier) {
     var show by remember(person.id) { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
     if(show) ActorCreditsDialog(person, state) { show=false }
@@ -3407,13 +3443,15 @@ private fun CastCard(person: CastMember, state: AppState,modifier: Modifier=Modi
     val interactions=remember { MutableInteractionSource() }
     val hovered by interactions.collectIsHoveredAsState()
     val portraitShape=RoundedCornerShape(50)
-    Column(modifier.width(138.dp)
+    val tv=TvSkinRP287.on
+    val portrait=if(tv) 76.dp else 106.dp
+    Column(modifier.then(if(tv) Modifier.fillMaxWidth() else Modifier.width(138.dp))
         .onFocusChanged {focused=it.isFocused}
         .tvClick(click)
         .clickable(interactionSource=interactions,indication=null,onClick=click),
         horizontalAlignment=Alignment.CenterHorizontally) {
-        Box(Modifier.size(106.dp).clip(portraitShape).background(Color(0xFF252525))
-            .then(if(focused || hovered) Modifier.border(2.dp,Color.White,portraitShape) else Modifier),
+        Box(Modifier.size(portrait).outlineRP286(tv && focused,38.dp).clip(portraitShape).background(Color(0xFF252525))
+            .then(if(!tv && (focused || hovered)) Modifier.border(2.dp,Color.White,portraitShape) else Modifier),
             contentAlignment=Alignment.Center) {
             if (!person.profile.isNullOrBlank()) AsyncImage(person.profile, person.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             else Text(person.name.split(" ").take(2).mapNotNull { it.firstOrNull()?.toString() }.joinToString(""), color = Color(0xFFAAAAAF), fontSize = 22.sp, lineHeight=26.sp, fontWeight = FontWeight.Bold)
@@ -3429,9 +3467,9 @@ private fun TrailerCard(trailer: TrailerSummary, onClick: () -> Unit) {
     var focused by remember(trailer.key) { mutableStateOf(false) }
     val scale by animateFloatAsState(if (focused) 1.012f else 1f, tween(80, easing = LinearOutSlowInEasing), label = "trailerScale")
     Column(Modifier.width(330.dp).graphicsLayer { scaleX = scale; scaleY = scale }.onFocusChanged { focused = it.isFocused }.tvClick(onClick).clickable(onClick = onClick)) {
-        Box(Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF1A1A1A)).border(if (focused) 2.dp else 0.dp, Accent, RoundedCornerShape(12.dp))) {
+        Box(Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(12.dp)).background(tvSurfaceRP287(Color(0xFF1A1A1A))).border(if (focused) 2.dp else 0.dp, Accent, RoundedCornerShape(12.dp))) {
             AsyncImage(trailer.thumbnail, trailer.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            Box(Modifier.fillMaxSize().background(Color(0x33000000)), contentAlignment = Alignment.Center) { Text("▶", color = Color.White, fontSize = 31.sp, lineHeight=37.sp) }
+            Box(Modifier.fillMaxSize().background(Color(0x33000000)), contentAlignment = Alignment.Center) { Text("▶", color = Color.White, fontSize = 31.sp,fontWeight=tvHeadRP287, lineHeight=37.sp) }
         }
         Spacer(Modifier.height(7.dp))
         Text(trailer.name, color = Color.White, fontSize = 13.sp, lineHeight=16.sp, maxLines = 1)
@@ -3443,7 +3481,7 @@ internal fun EpisodeCard(ep: EpisodeSummary, hidden: Boolean, onLongClick: () ->
     var focused by remember(ep.season,ep.episode) {mutableStateOf(false)}
     Box(Modifier.width(if(largeRP85) 368.dp else 328.dp).height(if(largeRP85) 265.dp else 225.dp),contentAlignment=Alignment.Center) {
         Box(Modifier.width(if(largeRP85) 356.dp else 316.dp).height(if(largeRP85) 253.dp else 213.dp).clip(RoundedCornerShape(14.dp))
-            .background(Color(0xFF1B1B1B)).border(if(focused) 2.dp else 0.dp,Color.White,RoundedCornerShape(14.dp))
+            .background(tvSurfaceRP287(Color(0xFF1B1B1B))).border(if(focused) 2.dp else 0.dp,Color.White,RoundedCornerShape(14.dp))
             .onFocusChanged {focused=it.isFocused}.tvPlaybackClick(onClick,onLongClick).clickable(onClick=onClick)) {
             EpisodeArtwork(ep,hidden,Modifier.fillMaxSize())
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x08000000),Color(0x55000000),Color(0xF5000000)))))
@@ -3595,7 +3633,7 @@ private fun SourceLinkCard(stream: com.miflix.native2.model.StreamChoice,modifie
         LaunchedEffect(Unit) {withFrameNanos {};runCatching {first.requestFocus()} }
         Column(Modifier.consumeOpeningPress().fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0x90000000),Color(0x40000000),Color.Transparent))).padding(40.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(18.dp)) {
-                Text(info.heading,color=Color.White,fontSize=26.sp,modifier=Modifier.weight(1f))
+                Text(info.heading,color=Color.White,fontSize=26.sp,fontWeight=tvHeadRP287,modifier=Modifier.weight(1f))
                 FocusButton(tr("Cerrar","Close"),modifier=Modifier.focusRequester(first)) {rawDetails=false}
             }
             Text(listOf(stream.title,stream.filename).filter {it.isNotBlank()}.distinct().joinToString("\n\n"),color=Color.White,fontSize=17.sp,lineHeight=24.sp,modifier=Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).contentFocusBorder().focusable().padding(6.dp))
@@ -3604,7 +3642,7 @@ private fun SourceLinkCard(stream: com.miflix.native2.model.StreamChoice,modifie
 
     Column(modifier.onFocusChanged {focused=it.isFocused}.tvPlaybackClick(onClick,{rawDetails=true}).clickable(onClick=onClick)
         .background(GlassActionBrushRP108(focused,playing),RoundedCornerShape(18.dp))
-        .border(if(focused || playing) 2.dp else 1.dp,if(focused || playing) Accent else PanelBorder,RoundedCornerShape(18.dp)).padding(20.dp),
+        .border(if(focused || playing) 2.dp else 1.dp,if(focused || playing) TvInkRP287 else PanelBorder,RoundedCornerShape(18.dp)).padding(20.dp),
         verticalArrangement=Arrangement.spacedBy(8.dp)) {
         if(playing) Text("▶ "+tr("REPRODUCIENDO","NOW PLAYING"),color=Accent,fontSize=11.sp,fontWeight=FontWeight.Bold)
         Text(info.heading,color=ink,fontSize=15.sp,lineHeight=20.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
@@ -3625,8 +3663,9 @@ private fun SourceLinkCard(stream: com.miflix.native2.model.StreamChoice,modifie
     }
 }
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-private fun SeasonSelector(state: AppState, count: Int,modifier:Modifier=Modifier) {
+internal fun SeasonSelector(state: AppState, count: Int,modifier:Modifier=Modifier) {
     val rail=rememberLazyListState(initialFirstVisibleItemIndex=(state.currentSeason-1).coerceAtLeast(0))
     val scope=rememberCoroutineScope()
     var pending by remember {mutableStateOf<kotlinx.coroutines.Job?>(null)}
@@ -3643,12 +3682,15 @@ private fun SeasonSelector(state: AppState, count: Int,modifier:Modifier=Modifie
         }
     }}
     DisposableEffect(Unit) {onDispose {pending?.cancel()} }
-    LazyRow(modifier.widthIn(max=680.dp).smoothHorizontalDpad(),state=rail,horizontalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(4.dp)) {
+    val tv=TvSkinRP287.on
+    val openSeason=remember {FocusRequester()}
+    // Entering the row always lands on the open season, so moving past it never changes the list.
+    LazyRow(modifier.widthIn(max=680.dp).then(if(tv) Modifier.focusProperties {onEnter={if(requestedFocusDirection in setOf(FocusDirection.Up,FocusDirection.Down)) runCatching {openSeason.requestFocus()}}} else Modifier).smoothHorizontalDpad(),state=rail,horizontalArrangement=Arrangement.spacedBy(if(tv) 2.dp else 10.dp),contentPadding=PaddingValues(4.dp)) {
         items((1..count).toList(),key={it}) { season ->
             val anchor=remember {FocusRequester()}
             Box {
-                BruniODetailAction(if(state.selected?.let {it.type=="series" && com.miflix.native2.data.AbsoluteEpisodeRP102.enabled(it.id)}==true) tr("Serie completa","Complete series") else "${tr("Temporada","Season")} $season",if(state.currentSeason==season) "check" else "list",
-                    modifier=Modifier.focusRequester(anchor),
+                BruniODetailAction(if(state.selected?.let {it.type=="series" && com.miflix.native2.data.AbsoluteEpisodeRP102.enabled(it.id)}==true) tr("Serie completa","Complete series") else "${tr("Temporada","Season")} $season",if(tv) "" else if(state.currentSeason==season) "check" else "list",selected=tv && state.currentSeason==season,
+                    modifier=Modifier.focusRequester(anchor).then(if(tv && state.currentSeason==season) Modifier.focusRequester(openSeason) else Modifier),
                     onHold={pending?.cancel();menuSeason=season},
                     onFocus={ focused ->
                         if(focused && menuSeason==null) {pending?.cancel();pending=scope.launch {delay(240);if(state.currentSeason!=season) state.loadSeason(season)}}
@@ -3662,7 +3704,7 @@ private fun SeasonSelector(state: AppState, count: Int,modifier:Modifier=Modifie
                         properties=androidx.compose.ui.window.PopupProperties(focusable=true)
                     ) {
                         LaunchedEffect(season) {withFrameNanos { };runCatching {menuFocus.requestFocus()}}
-                        Column(Modifier.consumeOpeningPress().width(270.dp).background(Panel,RoundedCornerShape(18.dp)).border(1.dp,PanelBorder,RoundedCornerShape(18.dp)).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                        Column(Modifier.consumeOpeningPress().width(270.dp).then(if(tv) Modifier.tvPanelRP287(20.dp) else Modifier.background(Panel,RoundedCornerShape(18.dp)).border(1.dp,PanelBorder,RoundedCornerShape(18.dp))).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                             Text("${tr("Temporada","Season")} $season",color=Color.White,fontSize=18.sp,fontWeight=FontWeight.Bold)
                             Text(tr("Solo episodios estrenados","Released episodes only"),color=Muted,fontSize=12.sp)
                             FocusButton(if(marking) tr("Guardando…","Saving…") else tr("Marcar como visto","Mark as watched"),modifier=Modifier.fillMaxWidth().focusRequester(menuFocus)) {
@@ -3695,7 +3737,7 @@ private fun ActorCreditsDialog(person: CastMember, state: AppState, close: () ->
     }
     Dialog(onDismissRequest=close, properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Column(Modifier.width(850.dp).heightIn(max=580.dp).background(Panel,RoundedCornerShape(20.dp)).padding(24.dp)) {
-            Text(person.name, color=Color.White, fontSize=26.sp)
+            Text(person.name, color=Color.White, fontSize=26.sp,fontWeight=tvHeadRP287)
             FocusButton(tr("Cerrar", "Close")) { close() }
             if(credits==null) Text(failure ?: tr("Cargando…", "Loading…"),color=Color.White)
             if(credits?.isEmpty()==true) Text(tr("Sin títulos disponibles", "No titles available"),color=Muted)
@@ -3710,7 +3752,7 @@ private fun ActorCreditsDialog(person: CastMember, state: AppState, close: () ->
 }
 
 @Composable
-private fun EpisodeArtwork(ep: EpisodeSummary, hidden: Boolean, modifier: Modifier) {
+internal fun EpisodeArtwork(ep: EpisodeSummary, hidden: Boolean, modifier: Modifier) {
     Box(modifier.background(Color(0xFF171B24)),contentAlignment=Alignment.Center) {
         if(!hidden) {
             AsyncImage(ep.still,ep.title,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)

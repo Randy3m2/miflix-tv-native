@@ -74,12 +74,12 @@ internal fun PlayerSideSheet(title: String,close: () -> Unit,resetKey:Any?=null,
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val panelWidth=(maxWidth*.52f).coerceIn(360.dp,560.dp).coerceAtMost(maxWidth)
             Column(Modifier.align(Alignment.CenterEnd).padding(14.dp).width(panelWidth).fillMaxHeight()
-                .background(Color(0xF01A1A23),RoundedCornerShape(24.dp)).padding(22.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                .then(if(TvSkinRP287.on) Modifier.tvPanelRP287() else Modifier.background(Color(0xF01A1A23),RoundedCornerShape(24.dp))).padding(22.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                    Text(title,color=Color.White,fontSize=26.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
+                    Text(title,color=Color.White,fontSize=if(TvSkinRP287.on) 23.sp else 26.sp,fontWeight=if(TvSkinRP287.on) FontWeight.SemiBold else FontWeight.Bold,modifier=Modifier.weight(1f))
                     FocusButton(tr("Cerrar","Close"),modifier=Modifier.focusRequester(first).onFocusChanged {if(it.isFocused) sheetScope.launch {sheetScroll.scrollToItem(0)}},onClick=close)
                 }
-                CompositionLocalProvider(LocalBringIntoViewSpec provides bring) {
+                CompositionLocalProvider(LocalBringIntoViewSpec provides bring,LocalTvListRP287 provides TvSkinRP287.on) {
                     LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=sheetScroll,contentPadding=PaddingValues(top=8.dp,bottom=20.dp),verticalArrangement=Arrangement.spacedBy(12.dp),content=content)
                 }
             }
@@ -107,10 +107,11 @@ internal fun PartyCode(code: String) {
 private fun PartyToggle(title: String,subtitle: String,checked: Boolean,enabled: Boolean,onToggle: () -> Unit) {
     var focused by remember {mutableStateOf(false)}
     val activate: () -> Unit={if(enabled) onToggle()}
+    if(TvSkinRP287.on) {TvRowRP287(title,detail=subtitle,enabled=enabled,end={_,lit->TvSwitchRP287(checked,lit)},onClick=activate);return}
     Row(Modifier.fillMaxWidth().onFocusChanged {focused=it.isFocused}
         .tvClick(activate).clickable(onClick=activate)
-        .background(Color(0xFF0A0A10),RoundedCornerShape(28.dp))
-        .border(2.dp,if(focused) Accent else Color.Transparent,RoundedCornerShape(28.dp)).padding(18.dp),
+        .background(tvFillRP287(Color(0xFF0A0A10)),RoundedCornerShape(28.dp))
+        .border(2.dp,if(focused) TvInkRP287 else Color.Transparent,RoundedCornerShape(28.dp)).padding(18.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
             Text(title,color=Color.White,fontSize=17.sp,fontWeight=FontWeight.SemiBold)
@@ -183,7 +184,7 @@ internal fun PartyRoomSheet(state: AppState,onCreate: () -> Unit,onRefreshReques
             if(current!=null && (!host || current.item.cloudId!=room.cloudId || current.season!=room.season || current.episode!=room.episode)) item {FocusButton(tr("Ver con la sala","Watch with the party"),primary=true,modifier=Modifier.fillMaxWidth(),onClick=onWatchParty)}
             item {Text("${state.partyMembers.size.coerceAtLeast(1)} "+tr("participantes","members"),color=Muted,fontSize=12.sp)}
             items(state.partyMembers.sortedWith(compareBy<com.miflix.native2.data.SocialPerson> {it.id!=room.hostUserId}.thenBy {it.nickname}),key={it.id}) {member ->
-                Row((if(LocalMobileBrunioRP133.current) Modifier.fillMaxWidth().padding(vertical=6.dp) else Modifier.fillMaxWidth().background(Color(0xFF0A0A10),RoundedCornerShape(28.dp)).padding(12.dp)),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                Row((if(LocalMobileBrunioRP133.current) Modifier.fillMaxWidth().padding(vertical=6.dp) else Modifier.fillMaxWidth().background(tvFillRP287(Color(0xFF0A0A10)),RoundedCornerShape(28.dp)).padding(12.dp)),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                     ProfileAvatar(Profile(member.id,member.nickname,if(member.id==state.session?.userId) state.activeProfile.avatarValue else member.avatar),Modifier.size(36.dp))
                     Column {
                         Text(member.nickname+if(member.id==state.session?.userId) tr(" (Tú)"," (You)") else "",color=Color.White,fontSize=16.sp)
@@ -194,7 +195,7 @@ internal fun PartyRoomSheet(state: AppState,onCreate: () -> Unit,onRefreshReques
             item {FocusButton(tr("QR y enlace de invitación","QR & invite link"),modifier=Modifier.fillMaxWidth()) {qr=true}}
             if(host) item {FocusButton(tr("+ Invitar un amigo","+ Invite a friend"),modifier=Modifier.fillMaxWidth()) {invite=true}}
             if(host) item {
-                Column(Modifier.fillMaxWidth().background(Color(0xFF101014),RoundedCornerShape(20.dp)).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.fillMaxWidth().background(tvFillRP287(Color(0xFF101014)),RoundedCornerShape(20.dp)).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Text(tr("Juntos otra vez","Back together"),color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Bold)
                     Text(tr("Trae a tu amigo al contenido y al momento de la sala.","Bring your friend back to the party's content and timeline."),color=Muted,fontSize=13.sp)
                     FocusButton(tr("Traer un amigo de vuelta","Bring friend BACK to the party"),modifier=Modifier.fillMaxWidth()) {bringBack=true}
@@ -226,7 +227,7 @@ internal fun PartyRoomSheet(state: AppState,onCreate: () -> Unit,onRefreshReques
         else if(friends.isEmpty()) item {Text(if(state.friendsTabLoading) tr("Cargando amigos…","Loading friends…") else tr("Aún no tienes amigos agregados.","No friends added yet."),color=Muted,fontSize=13.sp)}
         items(friends,key={"player-friend:${it.id}"}) {friend ->
             Row(Modifier.fillMaxWidth().contentFocusBorder(16.dp).tvClick {selectedFriend=friend}.clickable {selectedFriend=friend}
-                .background(Color(0xFF0A0A10),RoundedCornerShape(16.dp)).padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                .background(tvFillRP287(Color(0xFF0A0A10)),RoundedCornerShape(16.dp)).padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                 ProfileAvatar(Profile(friend.id,friend.nickname,friend.avatar),Modifier.size(38.dp))
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
                     Text(friend.nickname,color=Color.White,fontSize=15.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
@@ -261,7 +262,7 @@ internal fun PartyRoomSheet(state: AppState,onCreate: () -> Unit,onRefreshReques
             .distinctBy {it.id}.filter {it.id!=room.hostUserId}
         if(candidates.isEmpty()) item {Text(tr("Invita un amigo para ver sus opciones aquí.","Invite a friend to see their options here."),color=Muted)}
         items(candidates,key={it.id}) {friend ->
-            Column(Modifier.fillMaxWidth().background(Color(0xFF101014),RoundedCornerShape(16.dp)).padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth().background(tvFillRP287(Color(0xFF101014)),RoundedCornerShape(16.dp)).padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                     ProfileAvatar(Profile(friend.id,friend.nickname,friend.avatar),Modifier.size(40.dp))
                     Column(Modifier.weight(1f)) {
@@ -300,7 +301,7 @@ internal fun PartyLobby(state: AppState,onBack: () -> Unit) {
         }
     }
     AppShell(state,Screen.WATCH_PARTY,{state.screen=it}) {
-        Row(Modifier.fillMaxSize().padding(30.dp),horizontalArrangement=Arrangement.spacedBy(26.dp)) {
+        Row(Modifier.fillMaxSize().padding(horizontal=if(TvSkinRP287.on) 48.dp else 30.dp,vertical=if(TvSkinRP287.on) 20.dp else 30.dp),horizontalArrangement=Arrangement.spacedBy(26.dp)) {
             Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(16.dp)) {
                 Text(tr("Sala compartida","Watch party"),color=Color.White,fontSize=32.sp,fontWeight=FontWeight.Black)
                 Text(tr("Un código. Tus amigos. La misma historia.","One code. Your friends. The same story."),color=Muted,fontSize=15.sp)

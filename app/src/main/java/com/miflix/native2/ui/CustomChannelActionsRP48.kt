@@ -39,8 +39,8 @@ internal fun CustomChannelActionsRP48(state:AppState,channel:CustomChannelRP45,e
     PlayerMenuDialog(onDismissRequest=close,fullScreen=true) {
         BoxWithConstraints(Modifier.fillMaxSize().consumeOpeningPress()) {
             Column(Modifier.align(Alignment.CenterEnd).fillMaxWidth(if(maxWidth<700.dp) .8f else .4f)
-                .background(Color(0xFC101010),RoundedCornerShape(18.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-                Text(channel.name,color=Color.White,fontSize=23.sp)
+                .background(tvSurfaceRP287(Color(0xFC101010)),RoundedCornerShape(18.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                Text(channel.name,color=Color.White,fontSize=23.sp,fontWeight=tvHeadRP287)
                 Text(tr("CANAL PERSONAL","PERSONAL CHANNEL"),color=Muted,fontSize=12.sp)
                 if(state.partyRole!=PartyRole.GUEST && !state.kidsMode) {
                     FocusButton(

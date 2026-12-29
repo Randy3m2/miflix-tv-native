@@ -33,8 +33,8 @@ fun SubtitleTimingDialog(value: Long, apply: (Long) -> Unit, close: () -> Unit) 
     LaunchedEffect(Unit) { withFrameNanos { };first.requestFocus() }
     PlayerMenuDialog(onDismissRequest=close) {
         Column(Modifier.width(540.dp).heightIn(max=460.dp).verticalScroll(rememberScrollState()).background(Panel,RoundedCornerShape(22.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
-            Text(tr("Sincronizar subtítulos","Subtitle timing"),color=Color.White,fontSize=24.sp)
-            Text(String.format(Locale.US,"%+.2f s",draft/1000.0),color=Color.White,fontSize=32.sp)
+            Text(tr("Sincronizar subtítulos","Subtitle timing"),color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287)
+            Text(String.format(Locale.US,"%+.2f s",draft/1000.0),color=Color.White,fontSize=32.sp,fontWeight=tvHeadRP287)
             Text(tr("Negativo: aparecen antes. Positivo: aparecen después. Se aplica a este contenido.","Negative: show earlier. Positive: show later. Applies to this playback."),color=Muted)
             FlowRow(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 FocusButton("−1 s",modifier=Modifier.focusRequester(first)) { draft=(draft-1000).coerceAtLeast(-30000) }
@@ -104,12 +104,12 @@ fun PlaybackInfoDialog(player: ExoPlayer, request: PlayerRequest, close: () -> U
             listOf(Color(0x90000000),Color(0x40000000),Color.Transparent))).padding(horizontal=40.dp,vertical=26.dp)) {
             Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                 Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
-                    Text(tr("Información de reproducción","Playback information"),color=Color.White,fontSize=25.sp,modifier=Modifier.weight(1f))
+                    Text(tr("Información de reproducción","Playback information"),color=Color.White,fontSize=25.sp,fontWeight=tvHeadRP287,modifier=Modifier.weight(1f))
                     FocusButton(tr("Cerrar","Close"),modifier=Modifier.focusRequester(first),onClick=close)
                 }
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(18.dp),contentPadding=PaddingValues(bottom=24.dp)) {
                     item {InfoLine(tr("ORIGEN","SOURCE"),presentation.heading)}
-                    item {Text(request.item.title+if(request.season>0) " · S${request.season} E${request.episode}" else "",color=Color.White,fontSize=20.sp)}
+                    item {Text(request.item.title+if(request.season>0) " · S${request.season} E${request.episode}" else "",color=Color.White,fontSize=20.sp,fontWeight=tvHeadRP287)}
                     item {InfoLine(tr("Motor de reproducción","Playback engine"),"Media3 · ExoPlayer")}
                     item {Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(24.dp)) {
                         Box(Modifier.weight(1f)) {InfoLine(tr("Nombre del archivo","File name"),com.miflix.native2.data.PartySourcePolicy.label(request.stream.filename).ifBlank {"—"})}

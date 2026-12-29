@@ -14,7 +14,7 @@ fun NativeSourcesSettings(state: AppState) {
     var draft by remember(state.session?.userId,state.activeProfile.id) { mutableStateOf("") }
     var showQrRP76 by remember(state.session?.userId,state.activeProfile.id) {mutableStateOf(false)}
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-        Text(tr("Motor nativo · Experimental y opcional","Native engine · Experimental and optional"),color=Color.White,fontSize=22.sp)
+        Text(tr("Motor nativo · Experimental y opcional","Native engine · Experimental and optional"),color=Color.White,fontSize=22.sp,fontWeight=tvHeadRP287)
         Text(tr("Busca sin instalar complementos. Usa Knaben y tu propia cuenta TorBox; solo muestra archivos disponibles en caché. Actívalo solo cuando desees probarlo.",
             "Search without installing add-ons. Uses Knaben and your own TorBox account; only shows cached files. Enable it only when you want to try it."),color=Muted,fontSize=14.sp)
         FocusButton(tr("Motor nativo: ","Native engine: ")+if(state.nativeSourceEnabled) tr("Encendido","On") else tr("Apagado","Off"),primary=state.nativeSourceEnabled) {

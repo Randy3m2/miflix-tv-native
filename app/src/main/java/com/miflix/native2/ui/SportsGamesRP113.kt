@@ -118,7 +118,7 @@ private fun SportsGameCardRP114(game:LiveChannel,playing:Boolean,busy:Boolean,on
         Box(Modifier.width(150.dp).height(86.dp).clip(RoundedCornerShape(10.dp))
             .background(Color.White.copy(alpha=.07f)),contentAlignment=Alignment.Center) {
             // Title is also shown beside the image if the provider has no artwork.
-            Text("▶",color=Color.White.copy(alpha=.5f),fontSize=24.sp)
+            Text("▶",color=Color.White.copy(alpha=.5f),fontSize=24.sp,fontWeight=tvHeadRP287)
             AsyncImage(artwork,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
         }
         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(7.dp)) {

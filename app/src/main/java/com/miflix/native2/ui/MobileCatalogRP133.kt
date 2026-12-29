@@ -27,6 +27,7 @@ import com.miflix.native2.data.MobileShelfRP263
 import com.miflix.native2.model.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.collectLatest
 
 @Composable
 internal fun MobileRailRP133(state:AppState,title:String,rows:List<MediaSummary>,landscape:Boolean=false,topTen:Boolean=false,loadMore:(()->Unit)?=null,loadingMore:Boolean=false,onSelectRP188:((MediaSummary)->Unit)?=null) {
@@ -36,17 +37,24 @@ internal fun MobileRailRP133(state:AppState,title:String,rows:List<MediaSummary>
         val rail = androidx.compose.foundation.lazy.rememberLazyListState()
         val context = androidx.compose.ui.platform.LocalContext.current
         val visibleRows = if (topTen) rows.take(10) else rows
-        LaunchedEffect(rail, visibleRows) {
-            snapshotFlow { rail.layoutInfo.visibleItemsInfo.lastOrNull()?.index?.takeUnless { rail.isScrollInProgress } }
-                .collect { index ->
-                    if (index != null) com.miflix.native2.data.BrunioImageCacheRP204.prefetch(
-                        context, visibleRows.drop(index + 1).take(2).mapNotNull { it.poster ?: it.backdrop }
-                    )
+        val density=androidx.compose.ui.platform.LocalDensity.current
+        val artworkWidth=with(density) {(if(landscape) 210.dp else 115.dp).roundToPx()}
+        LaunchedEffect(rail,visibleRows,landscape,artworkWidth,state.appForeground,state.miniPlayer,state.playbackLoading) {
+            if(!state.appForeground || state.miniPlayer || state.playbackLoading!=null) return@LaunchedEffect
+            snapshotFlow {rail.layoutInfo.visibleItemsInfo.lastOrNull()?.index?.takeUnless {rail.isScrollInProgress}}
+                .collectLatest {index->
+                    if(index==null) return@collectLatest
+                    delay(350)
+                    val urls=visibleRows.drop(index+1).take(2).mapNotNull {
+                        val raw=if(landscape) it.backdrop ?: it.poster else it.poster
+                        com.miflix.native2.data.MobilePerformancePolicy.cardArtwork(raw,artworkWidth,landscape && it.backdrop!=null)
+                    }
+                    com.miflix.native2.data.BrunioImageCacheRP204.prefetchMobile(context,urls,landscape)
                 }
         }
         LazyRow(state=rail,contentPadding=PaddingValues(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
             itemsIndexed(visibleRows,key={_,it->it.cloudId}) {index,item->
-                MobilePosterRP133(state,item,landscape=landscape,rank=if(topTen) index+1 else null,onSelectRP188=onSelectRP188)
+                MobilePosterRP133(state,item,landscape=landscape,rank=if(topTen) index+1 else null,onSelectRP188=onSelectRP188,artworkWidthPx=artworkWidth)
             }
             if(loadMore!=null) item(key="load-more") {
                 MobileButtonRP133(if(loadingMore) tr("Cargando…","Loading…") else tr("Cargar más","Load more"),

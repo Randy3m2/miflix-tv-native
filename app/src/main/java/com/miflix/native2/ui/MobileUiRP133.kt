@@ -126,11 +126,15 @@ internal fun MobileSheetRP133(title:String,close:()->Unit,content:@Composable Co
 }
 
 @Composable
-internal fun MobilePosterRP133(state:AppState,item:MediaSummary,modifier:Modifier=Modifier,landscape:Boolean=false,rank:Int?=null,onSelectRP188:((MediaSummary)->Unit)?=null,beforeOpenRP141:()->Unit={}) {
+internal fun MobilePosterRP133(state:AppState,item:MediaSummary,modifier:Modifier=Modifier,landscape:Boolean=false,rank:Int?=null,onSelectRP188:((MediaSummary)->Unit)?=null,artworkWidthPx:Int?=null,beforeOpenRP141:()->Unit={}) {
+    val rawArtwork=if(landscape) item.backdrop ?: item.poster else item.poster
+    val artwork=remember(rawArtwork,artworkWidthPx,landscape,item.backdrop) {
+        if(artworkWidthPx==null) rawArtwork else com.miflix.native2.data.MobilePerformancePolicy.cardArtwork(rawArtwork,artworkWidthPx,landscape && item.backdrop!=null)
+    }
     Column(modifier.width(if(landscape) 210.dp else 115.dp).combinedClickable(
         onClick={beforeOpenRP141();if(onSelectRP188!=null) onSelectRP188(item) else state.launch {state.open(item)}},onLongClick={state.titleActions(item,landscape)})) {
         Box(Modifier.fillMaxWidth().aspectRatio(if(landscape) 16f/9f else 2f/3f).clip(RoundedCornerShape(12.dp)).background(MobilePanelRP133)) {
-            LoadingArtworkRP58(if(landscape) item.backdrop ?: item.poster else item.poster,item.title,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+            LoadingArtworkRP58(artwork,item.title,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
             val progress=state.progress[item.cloudId]?.percent ?: 0.0
             if(progress>0) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth((progress/100).toFloat().coerceIn(0f,1f)).height(3.dp).background(Color.White))
             rank?.let {Text(it.toString(),color=Color.White,fontSize=39.sp,fontWeight=FontWeight.Black,modifier=Modifier.align(Alignment.BottomStart).background(Color.Black.copy(alpha=.4f)).padding(horizontal=5.dp))}

@@ -129,7 +129,9 @@ internal fun MobileSettingsRP133(state:AppState) {
             MobileSettingRowRP133(tr("Audio secundario","Secondary audio"),if(state.secondaryAudioLanguageRP62.isBlank()) tr("Desactivado","Off") else language(state.secondaryAudioLanguageRP62)) {sheet="secondary"}
             MobileSettingRowRP133(tr("Subtítulos","Subtitles"),if(state.subtitleLanguage=="off") tr("Desactivados","Off") else language(state.subtitleLanguage)) {sheet="subtitles"}
             MobileSettingRowRP133(tr("Límite de reproducción del celular","Phone playback size limit"),if(state.streamSizeLimitGb==0.0) tr("Sin límite","Unlimited") else "${state.streamSizeLimitGb} GB") {sheet="size"}
-            MobileSettingRowRP133(tr("Precarga en detalles","Preload in details"),if(state.sourcePrefetchEnabledRP90) "ON" else "OFF") {state.saveSourcePrefetchRP90(!state.sourcePrefetchEnabledRP90)}
+            MobileSettingRowRP133(tr("Preparar fuentes en detalles","Prepare sources in details"),if(state.sourcePrefetchEnabledRP90) "ON" else "OFF") {state.saveSourcePrefetchRP90(!state.sourcePrefetchEnabledRP90)}
+            MobileSettingRowRP133(tr("Preparar siguiente episodio","Prepare next episode"),if(state.smartPrebufferEnabledRP167) "ON" else "OFF") {state.saveSmartPrebufferRP167(!state.smartPrebufferEnabledRP167)}
+            Text(tr("Solo con conexión no medida, batería y memoria suficientes. No abre un segundo reproductor.","Only on an unmetered connection, with enough battery and memory. Does not open a second player."),color=Muted,fontSize=12.sp)
             MobileSettingRowRP133(tr("Siguiente episodio","Next episode"),if(state.autoplayNext) "ON" else "OFF") {state.savePlaybackPreferences(state.audioLanguage,state.subtitleLanguage,!state.autoplayNext)}
             MobileSettingRowRP133(tr("Probar otra fuente si falla","Try next source on failure"),if(state.autoplayNextLink) "ON" else "OFF") {state.saveAutoplayNextLink(!state.autoplayNextLink)}
             MobileSettingRowRP133(tr("Avisos de contenido","Content warnings"),if(state.contentWarningsRP31) "ON" else "OFF") {state.saveContentWarningsRP31(!state.contentWarningsRP31)}

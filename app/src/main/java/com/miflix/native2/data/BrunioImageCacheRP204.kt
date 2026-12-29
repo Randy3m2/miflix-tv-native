@@ -8,6 +8,11 @@ import coil3.imageLoader
 import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
 import coil3.request.ImageRequest
+import coil3.request.CachePolicy
+import coil3.request.SuccessResult
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import java.util.LinkedHashMap
 import okio.Path.Companion.toPath
 
@@ -19,10 +24,12 @@ object BrunioImageCacheRP204 {
     fun install(context:Context) {
         SingletonImageLoader.setSafe { app ->
             val lowRam=(app.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice==true
+            val mobile=app.packageName.startsWith("com.brunio.mobile")
+            val fraction=if(mobile) MobilePerformancePolicy.memoryFraction(Runtime.getRuntime().maxMemory(),lowRam) else if(lowRam) 0.10 else 0.18
             ImageLoader.Builder(app)
                 .memoryCache {
                     MemoryCache.Builder()
-                        .maxSizePercent(app,if(lowRam) 0.10 else 0.18)
+                        .maxSizePercent(app,fraction)
                         .build()
                 }
                 .diskCache {
@@ -32,6 +39,44 @@ object BrunioImageCacheRP204 {
                         .build()
                 }
                 .build()
+        }
+    }
+
+    // A single cancellable disk warmup at a time on mobile. Do not enqueue
+    // several offscreen rails or retain additional decoded bitmaps.
+    private val mobileSlot=Semaphore(1)
+    private val mobileRecent=LinkedHashMap<String,Long>(48,.75f,true)
+    @Synchronized private fun mobileFresh(url:String,now:Long):Boolean =
+        mobileRecent[url]?.let {now-it in 0L..119_999L}==true
+    @Synchronized private fun mobileRemember(url:String,now:Long) {
+        mobileRecent[url]=now
+        while(mobileRecent.size>48) mobileRecent.remove(mobileRecent.keys.first())
+    }
+    suspend fun prefetchMobile(context:Context,urls:List<String>,landscape:Boolean) {
+        val app=context.applicationContext
+        if(!app.packageName.startsWith("com.brunio.mobile")) return
+        if(MobilePerformancePolicy.snapshot(app)?.let(MobilePerformancePolicy::allowArtwork)!=true) return
+        if(!mobileSlot.tryAcquire()) return
+        try {
+            val loader=app.imageLoader
+            for(url in urls.distinct().filter {it.startsWith("https://")}.take(2)) {
+                currentCoroutineContext().ensureActive()
+                if(MobilePerformancePolicy.snapshot(app)?.let(MobilePerformancePolicy::allowArtwork)!=true) break
+                if(mobileFresh(url,android.os.SystemClock.elapsedRealtime())) continue
+                val image=ImageRequest.Builder(app).data(url)
+                    .size(if(landscape) 320 else 240,if(landscape) 180 else 360)
+                    .memoryCachePolicy(CachePolicy.DISABLED).build()
+                if(loader.execute(image) is SuccessResult) mobileRemember(url,android.os.SystemClock.elapsedRealtime())
+            }
+        } finally {mobileSlot.release()}
+    }
+    fun trimMobile(context:Context,level:Int) {
+        if(!context.packageName.startsWith("com.brunio.mobile")) return
+        // UI_HIDDEN alone is not memory pressure. Keep the disk cache intact.
+        if(level==android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
+            level==android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
+            level>=android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
+            context.applicationContext.imageLoader.memoryCache?.clear()
         }
     }
 

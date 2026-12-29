@@ -1422,13 +1422,16 @@ class AppState(context: Context) {
         val manifests: List<String>,val nativeEnabled: Boolean,val nativeVersion: Int,val nativeOnly:Boolean,val nativeSpanishOnly:Boolean,val nativeSizeAscending:Boolean,
         val sizeLimit: Long,val audio: String,val secondaryAudio: String,val easy:Boolean
     )
-    private val playbackLinkCache=com.miflix.native2.data.PlaybackLinkCache<PlaybackCacheKey,SourceLookupResultRP258<StreamChoice>>(12) {
+    private val playbackLinkCache=com.miflix.native2.data.PlaybackLinkCache<PlaybackCacheKey,SourceLookupResultRP258<StreamChoice>>(
+        if(BuildConfig.APPLICATION_ID.startsWith("com.brunio.mobile")) 8 else 12,
+        if(BuildConfig.APPLICATION_ID.startsWith("com.brunio.mobile")) 5*60_000L else PlaybackLinkCache.TTL_MS
+    ) {
         android.os.SystemClock.elapsedRealtime()
     }
     private val playbackCacheMutex=Mutex()
     private var sourcePrefetchRevisionRP90 by mutableIntStateOf(0)
     private fun sourcePrefetchKeyRP90()="source_prefetch_rp90:${localExtrasScope()}"
-    internal val sourcePrefetchEnabledRP90:Boolean get() {sourcePrefetchRevisionRP90;return playbackPrefs.getBoolean(sourcePrefetchKeyRP90(),appContext.packageName!="com.brunio.mobile")}
+    internal val sourcePrefetchEnabledRP90:Boolean get() {sourcePrefetchRevisionRP90;return playbackPrefs.getBoolean(sourcePrefetchKeyRP90(),!BuildConfig.APPLICATION_ID.startsWith("com.brunio.mobile"))}
     internal fun saveSourcePrefetchRP90(enabled:Boolean) {
         playbackPrefs.edit().putBoolean(sourcePrefetchKeyRP90(),enabled).apply()
         sourcePrefetchRevisionRP90++
@@ -1459,6 +1462,36 @@ class AppState(context: Context) {
         if(playerRequest?.let {preparedMatchRP91(it)}!=null)return
         smartNextOriginRP167=null
         if(preparedVideoRP91===smartNextEntryRP167) discardPreparedVideoRP91()
+    }
+    // Mobile deliberately warms only the source list, never a second decoder
+    // or a TorBox download registration. The foreground Play owns materialization.
+    private suspend fun mobileWarmSourceList(item:MediaSummary,imdb:String,season:Int,episode:Int,valid:()->Boolean):Unit = coroutineScope {
+        fun allowed()=valid() && MobilePerformancePolicy.snapshot(appContext)?.let(MobilePerformancePolicy::allowSourceWarmup)==true
+        if(!allowed()) return@coroutineScope
+        val lookup=async {resolveCachedSourcesRP90(item,imdb,season,episode)}
+        try {
+            while(!lookup.isCompleted) {
+                if(!allowed()) return@coroutineScope
+                // Wake immediately on result instead of adding a polling delay to Play.
+                if(withTimeoutOrNull(750L) {lookup.await();true}==true) return@coroutineScope
+            }
+            if(allowed()) lookup.await()
+            Unit
+        } finally {
+            if(!lookup.isCompleted) lookup.cancel()
+        }
+    }
+    internal suspend fun prepareMobileNextSource(current:PlayerRequest,next:EpisodeSummary,safe:()->Boolean) {
+        if(!BuildConfig.APPLICATION_ID.startsWith("com.brunio.mobile") || current.live || current.item.type!="series" ||
+            current.momentEndMs>0 || easyModeRP79 || kidsMode || watchParty!=null) return
+        val owner=localExtrasScope()
+        fun valid()=owner==localExtrasScope() && smartPrebufferEnabledRP167 && autoplayNext && appForeground &&
+            screen==Screen.PLAYER && !miniPlayer && playbackLoading==null && !easyModeRP79 && !kidsMode &&
+            watchParty==null && queueEntries.isEmpty() && randomEpisodeCloud!=current.item.cloudId &&
+            playerRequest?.playbackId==current.playbackId && safe()
+        if(!valid() || MobilePerformancePolicy.snapshot(appContext)?.let(MobilePerformancePolicy::allowSourceWarmup)!=true) return
+        val imdb=details?.takeIf {it.summary.cloudId==current.item.cloudId}?.imdbId ?: tmdb.details(current.item).imdbId ?: return
+        if(valid()) mobileWarmSourceList(current.item,imdb,next.season,next.episode,::valid)
     }
     internal suspend fun prepareNextPrebufferRP167(current:PlayerRequest,next:EpisodeSummary,safe:()->Boolean) {
         if(!smartPrebufferEnabledRP167 || appContext.packageName=="com.brunio.mobile" || easyModeRP79 || kidsMode || watchParty!=null || current.live || playerRequest?.playbackId!=current.playbackId)return
@@ -1633,11 +1666,17 @@ class AppState(context: Context) {
         sourceWarmupJobRP90?.takeUnless {it===job}?.cancel()
         sourceWarmupJobRP90=job;sourceWarmupKeyRP90=key
         try {
-            val streams=withTimeoutOrNull(12000L) {
-                resolveCachedSourcesRP90(item,imdb,target.first,target.second)
-            }.orEmpty()
-            if(streams.isNotEmpty() && sourceSelection==null && playbackPrefs.getBoolean(sourcePrefetchKeyRP90(),false))
-                prepareVideoRP91(item,imdb,target.first,target.second,identity,streams)
+            if(BuildConfig.APPLICATION_ID.startsWith("com.brunio.mobile")) {
+                withTimeoutOrNull(13_000L) {
+                    mobileWarmSourceList(item,imdb,target.first,target.second) {detailsWarmupKeyRP90(item)==identity}
+                }
+            } else {
+                val streams=withTimeoutOrNull(12000L) {
+                    resolveCachedSourcesRP90(item,imdb,target.first,target.second)
+                }.orEmpty()
+                if(streams.isNotEmpty() && sourceSelection==null && playbackPrefs.getBoolean(sourcePrefetchKeyRP90(),false))
+                    prepareVideoRP91(item,imdb,target.first,target.second,identity,streams)
+            }
         } catch(e:CancellationException) {throw e} catch(_:Exception) {
             // Play can retry a failed speculative lookup.
         } finally {

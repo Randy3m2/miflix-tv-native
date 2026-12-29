@@ -2222,6 +2222,28 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         try {kotlinx.coroutines.withTimeoutOrNull(9000) {upcoming?.let {state.prepareNextPrebufferRP167(request,it) {player.playerError==null && player.bufferedPosition-player.currentPosition>=2000}}}} catch(e:kotlinx.coroutines.CancellationException){throw e} catch(_:OutOfMemoryError) {state.stopNextPrebufferRP167(request.playbackId)} catch(_:Exception) {state.stopNextPrebufferRP167(request.playbackId)}
     }
     DisposableEffect(request.playbackId) {onDispose {state.stopNextPrebufferRP167(request.playbackId)}}
+    // No second ExoPlayer on mobile: only warm the next source list after a
+    // stable buffer, and stop immediately if playback conditions change.
+    val mobileNextEligible=LocalMobileBrunioRP133.current && state.smartPrebufferEnabledRP167 &&
+        state.autoplayNext && state.appForeground && state.watchParty==null && state.queueEntries.isEmpty() &&
+        state.randomEpisodeCloud!=request.item.cloudId && !request.live && request.item.type=="series" &&
+        request.momentEndMs<=0 && !ended && !paused && firstFrame && upcoming!=null &&
+        com.miflix.native2.data.MobilePerformancePolicy.allowNextWindow(durationMs,positionMs,player.bufferedPosition)
+    var mobileNextAttempted by remember(request.playbackId) {mutableStateOf(false)}
+    LaunchedEffect(mobileNextEligible,request.playbackId,upcoming?.season,upcoming?.episode) {
+        if(!mobileNextEligible || mobileNextAttempted) return@LaunchedEffect
+        mobileNextAttempted=true
+        try {
+            kotlinx.coroutines.withTimeoutOrNull(13_000L) {
+                upcoming?.let {next->state.prepareMobileNextSource(request,next) {
+                    player.playerError==null && player.isPlaying &&
+                        player.bufferedPosition-player.currentPosition>=2_000L
+                }}
+            }
+        } catch(e:kotlinx.coroutines.CancellationException) {throw e}
+        catch(_:Exception) { /* Ordinary playback remains available. */ }
+    }
+
     val randomMode=!state.easyModeRP79 && state.randomEpisodeCloud==request.item.cloudId && request.item.type=="series"
     val queueNext=if(state.easyModeRP79) null else state.queueEntries.firstOrNull()
     var queueSynopsis by remember(queueNext?.id) { mutableStateOf("") }

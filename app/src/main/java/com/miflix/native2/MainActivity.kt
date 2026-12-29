@@ -50,6 +50,12 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
+    @Suppress("DEPRECATION")
+    override fun onTrimMemory(level:Int) {
+        super.onTrimMemory(level)
+        com.miflix.native2.data.BrunioImageCacheRP204.trimMobile(applicationContext,level)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)

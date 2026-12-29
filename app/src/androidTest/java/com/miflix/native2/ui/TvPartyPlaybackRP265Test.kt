@@ -278,6 +278,21 @@ class TvPartyPlaybackRP265Test {
             waitFor("restore after switch") {checkFrames(1)==PartyFramesRP265.Action.REBIND}
             assertMoving(1)
             main {assertEquals(Uri.fromFile(replacement),players[1].currentMediaItem?.localConfiguration?.uri)}
+
+            // Frozen bookmark after the first picture. Reopen the local source before that range.
+            main {
+                val p=players[1]
+                p.stop()
+                val guard=com.miflix.native2.player.ResumeGuardRP272(32_000)
+                assertNull(guard.sample(0,32_000,false,true,false))
+                val at=requireNotNull(guard.sample(5500,32_000,false,true,false))
+                assertEquals(20_000L,at)
+                p.reopenResumeRP272(at)
+                assertTrue(p.playWhenReady)
+                assertEquals(Uri.fromFile(replacement),p.currentMediaItem?.localConfiguration?.uri)
+            }
+            waitFor("resume with moving clock") {players[1].isPlaying && players[1].currentPosition in 20_250L..30_000L}
+            assertMoving(1)
         } finally {
             main {views.forEach {it.player=null};players.forEach {it.release()}}
             scenario.close()

@@ -128,10 +128,12 @@ private fun LocalFilterSectionRP24(title:String,content:@Composable ColumnScope.
 private fun LocalFilterChoiceRP24(label:String,selected:Boolean,modifier:Modifier=Modifier,onFocused:()->Unit,onClick:()->Unit) {
     var focused by remember {mutableStateOf(false)}
     val active=actionFocusVisibleRP64(focused)
+    val modern=modernTvActionRP277()
+    val shape=if(modern) TvActionStyleRP277.shape else RoundedCornerShape(12.dp)
     Box(modifier.onFocusChanged {focused=it.isFocused;if(it.isFocused) onFocused()}.tvClick(onClick).clickable(onClick=onClick)
-        .background(GlassActionBrushRP108(active,selected),RoundedCornerShape(12.dp))
-        .border(if(focused) 2.dp else 1.dp,if(focused) Accent else if(selected) Color(0xFFB0B0B0) else Color(0xFF414141),RoundedCornerShape(12.dp))
+        .then(if(modern) Modifier.background(TvActionStyleRP277.fill(active,selected),shape) else Modifier.background(GlassActionBrushRP108(active,selected),shape))
+        .border(if(focused && !modern) 2.dp else 1.dp,if(modern) TvActionStyleRP277.edge(active,selected) else if(focused) Accent else if(selected) Color(0xFFB0B0B0) else Color(0xFF414141),shape)
         .padding(horizontal=14.dp,vertical=10.dp),contentAlignment=Alignment.Center) {
-        Text((if(selected) "✓  " else "")+label,color=if(active) Color.White else Color.White,fontSize=13.sp,lineHeight=17.sp,fontWeight=if(selected || active) FontWeight.Bold else FontWeight.Normal)
+        Text((if(selected) "✓  " else "")+label,color=if(modern) TvActionStyleRP277.ink(active) else Color.White,fontSize=13.sp,lineHeight=17.sp,fontWeight=if(selected || active) FontWeight.SemiBold else FontWeight.Normal)
     }
 }

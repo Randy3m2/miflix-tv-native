@@ -1278,13 +1278,10 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
     var helpDescription by remember(category,state.interfaceLanguage) { mutableStateOf(tr("Elige un ajuste para ver los detalles. Los cambios se guardan en este dispositivo.","Select a setting to see its details. Changes are saved on this device.")) }
     var helpIndex by remember(category,state.interfaceLanguage) { mutableStateOf(-1) }
     var visualHelp by remember(category,state.interfaceLanguage) {mutableStateOf<SettingsHelpRC103?>(null)}
-    val settingsScroll=rememberScrollState()
     var showThemeStudioRP182 by remember {mutableStateOf(false)}
     var showAccentRP182 by remember {mutableStateOf(false)}
     if(showThemeStudioRP182) ThemeStudioTvRP182(state) {showThemeStudioRP182=false}
     if(showAccentRP182) AccentColorTvRP182(state) {showAccentRP182=false}
-    var settingsViewportRP129 by remember {mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)}
-    LaunchedEffect(category) { settingsScroll.scrollTo(0) }
 
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -1349,19 +1346,9 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
     }
     AppShell(state, Screen.SETTINGS, { state.screen = it }) {
         SocialBackdrop()
-        CompositionLocalProvider(LocalSettingsViewportRP129 provides (if(category=="appearance") null else settingsViewportRP129),LocalSettingsHelpRC103 provides {visualHelp=it},LocalBringIntoViewSpec provides SettingsBringRP138) {
-        Column(Modifier.fillMaxSize().padding(horizontal=34.dp)) {
-            Text(tr("Ajustes","Settings"),color=Color.White,fontSize=34.sp,lineHeight=41.sp,fontWeight=FontWeight.Black,
-                modifier=Modifier.padding(top=24.dp))
-            Text(tr("Tu experiencia, a tu manera.","Make BruniO yours."),color=Muted,fontSize=15.sp,modifier=Modifier.padding(top=4.dp,bottom=18.dp))
-            LazyRow(horizontalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(vertical=4.dp)) {
-                items(SettingsCategories,key={it.id}) { tab ->
-                    FocusButton(if(tab.id=="sources") tr("Complementos","Add-ons") else tr(tab.spanish,tab.english),primary=category==tab.id) { category=tab.id }
-                }
-            }
-            Spacer(Modifier.height(18.dp))
-            Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(22.dp)) {
-                SettingsScrollColumnRP138(Modifier.weight(.7f).fillMaxHeight().onGloballyPositioned {settingsViewportRP129=it.boundsInWindow()},settingsScroll) {
+        CompositionLocalProvider(LocalSettingsHelpRC103 provides {visualHelp=it}) {
+            SettingsPaneRP277(category,SettingsCategories,{category=it},visualHelp?.title ?: helpTitle,
+                visualHelp?.description ?: helpDescription,helpValue) {
                     if(category=="ai" && !state.kidsMode) item(key="assistant-settings-rp152") {
                         SettingsSectionCard(onFocused={helpTitle=tr("IA de BruniO","BruniO AI");helpDescription=tr("Configura Gemini y descubre cómo funciona tu asistente.","Configure Gemini and learn how your assistant works.");visualHelp=null}) {AssistantSettingsRP152(state)}
                     }
@@ -1687,19 +1674,9 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
 
                         }
                     }
-                }
-                Column(Modifier.weight(.3f).fillMaxHeight().background(Panel,RoundedCornerShape(16.dp)).border(1.dp,PanelBorder,RoundedCornerShape(16.dp)).padding(16.dp),
-                    verticalArrangement=Arrangement.spacedBy(14.dp)) {
-                    Text(visualHelp?.title ?: helpTitle,color=Color.White,fontSize=20.sp,lineHeight=24.sp,fontWeight=FontWeight.Bold,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                    Text(visualHelp?.description ?: helpDescription,color=Muted,fontSize=14.sp,lineHeight=20.sp,maxLines=8,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                    Spacer(Modifier.weight(1f))
-                    Text(tr("Valor actual","Current setting"),color=Muted,fontSize=12.sp)
-                    Text(helpValue,color=Accent,fontSize=16.sp,lineHeight=20.sp,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                }
             }
         }
     }
-}
 }
 
 @Composable

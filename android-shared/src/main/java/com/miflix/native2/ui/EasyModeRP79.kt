@@ -47,6 +47,7 @@ internal fun EasyNavigationRP79(state:AppState,onMoveDown:()->Unit={}) {
             }
         }
     }
+    CompositionLocalProvider(LocalLegacyTvActionRP277 provides true) {
     Row(Modifier.fillMaxWidth().heightIn(min=88.dp).background(Color.Black).padding(horizontal=24.dp,vertical=12.dp)
         .onPreviewKeyEvent {event ->
             if(event.key==Key.DirectionDown) {
@@ -65,6 +66,7 @@ internal fun EasyNavigationRP79(state:AppState,onMoveDown:()->Unit={}) {
         FocusButton("MLB",primary=state.screen==Screen.LIVE_TV && state.easyMlbRP80,horizontalPadding=16.dp) {
             com.miflix.native2.data.CrashReportRP135.stage("live/baseball/easy");state.easyMlbRP80=true;state.screen=Screen.LIVE_TV
         }
+    }
     }
     if(exit) androidx.compose.ui.window.Dialog(onDismissRequest={exit=false}) {
         val stay=remember {androidx.compose.ui.focus.FocusRequester()}

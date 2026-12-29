@@ -25,10 +25,10 @@ internal fun BruniODetailAction(
     onHold:(()->Unit)?=null,selected:Boolean=false,onClick:()->Unit
 ) {
     var focused by remember {mutableStateOf(false)}
-    val fill by animateColorAsState(if(focused) Color(0xFFF5F5F5) else if(selected) Color(0xFF373941) else Color.Transparent,
+    val fill by animateColorAsState(TvActionStyleRP277.fill(focused,selected),
         tween(130),label="details-action-fill")
-    val ink=if(focused) Color(0xFF161616) else Color(0xFFF4F4F4)
-    val shape=RoundedCornerShape(50)
+    val ink=TvActionStyleRP277.ink(focused)
+    val shape=TvActionStyleRP277.shape
     Row(modifier.widthIn(min=94.dp).height(34.dp)
         .onFocusChanged {
             if(focused!=it.isFocused) {focused=it.isFocused;onFocus(focused)}

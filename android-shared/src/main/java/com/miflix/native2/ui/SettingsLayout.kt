@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.dp
 
@@ -35,10 +36,11 @@ internal val SettingsCategories = listOf(
 @Composable
 internal fun SettingsSectionCard(onFocused: () -> Unit = {},content: @Composable ColumnScope.() -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().settingsCardHeaderRP129().onFocusChanged {
+    val modern=modernTvActionRP277()
+    Column(Modifier.fillMaxWidth().then(if(modern) Modifier else Modifier.settingsCardHeaderRP129()).onFocusChanged {
         focused=it.hasFocus
         if(it.hasFocus) onFocused()
-    }.background(Panel,RoundedCornerShape(16.dp))
-        .border(1.dp,if(focused) Accent else PanelBorder,RoundedCornerShape(16.dp))
-        .padding(20.dp).focusGroup(),verticalArrangement=Arrangement.spacedBy(12.dp),content=content)
+    }.background(if(modern) Color(0xFF141518) else Panel,RoundedCornerShape(16.dp))
+        .border(1.dp,if(modern) Color(0xFF303136) else if(focused) Accent else PanelBorder,RoundedCornerShape(16.dp))
+        .padding(if(modern) 16.dp else 20.dp).focusGroup(),verticalArrangement=Arrangement.spacedBy(if(modern) 10.dp else 12.dp),content=content)
 }

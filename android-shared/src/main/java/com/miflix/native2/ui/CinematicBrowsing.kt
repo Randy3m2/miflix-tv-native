@@ -408,21 +408,23 @@ internal val LocalEasySearchRP80=staticCompositionLocalOf {false}
 @Composable
 private fun SearchKey(label: String,modifier: Modifier=Modifier,microphone:Boolean=false,keyIcon:String?=null,selected:Boolean=false,onClearRP160:(()->Unit)?=null,onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
+    val modern=modernTvActionRP277()
+    val ink=if(modern) TvActionStyleRP277.ink(focused) else Color.White
     val largeRP80=LocalEasySearchRP80.current
     Box(modifier.semantics {contentDescription=label}.height(if(largeRP80) 39.dp else 34.dp).onFocusChanged {focused=it.isFocused}.then(if(onClearRP160!=null) Modifier.tvFocusAnchorRP163().searchDeleteHoldRP160(focused,onClick,onClearRP160).focusable() else Modifier.tvClick(onClick).clickable(onClick=onClick))
-        .background(GlassActionBrushRP108(focused,selected),RoundedCornerShape(6.dp))
-        .border(if(focused) 2.dp else 1.dp,Color.White.copy(alpha=if(focused) .95f else .10f),RoundedCornerShape(6.dp)).padding(horizontal=4.dp),
+        .then(if(modern) Modifier.background(TvActionStyleRP277.fill(focused,selected),RoundedCornerShape(10.dp)) else Modifier.background(GlassActionBrushRP108(focused,selected),RoundedCornerShape(6.dp)))
+        .border(if(focused && !modern) 2.dp else 1.dp,if(modern) TvActionStyleRP277.edge(focused,selected) else Color.White.copy(alpha=if(focused) .95f else .10f),RoundedCornerShape(if(modern) 10.dp else 6.dp)).padding(horizontal=4.dp),
         contentAlignment=Alignment.Center) {
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             if(microphone) androidx.compose.foundation.Canvas(Modifier.size(18.dp)) {
                 val stroke=androidx.compose.ui.graphics.drawscope.Stroke(width=1.8.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round)
-                drawRoundRect(Color.White,topLeft=androidx.compose.ui.geometry.Offset(size.width*.35f,size.height*.08f),
+                drawRoundRect(ink,topLeft=androidx.compose.ui.geometry.Offset(size.width*.35f,size.height*.08f),
                     size=androidx.compose.ui.geometry.Size(size.width*.30f,size.height*.48f),
                     cornerRadius=androidx.compose.ui.geometry.CornerRadius(size.width*.15f),style=stroke)
-                drawArc(Color.White,0f,180f,false,topLeft=androidx.compose.ui.geometry.Offset(size.width*.2f,size.height*.24f),
+                drawArc(ink,0f,180f,false,topLeft=androidx.compose.ui.geometry.Offset(size.width*.2f,size.height*.24f),
                     size=androidx.compose.ui.geometry.Size(size.width*.6f,size.height*.48f),style=stroke)
-                drawLine(Color.White,androidx.compose.ui.geometry.Offset(size.width*.5f,size.height*.72f),androidx.compose.ui.geometry.Offset(size.width*.5f,size.height*.92f),stroke.width)
-                drawLine(Color.White,androidx.compose.ui.geometry.Offset(size.width*.32f,size.height*.92f),androidx.compose.ui.geometry.Offset(size.width*.68f,size.height*.92f),stroke.width)
+                drawLine(ink,androidx.compose.ui.geometry.Offset(size.width*.5f,size.height*.72f),androidx.compose.ui.geometry.Offset(size.width*.5f,size.height*.92f),stroke.width)
+                drawLine(ink,androidx.compose.ui.geometry.Offset(size.width*.32f,size.height*.92f),androidx.compose.ui.geometry.Offset(size.width*.68f,size.height*.92f),stroke.width)
             }
             if(keyIcon!=null) androidx.compose.foundation.Canvas(Modifier.width(26.dp).height(18.dp)) {
                 val path=androidx.compose.ui.graphics.Path()
@@ -437,9 +439,9 @@ private fun SearchKey(label: String,modifier: Modifier=Modifier,microphone:Boole
                     path.moveTo(w*.48f,h*.32f);path.lineTo(w*.73f,h*.68f)
                     path.moveTo(w*.73f,h*.32f);path.lineTo(w*.48f,h*.68f)
                 }
-                drawPath(path,Color.White,style=androidx.compose.ui.graphics.drawscope.Stroke(1.8.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round,join=androidx.compose.ui.graphics.StrokeJoin.Round))
+                drawPath(path,ink,style=androidx.compose.ui.graphics.drawscope.Stroke(1.8.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round,join=androidx.compose.ui.graphics.StrokeJoin.Round))
             }
-            else Text(label,color=Color.White,fontSize=if(largeRP80) 18.sp else 15.sp,fontWeight=if(focused) FontWeight.Bold else FontWeight.Medium,maxLines=1,overflow=TextOverflow.Ellipsis)
+            else Text(label,color=ink,fontSize=if(largeRP80) 18.sp else 15.sp,fontWeight=if(focused) FontWeight.Bold else FontWeight.Medium,maxLines=1,overflow=TextOverflow.Ellipsis)
         }
     }
 }

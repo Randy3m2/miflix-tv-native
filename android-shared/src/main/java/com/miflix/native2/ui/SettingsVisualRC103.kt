@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package com.miflix.native2.ui
 
 import androidx.compose.animation.animateColorAsState
@@ -44,9 +46,10 @@ private val SettingsAccentRC103=Accent
 /** Code-drawn icons: sharp on TV, no downloads or additional dependency. */
 @Composable
 internal fun SettingsIconRC103(kind:String,focused:Boolean=false) {
-    Box(Modifier.size(44.dp).background(if(focused) Color(0x14000000) else SettingsAccentRC103.copy(alpha=0.12f),RoundedCornerShape(14.dp)),contentAlignment=Alignment.Center) {
-        Canvas(Modifier.size(26.dp)) {
-            val c=if(focused) Color.White else SettingsAccentRC103;val w=size.width;val h=size.height;val sw=2.dp.toPx()
+    val modern=modernTvActionRP277()
+    Box(Modifier.size(if(modern) 34.dp else 44.dp).background(if(focused) Color(0x14000000) else SettingsAccentRC103.copy(alpha=0.12f),RoundedCornerShape(14.dp)),contentAlignment=Alignment.Center) {
+        Canvas(Modifier.size(if(modern) 22.dp else 26.dp)) {
+            val c=if(focused && modern) TvActionStyleRP277.focusInk else if(focused) Color.White else SettingsAccentRC103;val w=size.width;val h=size.height;val sw=2.dp.toPx()
             fun line(x:Float,y:Float,x2:Float,y2:Float)=drawLine(c,Offset(w*x,h*y),Offset(w*x2,h*y2),sw)
             when(kind) {
                 "sleep" -> {drawCircle(c,w*0.34f,center,style=Stroke(sw));line(.5f,.5f,.5f,.25f);line(.5f,.5f,.7f,.6f)}
@@ -93,23 +96,26 @@ internal fun SettingsTileRC103(title:String,description:String,icon:String,modif
     val hovered by hoverSource.collectIsHoveredAsState()
     val active=focused || hovered
     val filled=actionFocusVisibleRP64(focused)
+    val modern=modernTvActionRP277()
     val help by rememberUpdatedState(LocalSettingsHelpRC103.current)
     val value=if(checked==null) tr("Abrir opciones","Open options") else if(checked) tr("Activado","On") else tr("Desactivado","Off")
     LaunchedEffect(active,title,description,checked,icon) {if(active) help?.invoke(SettingsHelpRC103(title,description,icon,value))}
-    val edge by animateColorAsState(if(active) Color.White else if(checked==true) SettingsAccentRC103.copy(alpha=.45f) else PanelBorder,label="settingsEdge")
+    val edge by animateColorAsState(if(modern) TvActionStyleRP277.edge(filled,checked==true) else if(active) Color.White else if(checked==true) SettingsAccentRC103.copy(alpha=.45f) else PanelBorder,label="settingsEdge")
     val track by animateColorAsState(if(filled) Color(0xFF353535) else if(checked==true) SettingsAccentRC103 else Color(0xFF454545),label="settingsTrack")
     val position by animateFloatAsState(if(checked==true) 1f else 0f,label="settingsThumb")
-    val shape=RoundedCornerShape(18.dp)
+    val shape=if(modern) TvActionStyleRP277.cardShape else RoundedCornerShape(18.dp)
     val interaction=if(checked==null) Modifier.clickable(role=Role.Button,onClick=onClick) else Modifier
         .semantics {stateDescription=if(checked) tr("Activado","On") else tr("Desactivado","Off")}
         .toggleable(value=checked,role=Role.Switch,onValueChange={onClick()})
-    Row(modifier.fillMaxWidth().clip(shape).background(GlassActionBrushRP108(filled))
-        .border(if(active) 2.dp else 1.dp,edge,shape).onFocusChanged {focused=it.isFocused}.hoverable(hoverSource).tvFocusAnchorRP163().then(interaction).padding(16.dp),
-        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
+    Row(modifier.fillMaxWidth().clip(shape)
+        .then(if(modern) Modifier.background(TvActionStyleRP277.fill(filled,checked==true)) else Modifier.background(GlassActionBrushRP108(filled)))
+        .border(if(active && !modern) 2.dp else 1.dp,edge,shape).onFocusChanged {focused=it.isFocused}.hoverable(hoverSource).tvFocusAnchorRP163().then(interaction)
+        .padding(horizontal=if(modern) 14.dp else 16.dp,vertical=if(modern) 12.dp else 16.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(if(modern) 12.dp else 16.dp)) {
         SettingsIconRC103(icon,filled)
         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-            Text(title,color=if(filled) Color.White else Color.White,fontSize=17.sp,lineHeight=22.sp,fontWeight=if(filled) FontWeight.Bold else FontWeight.SemiBold)
-            Text(description,color=if(filled) Color.White else Muted,fontSize=13.sp,lineHeight=18.sp)
+            Text(title,color=if(modern) TvActionStyleRP277.ink(filled) else Color.White,fontSize=17.sp,lineHeight=22.sp,fontWeight=FontWeight.SemiBold)
+            Text(description,color=if(filled && modern) TvActionStyleRP277.focusMuted else if(filled) Color.White else Muted,fontSize=13.sp,lineHeight=18.sp)
         }
         if(checked!=null) Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(5.dp)) {
             Canvas(Modifier.size(44.dp,26.dp)) {
@@ -117,8 +123,8 @@ internal fun SettingsTileRC103(title:String,description:String,icon:String,modif
                 val radius=size.height/2-3.dp.toPx()
                 drawCircle(if(checked) Color.White else Color.White,radius,Offset(size.height/2+(size.width-size.height)*position,size.height/2))
             }
-            Text(if(checked) tr("ACTIVO","ON") else tr("INACTIVO","OFF"),color=if(filled) Color.White else if(checked) SettingsAccentRC103 else Muted,fontSize=10.sp,fontWeight=FontWeight.Bold)
-        } else Text("›",color=if(filled) Color.White else SettingsAccentRC103,fontSize=30.sp)
+            Text(if(checked) tr("ACTIVO","ON") else tr("INACTIVO","OFF"),color=if(filled && modern) TvActionStyleRP277.focusInk else if(filled) Color.White else if(checked) SettingsAccentRC103 else Muted,fontSize=10.sp,fontWeight=FontWeight.Bold)
+        } else Text("›",color=if(filled && modern) TvActionStyleRP277.focusInk else if(filled) Color.White else SettingsAccentRC103,fontSize=30.sp)
     }
 }
 
@@ -153,7 +159,8 @@ internal fun SettingsDialogRC103(title:String,subtitle:String,close:()->Unit,con
                     }
                     FocusButton(tr("Listo","Done"),modifier=Modifier.focusRequester(first)) {close()}
                 }
-                CompositionLocalProvider(LocalSettingsHelpRC103 provides {help=it}) {
+                CompositionLocalProvider(LocalSettingsHelpRC103 provides {help=it},
+                    androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides SettingsBringRP277) {
                     if(wide) Row(Modifier.weight(1f,fill=false).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(18.dp)) {
                         Column(Modifier.weight(.65f).verticalScroll(rememberScrollState()).padding(vertical=6.dp).focusGroup(),verticalArrangement=Arrangement.spacedBy(16.dp),content=content)
                         Column(Modifier.weight(.35f).verticalScroll(rememberScrollState())) {SettingsHelpPanelRC103(help)}

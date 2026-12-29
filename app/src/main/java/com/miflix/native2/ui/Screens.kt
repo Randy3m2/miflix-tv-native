@@ -1985,6 +1985,32 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         return
     }
 
+    val localProbeRP275=remember(player) {com.miflix.native2.player.TvPlaybackProbeRP275()}
+    val diagnosticTvRP275=!mobileRP133 && !request.live
+    val compatibilityRP275=com.miflix.native2.player.TvTorrentioCompatibilityRP274.enabled(
+        diagnosticTvRP275,request.stream.name,request.stream.addonName,request.stream.sourceAddonHost)
+    var audioTestOriginalRP275 by remember(player) {mutableStateOf<TrackSelectionParameters?>(null)}
+    DisposableEffect(player,diagnosticTvRP275) {
+        val listener=object:androidx.media3.exoplayer.analytics.AnalyticsListener {
+            override fun onAudioPositionAdvancing(eventTime:androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
+                playoutStartSystemTimeMs:Long) {localProbeRP275.audioClockStarted()}
+            override fun onLoadError(eventTime:androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
+                loadEventInfo:androidx.media3.exoplayer.source.LoadEventInfo,mediaLoadData:androidx.media3.exoplayer.source.MediaLoadData,
+                error:java.io.IOException,wasCanceled:Boolean) {
+                if(!wasCanceled) localProbeRP275.loadError(liveHttpStatusRP144(error))
+            }
+        }
+        if(diagnosticTvRP275) player.addAnalyticsListener(listener)
+        onDispose {if(diagnosticTvRP275 && !player.isReleased) player.removeAnalyticsListener(listener)}
+    }
+    fun resetDiagnosticAudioRP275() {
+        audioTestOriginalRP275?.let {player.trackSelectionParameters=it}
+        audioTestOriginalRP275=null
+        localProbeRP275.reset()
+    }
+    fun probeTimeoutRP275(message:String):Boolean = diagnosticTvRP275 &&
+        (message.contains("StuckPlayerException") || message.contains("ERROR_CODE_TIMEOUT"))
+
     val attachedView=remember(player) { java.util.concurrent.atomic.AtomicReference<PlayerView?>() }
     val tvPartyRoom=state.watchParty?.roomCode?.takeIf {!mobileRP133 && !request.live && state.partyRole!=null}
     val partyFrames=remember(player,tvPartyRoom,state.partyRole) {PartyFramesRP265()}
@@ -2313,10 +2339,11 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         advancingSource=true
         val position=if(firstFrame) player.currentPosition.coerceAtLeast(0) else player.currentPosition.coerceAtLeast(request.resumeMs)
         val playing=player.playWhenReady
+        val displayMessage=if(probeTimeoutRP275(message)) message+"\n"+localProbeRP275.summary(compatibilityRP275,audioTestOriginalRP275!=null) else message
         state.launch {
             try {
                 val advanced=state.tryNextPlaybackSource(request,position,playing)
-                if(!advanced && state.playerRequest?.playbackId==request.playbackId) {if(strictSpanishRP83) player.pause();playbackError=message}
+                if(!advanced && state.playerRequest?.playbackId==request.playbackId) {if(strictSpanishRP83) player.pause();playbackError=displayMessage}
             } finally {advancingSource=false}
         }
     }
@@ -2337,6 +2364,15 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         val watchdog=com.miflix.native2.player.SourceStallWatchdog()
         while(!request.live) {
             delay(500)
+            if(diagnosticTvRP275 && state.playerRequest?.playbackId==request.playbackId && player.playerError==null) {
+                val audio=player.audioDecoderCounters;audio?.ensureUpdated()
+                val video=player.videoDecoderCounters;video?.ensureUpdated()
+                localProbeRP275.observe(com.miflix.native2.player.TvPlaybackProbeRP275.Sample(
+                    player.currentPosition,player.bufferedPosition,player.playbackState,player.isPlaying,
+                    player.playWhenReady,player.playbackSuppressionReason,audio?.renderedOutputBufferCount ?: -1,
+                    video?.renderedOutputBufferCount ?: -1,player.currentTracks.isTypeSelected(C.TRACK_TYPE_AUDIO),
+                    player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO)))
+            }
             val eligible=state.playerRequest?.playbackId==request.playbackId && state.watchParty==null &&
                 state.appForeground && !mini && !state.isPlaybackParked(request) && player.playWhenReady &&
                 playbackError==null && !advancingSource && state.sourceSelection==null
@@ -2894,7 +2930,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         } else if(playbackError!=null) {
             val errorMessage=playbackError
             LaunchedEffect(errorMessage) {
-                if(request.liveProvider=="lidom") return@LaunchedEffect
+                if(request.liveProvider=="lidom" || (errorMessage!=null && probeTimeoutRP275(errorMessage))) return@LaunchedEffect
                 delay(5000)
                 if(playbackError==errorMessage) { playbackError=null;controlsVisible=true;controlInteraction++ }
             }
@@ -2905,9 +2941,26 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                 Text(tr("No se pudo reproducir este enlace","This link could not be played"),color=Color.White,fontSize=22.sp,lineHeight=27.sp)
                 Text(playbackError.orEmpty(),color=Muted)
                 Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                    FocusButton(tr("Reintentar","Retry"),modifier=Modifier.focusRequester(retryFocus)) { playbackError=null; surfaceGeneration++; player.prepare() }
+                    FocusButton(tr("Reintentar","Retry"),modifier=Modifier.focusRequester(retryFocus)) {
+                        resetDiagnosticAudioRP275();playbackError=null;surfaceGeneration++;player.prepare()
+                    }
                     if(!state.easyModeRP79) FocusButton(if(request.liveProvider=="lidom") tr("Probar otra fuente","Try another source") else tr("Otro enlace","Another link")) { playbackError=null; state.launch { state.playerSources(request,player.currentPosition) } }
                     FocusButton(tr("Salir","Exit")) { parkCurrentPlayback();onClose() }
+                }
+                if(probeTimeoutRP275(errorMessage.orEmpty()) && state.watchParty==null && !state.easyModeRP79 &&
+                    !state.isPlaybackParked(request) && audioTestOriginalRP275==null) {
+                    FocusButton(tr("Prueba local sin audio","Local test without audio")) {
+                        val at=player.currentPosition.coerceAtLeast(0L)
+                        val seekable=player.isCurrentMediaItemSeekable
+                        audioTestOriginalRP275=player.trackSelectionParameters
+                        localProbeRP275.reset()
+                        playbackError=null
+                        player.stop()
+                        player.trackSelectionParameters=player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO,true).build()
+                        if(seekable) player.seekTo(at)
+                        surfaceGeneration++;player.prepare();player.playWhenReady=true
+                    }
+                    Text(tr("Usa Reintentar o vuelve a abrir el enlace para restaurar el audio.","Choose Retry or reopen this source to restore audio."),color=Muted,fontSize=13.sp)
                 }
             }
             }

@@ -202,7 +202,11 @@ private fun HubSportsRP41(state:AppState,section:String,modifier:Modifier,dayRP1
     var iptvF1RP43 by remember {mutableStateOf<List<HubEventRP41>>(emptyList())}
     var iptvWarningRP43 by remember {mutableStateOf("")}
     var recordingFilterRP97 by remember(ownerRP46) {mutableStateOf(LiveHubMemoryRP46.category(ownerRP46,"recording-sport").orEmpty().ifBlank {"all"})}
-    val allDisplayedRP97=(events+nautaF1RP42+iptvF1RP43).filter {it.provider!="sports" || SportsBrowsePolicyRP121.leagueEvent(section,it.channel.name+" "+it.channel.description+" "+it.category.name+" "+it.category.genre.orEmpty())}
+    val allDisplayedRP97=(events+nautaF1RP42+iptvF1RP43).filter { entry ->
+        !LiteEdition.enabled || (entry.provider=="sports" && section in setOf("basketball","baseball") &&
+            (SportsBrowsePolicyRP121.key(entry.category.name+" "+entry.category.genre.orEmpty()).split(" ").contains(if(section=="basketball") "nba" else "mlb") ||
+                MatchupTeams.pair(if(section=="basketball") "NBA" else "MLB",entry.channel.name,emptyMap()).size==2))
+    }.filter {it.provider!="sports" || SportsBrowsePolicyRP121.leagueEvent(section,it.channel.name+" "+it.channel.description+" "+it.category.name+" "+it.category.genre.orEmpty())}
     val recordingModeRP97=section=="others" && (SportsRecordingPolicyRP72.recording(selected?.name,selected?.id,selected?.genre) || allDisplayedRP97.any {SportsRecordingPolicyRP72.recording(it.channel.name,it.channel.description)})
     val recordingKeysRP97=remember(allDisplayedRP97) {allDisplayedRP97.associate {entry ->
         val title=RecordingSportRP97.group(entry.channel.name)
@@ -355,11 +359,11 @@ private fun HubSportsRP41(state:AppState,section:String,modifier:Modifier,dayRP1
         }
         if(iptvWarningRP43.isNotBlank()) Text(iptvWarningRP43,color=Muted,fontSize=12.sp)
         if(nautaWarningRP42.isNotBlank()) Text(nautaWarningRP42,color=Muted,fontSize=12.sp)
-        if(message.isNotBlank()) {Text(noticeRP264(message),color=Muted);FocusButton(tr("Reintentar","Retry")) {retry++}}
+        if(message.isNotBlank()) {if(!LiteEdition.enabled) Text(noticeRP264(message),color=Muted);FocusButton(if(LiteEdition.enabled) "Actualizar" else tr("Reintentar","Retry")) {retry++}}
         }
         }
             items(displayedRP42,key={it.key}) {event ->HubEventCardRP41((if(event.provider=="sports") matchups[event.channel.id]?.title else null) ?: event.channel.name,event.channel.poster,when {event.provider=="nauta"->if(f1ChannelRP42(event.channel.name)) tr("TV en vivo · F1","Live TV · F1") else tr("TV en vivo · DAZN","Live TV · DAZN");event.provider in IptvRepository.sources->"IPTV · "+IptvRepository.sources[event.provider]?.first.orEmpty();else->listOf(SportsBrowsePolicyRP121.startLabel(event.channel.startsAtRP121),event.channel.description).filter {it.isNotBlank()}.joinToString(" · ")},sportLogoRP138=if(MotoGpCalendarRP138.matches(event.channel.name+" "+event.category.name+" "+event.category.genre.orEmpty())) CalendarSourcesRP120.logo("MOTOGP") else "",matchup=if(event.provider=="sports") matchups[event.channel.id] else null,onHoldRP48={tune(event,manual=true)}) {tune(event)}}
-            if(!loading && displayedRP42.isEmpty() && customRowsRP48.isEmpty() && message.isBlank()) item(span={GridItemSpan(maxLineSpan)}) {Text(tr("No hay eventos publicados ahora.","No events published right now."),color=Muted)}
+            if(!loading && displayedRP42.isEmpty() && customRowsRP48.isEmpty() && message.isBlank()) item(span={GridItemSpan(maxLineSpan)}) {Text(if(LiteEdition.enabled) "Próximos juegos" else tr("No hay eventos publicados ahora.","No events published right now."),color=Muted)}
             if(more && !loading) item(span={GridItemSpan(maxLineSpan)}) {FocusButton(tr("Cargar más","Load more")) {
                 val c=selected
                 if(c!=null) scope.launch {
@@ -441,7 +445,7 @@ private fun HubLidomRP41(state:AppState,modifier:Modifier) {
             FocusButton(tr("Ajustes","Settings")) {configure=true}
         }
         if(loading) Text(tr("Cargando partidos…","Loading games…"),color=Muted)
-        if(message.isNotBlank()) {Text(noticeRP264(message),color=Muted);FocusButton(tr("Reintentar","Retry")) {retry++}}
+        if(message.isNotBlank()) {if(!LiteEdition.enabled) Text(noticeRP264(message),color=Muted);FocusButton(if(LiteEdition.enabled) "Actualizar" else tr("Reintentar","Retry")) {retry++}}
         LazyVerticalGrid(GridCells.Adaptive(260.dp),Modifier.weight(1f),horizontalArrangement=Arrangement.spacedBy(14.dp),verticalArrangement=Arrangement.spacedBy(14.dp),contentPadding=PaddingValues(4.dp,4.dp,4.dp,30.dp)) {
             items(games,key={"game:${it.id}"}) {game ->
                 var focused by remember {mutableStateOf(false)}
@@ -513,4 +517,9 @@ internal fun EasyMlbRP80(state:AppState,modifier:Modifier) {
 @Composable
 private fun LidomGamesRP121(state:AppState,modifier:Modifier) {
     HubLidomRP41(state,modifier)
+}
+
+@Composable
+internal fun EasyNbaLite(state:AppState,modifier:Modifier) {
+    HubSportsRP41(state,"basketball",modifier,openNautaSourceRP71={})
 }

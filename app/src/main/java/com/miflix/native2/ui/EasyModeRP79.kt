@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.miflix.native2.model.MediaSummary
+import com.miflix.native2.data.LiteEdition
 import kotlinx.coroutines.launch
 
 /** Basic navigation only; profile recovery requires the fifteen-second logo gesture. */
@@ -54,19 +55,23 @@ internal fun EasyNavigationRP79(state:AppState,onMoveDown:()->Unit={}) {
                 true
             } else false
         },verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-        EasyExitLogoRP80(state,onCountdown={exitReady=false;remaining=15;exit=true}) {exitReady=true;remaining=0;exit=true}
+        if(LiteEdition.enabled) Text("BruniO Lite",color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Bold)
+        else EasyExitLogoRP80(state,onCountdown={exitReady=false;remaining=15;exit=true}) {exitReady=true;remaining=0;exit=true}
         listOf(Screen.HOME to tr("Inicio","Home"),Screen.SEARCH to tr("🔍 Buscar","🔍 Search"),
             Screen.MY_LIST to tr("Mi lista","My List")).forEach {(screen,label) ->
             FocusButton(label,primary=state.screen==screen,horizontalPadding=16.dp) {state.screen=screen}
         }
-        FocusButton(tr("TV en vivo","Live TV"),primary=state.screen==Screen.LIVE_TV && !state.easyMlbRP80,horizontalPadding=16.dp) {
-            state.easyMlbRP80=false;state.liveAutoEntryRP83=true;state.screen=Screen.LIVE_TV
+        FocusButton(tr("TV en vivo","Live TV"),primary=state.screen==Screen.LIVE_TV && !state.easyMlbRP80 && state.liteSportsLeague.isBlank(),horizontalPadding=16.dp) {
+            state.liteSportsLeague="";state.easyMlbRP80=false;state.liveAutoEntryRP83=true;state.screen=Screen.LIVE_TV
         }
-        FocusButton("MLB",primary=state.screen==Screen.LIVE_TV && state.easyMlbRP80,horizontalPadding=16.dp) {
-            com.miflix.native2.data.CrashReportRP135.stage("live/baseball/easy");state.easyMlbRP80=true;state.screen=Screen.LIVE_TV
+        FocusButton("MLB",primary=state.screen==Screen.LIVE_TV && state.easyMlbRP80 && state.liteSportsLeague!="NBA",horizontalPadding=16.dp) {
+            com.miflix.native2.data.CrashReportRP135.stage("live/baseball/easy");state.liteSportsLeague=if(LiteEdition.enabled) "MLB" else "";state.easyMlbRP80=true;state.screen=Screen.LIVE_TV
+        }
+        if(LiteEdition.enabled) FocusButton("NBA",primary=state.screen==Screen.LIVE_TV && state.liteSportsLeague=="NBA",horizontalPadding=12.dp) {
+            state.liteSportsLeague="NBA";state.easyMlbRP80=true;state.screen=Screen.LIVE_TV
         }
     }
-    if(exit) androidx.compose.ui.window.Dialog(onDismissRequest={exit=false}) {
+    if(exit && !LiteEdition.enabled) androidx.compose.ui.window.Dialog(onDismissRequest={exit=false}) {
         val stay=remember {androidx.compose.ui.focus.FocusRequester()}
         LaunchedEffect(Unit) {withFrameNanos {};runCatching {stay.requestFocus()}}
         Column(Modifier.width(500.dp).background(Color(0xFF141414),RoundedCornerShape(22.dp)).padding(28.dp),verticalArrangement=Arrangement.spacedBy(20.dp)) {
@@ -102,7 +107,8 @@ internal fun EasyScreenRP79(state:AppState,screen:Screen) {
         when(screen) {
             Screen.HOME -> EasyHomeRP79(state,owner)
             Screen.MY_LIST -> EasyListRP79(state,owner)
-            Screen.LIVE_TV -> if(state.easyMlbRP80) EasyMlbRP80(state,Modifier.fillMaxSize().padding(horizontal=24.dp,vertical=12.dp))
+            Screen.LIVE_TV -> if(LiteEdition.enabled && state.liteSportsLeague=="NBA") EasyNbaLite(state,Modifier.fillMaxSize().padding(horizontal=24.dp,vertical=12.dp))
+            else if(state.easyMlbRP80) EasyMlbRP80(state,Modifier.fillMaxSize().padding(horizontal=24.dp,vertical=12.dp))
             else LiveAutoStartRP83(state) { LiveChannelBrowserRP34(state,"nauta",select={request ->
                 state.openLivePlayer(request.copy(returnScreen=Screen.LIVE_TV))
             },close={state.screen=Screen.HOME},embeddedRP79=true) }
@@ -143,7 +149,7 @@ private fun EasyHomeRP79(state:AppState,owner:String) {
         if(loading || state.easyRowsLoadingRP80) item(key="easy-loading") {Text(tr("Preparando más opciones para ti…","Preparing more choices for you…"),color=Muted,fontSize=22.sp)}
         if(state.easyRowsMatchRP80 && !state.easyRowsLoadingRP80 && state.easyRowsMessageRP80.isNotBlank()) item(key="easy-retry-rows") {
             Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                Text(state.easyRowsMessageRP80,color=Muted,fontSize=20.sp)
+                if(!LiteEdition.enabled) Text(state.easyRowsMessageRP80,color=Muted,fontSize=20.sp)
                 FocusButton(tr("Cargar las filas pendientes","Load remaining rows")) {state.launch {state.loadEasyRowsRP80(retry=true)}}
             }
         }
@@ -244,7 +250,10 @@ private fun EasyDetailsRP79(state:AppState) {
                     Text(synopsis,color=Color(0xFFE4E4E4),fontSize=21.sp,lineHeight=27.sp,maxLines=2,overflow=TextOverflow.Ellipsis,
                         onTextLayout={synopsisOverflow=it.hasVisualOverflow})
                     if(synopsisOverflow) FocusButton(tr("Leer sinopsis completa","Read full synopsis"),onFocused={if(it) showHeader()}) {synopsisOpen=true}
-                    if(details==null) Text(tr("Cargando…","Loading…"),color=Muted,fontSize=22.sp)
+                    if(details==null) {
+                        if(LiteEdition.enabled) FocusButton("Cargar",Modifier.focusRequester(playFocus)) {state.launch {state.open(item)}}
+                        else Text(tr("Cargando…","Loading…"),color=Muted,fontSize=22.sp)
+                    }
                     else Row(horizontalArrangement=Arrangement.spacedBy(14.dp)) {
                         if(!state.selectedUpcoming) FocusButton(tr("Reproducir","Play"),Modifier.focusRequester(playFocus),onFocused={if(it) showHeader()}) {state.launch {state.easyResumeRP79(item)}}
                         FocusButton(if(item.cloudId in state.favorites) tr("Quitar de Mi lista","Remove from My List") else tr("Guardar en Mi lista","Save to My List"),

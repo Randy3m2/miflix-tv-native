@@ -431,14 +431,14 @@ class AppState(context: Context) {
         val ids=playbackPrefs.getStringSet(readNoticesKey(),emptySet()).orEmpty().toSet()+(id?.let {setOf(it)} ?: (notifications.map {it.id}.toSet()+UpdateNotes.id))
         playbackPrefs.edit().putStringSet(readNoticesKey(),ids).apply();noticesRevision++
     }
-    private val legacyInterfaceLanguage=playbackPrefs.getString("interface","en").takeIf {it in com.miflix.native2.ui.AppLanguagesRP148.codes} ?: "en"
+    private val legacyInterfaceLanguage=if(LiteEdition.enabled) "es" else playbackPrefs.getString("interface","en").takeIf {it in com.miflix.native2.ui.AppLanguagesRP148.codes} ?: "en"
     var interfaceLanguage by mutableStateOf(legacyInterfaceLanguage)
         private set
     init { UiLanguage.code=interfaceLanguage }
     private fun interfaceLanguageKey()="interface:${ratingsKey()}"
     private fun applyProfileInterfaceLanguage() {
         val key=interfaceLanguageKey()
-        val code=playbackPrefs.getString(key,legacyInterfaceLanguage).takeIf {it in com.miflix.native2.ui.AppLanguagesRP148.codes} ?: "en"
+        val code=if(LiteEdition.enabled) "es" else playbackPrefs.getString(key,legacyInterfaceLanguage).takeIf {it in com.miflix.native2.ui.AppLanguagesRP148.codes} ?: "en"
         // Pin the legacy default once; edits in another profile never change it.
         if(!playbackPrefs.contains(key)) playbackPrefs.edit().putString(key,code).apply()
         val changed=interfaceLanguage!=code
@@ -516,12 +516,13 @@ class AppState(context: Context) {
     private var audioRevisionRP77 by mutableIntStateOf(0)
     private fun profileAudioKeyRP77()="audio_rp77:${localExtrasScope()}"
     var audioLanguage:String
-        get() {audioRevisionRP77;if(easyModeRP79 && easySpanishOnlyRP83) return "es";return playbackPrefs.getString(profileAudioKeyRP77(),legacyAudioRP77) ?: legacyAudioRP77}
+        get() {audioRevisionRP77;if(LiteEdition.enabled) return "es";if(easyModeRP79 && easySpanishOnlyRP83) return "es";return playbackPrefs.getString(profileAudioKeyRP77(),legacyAudioRP77) ?: legacyAudioRP77}
         set(value) {playbackPrefs.edit().putString(profileAudioKeyRP77(),value).apply();audioRevisionRP77++}
     private var secondaryAudioRevisionRP62 by mutableIntStateOf(0)
     private fun secondaryAudioKeyRP62()="secondary_audio_rp62:${localExtrasScope()}"
     val secondaryAudioLanguageRP62:String get() {
         secondaryAudioRevisionRP62
+        if(LiteEdition.enabled) return ""
         return playbackPrefs.getString(secondaryAudioKeyRP62(),"").orEmpty().takeUnless {it==audioLanguage}.orEmpty()
     }
     fun saveSecondaryAudioRP62(value:String) {
@@ -536,13 +537,14 @@ class AppState(context: Context) {
     var subtitleLanguage:String
         get() {
             subtitleRevisionRP78
+            if(LiteEdition.enabled) return LitePlaybackPolicy.subtitle(playbackPrefs.getString(easySubtitleKeyRP87(),"es"))
             return com.miflix.native2.data.EasySubtitleRP87.profileLanguage(easyModeRP79,
                 playbackPrefs.getString(profileSubtitleKeyRP78(),legacySubtitleRP78),
                 playbackPrefs.getString(easySubtitleKeyRP87(),null))
         }
         set(value) {
             val key=if(easyModeRP79) easySubtitleKeyRP87() else profileSubtitleKeyRP78()
-            playbackPrefs.edit().putString(key,value).apply();subtitleRevisionRP78++
+            playbackPrefs.edit().putString(key,if(LiteEdition.enabled) LitePlaybackPolicy.subtitle(value) else value).apply();subtitleRevisionRP78++
         }
     var subtitleColor by mutableStateOf(playbackPrefs.getInt("subtitleColor",android.graphics.Color.WHITE))
     var subtitleScale by mutableStateOf(playbackPrefs.getFloat("subtitleScale",1f).coerceIn(0.8f,1.4f))
@@ -635,7 +637,7 @@ class AppState(context: Context) {
     fun calendarLiveManifest(kind: String): String = when(kind) {
         com.miflix.native2.data.NuvioTestConfigRP49.PROVIDER -> error("This source has been removed")
         "iptv", "iptv:do", "iptv:tur", "iptv:mx", "iptv:es", "iptv:us" -> com.miflix.native2.data.FinalCatalogRP97.MANIFEST
-        "sports" -> com.miflix.native2.data.SportsSourceRP71.read(appContext)
+        "sports" -> if(LiteEdition.enabled) com.miflix.native2.data.SportsSourceRP71.DEFAULT else com.miflix.native2.data.SportsSourceRP71.read(appContext)
         else -> com.miflix.native2.data.FinalCatalogRP97.MANIFEST
     }
     suspend fun openCalendarEvent(event: CalendarEvent) {
@@ -1791,6 +1793,18 @@ class AppState(context: Context) {
     }
     private suspend fun fetchCanonicalSourcesRP102(item: MediaSummary,imdb: String,season: Int,episode: Int,tv:TvSourceLookup?=null): List<StreamChoice> = supervisorScope {
         val owner=session?.userId
+        if(LiteEdition.enabled) {
+            var rows=emptyList<StreamChoice>()
+            repeat(2) {attempt ->
+                if(rows.isEmpty()) {
+                    if(attempt>0) delay(750)
+                    rows=try {withTimeoutOrNull(12_000L) {
+                        easyStreamsRP79.resolve(imdb,item.type,season,episode,item.year,0L,item.title,"es")
+                    }.orEmpty()} catch(e:CancellationException) {throw e} catch(_:Exception) {emptyList()}
+                }
+            }
+            return@supervisorScope StreamOrdering.sorted(rows,"es").sortedBy {LitePlaybackPolicy.qualityRank(StreamOrdering.quality(it))}.take(LitePlaybackPolicy.MAX_SOURCES)
+        }
         if(easyModeRP79) return@supervisorScope StreamOrdering.sorted(
             easyStreamsRP79.resolve(imdb,item.type,season,episode,item.year,streamSizeBytes,item.title,audioLanguage),
             audioLanguage,secondaryAudio=secondaryAudioLanguageRP62)
@@ -1920,6 +1934,7 @@ class AppState(context: Context) {
         addonManifests.clear();addonManifests.addAll(streamRepo.manifests())
     }
     private fun applyProfileAddons() {
+        if(LiteEdition.enabled) {streamRepo.setManifests(LiteEdition.sources());profileAddonRevision++;return}
         applyEffectiveManifests(effectiveBundledAddonsRP4(if(profileAddonsInherited) primaryAddonManifests else profileOwnAddons(activeProfile.id)))
         profileAddonRevision++
     }
@@ -2566,16 +2581,16 @@ class AppState(context: Context) {
     private var easyRevisionRP79 by mutableIntStateOf(0)
     val easyModeRP79:Boolean get() {
         easyRevisionRP79
-        return !kidsMode && playbackPrefs.getBoolean(com.miflix.native2.data.EasyModePolicyRP79.key(session?.userId,activeProfile.id),false)
+        return LiteEdition.enabled || (!kidsMode && playbackPrefs.getBoolean(com.miflix.native2.data.EasyModePolicyRP79.key(session?.userId,activeProfile.id),false))
     }
     private var easySpanishRevisionRP83 by mutableIntStateOf(0)
-    val easySpanishOnlyRP83:Boolean get() {easySpanishRevisionRP83;return playbackPrefs.getBoolean("easy_spanish_rp83:${localExtrasScope()}",true)}
+    val easySpanishOnlyRP83:Boolean get() {easySpanishRevisionRP83;return LiteEdition.enabled || playbackPrefs.getBoolean("easy_spanish_rp83:${localExtrasScope()}",true)}
     fun saveEasySpanishOnlyRP83(value:Boolean) {
         playbackPrefs.edit().putBoolean("easy_spanish_rp83:${localExtrasScope()}",value).apply()
         easySpanishRevisionRP83++;invalidatePlaybackWork()
     }
     private val easyStreamsRP79=StreamRepository("").apply {
-        setManifests(com.miflix.native2.data.EasyModePolicyRP79.sourceManifests())
+        setManifests(if(LiteEdition.enabled) LiteEdition.sources() else com.miflix.native2.data.EasyModePolicyRP79.sourceManifests())
     }
     private var easyHomeOwnerRP79=""
     private fun easySnapshotKeyRP79()=com.miflix.native2.data.EasyModePolicyRP79.key(session?.userId,activeProfile.id)+":watching"
@@ -2601,7 +2616,7 @@ class AppState(context: Context) {
         }
     }
     suspend fun setEasyModeRP79(enabled:Boolean) {
-        if(kidsMode) return
+        if(LiteEdition.enabled || kidsMode) return
         val owner=session?.userId;val profile=activeProfile.id
         val key=com.miflix.native2.data.EasyModePolicyRP79.key(owner,profile)
         val actor=profileSocialSession()
@@ -2631,6 +2646,7 @@ class AppState(context: Context) {
         c.await().onSuccess {if(current()) continueWatching.replaceWith(it)}
         if(movieResult.isFailure || seriesResult.isFailure) easyHomeOwnerRP79=""
     }
+    var liteSportsLeague by mutableStateOf("")
     private val easyMlbByOwnerRP80=mutableStateMapOf<String,Boolean>()
     var easyMlbRP80:Boolean
         get()=easyMlbByOwnerRP80[localExtrasScope()] ?: false
@@ -2652,7 +2668,7 @@ class AppState(context: Context) {
             easyRowsRP80.clear();easyRowsOwnerRP80=owner;easyRowsAttemptedRP80=false
         }
         if(easyRowsAttemptedRP80 && !retry) return@withLock
-        val pending=EasyHomeRowsRP80.rows.filter {it.id !in easyRowsRP80}
+        val pending=(if(LiteEdition.enabled) EasyHomeRowsRP80.rows.take(3) else EasyHomeRowsRP80.rows).filter {it.id !in easyRowsRP80}
         if(pending.isEmpty()) return@withLock
         easyRowsLoadingRP80=true;easyRowsMessageRP80=""
         var completed=false
@@ -2670,7 +2686,7 @@ class AppState(context: Context) {
             completed=true
             if(current()) {
                 easyRowsAttemptedRP80=true
-                if(EasyHomeRowsRP80.rows.any {it.id !in easyRowsRP80}) easyRowsMessageRP80=tr(
+                if(pending.any {it.id !in easyRowsRP80}) easyRowsMessageRP80=tr(
                     "Algunas filas no pudieron cargar. Puedes volver a intentarlo.",
                     "Some rows could not load. You can try again.")
             }
@@ -2694,7 +2710,7 @@ class AppState(context: Context) {
         }
     }
 
-    val kidsMode: Boolean get()=activeProfile.isKids || activeProfile.id==KidsContentPolicy.PROFILE_ID
+    val kidsMode: Boolean get()=!LiteEdition.enabled && (activeProfile.isKids || activeProfile.id==KidsContentPolicy.PROFILE_ID)
     val kidsMovies=mutableStateListOf<MediaSummary>()
     val kidsSeries=mutableStateListOf<MediaSummary>()
     val kidsContinue=mutableStateListOf<MediaSummary>()
@@ -2746,6 +2762,19 @@ class AppState(context: Context) {
         restoreProfileSocialLocalRP1()
     }
     suspend fun bootstrap() {
+        if(LiteEdition.enabled) {
+            session=null
+            profiles.clear()
+            activeProfile=Profile("default","Familia",primary=true)
+            profiles.add(activeProfile)
+            applyProfileInterfaceLanguage()
+            applyProfileAddons()
+            restoreEasySnapshotRP79()
+            autoplayNextLink=true
+            adaptiveSource=true
+            screen=Screen.HOME
+            return
+        }
         if(!playbackPrefs.getBoolean("direct_only_cleanup_rp62",false)) {
             kotlinx.coroutines.withContext(Dispatchers.IO) {
                 val cleaned=java.io.File(appContext.cacheDir,"p2p-rp14").deleteRecursively()
@@ -4326,7 +4355,7 @@ class AppState(context: Context) {
         val memoryKeyRP16=lastSourceKeyRP16(item,season,episode)
         val progressKeyRP16=if(item.type=="series") "${item.cloudId}:s${season}e${episode}" else item.cloudId
         val targetProgressRP16=progress[progressKeyRP16] ?: progress[item.cloudId]?.takeIf {item.type!="series" || (it.season==season && it.episode==episode)}
-        val rememberedRP16=if(selectedStream==null && watchParty==null && (resumeOverride ?: targetProgressRP16?.position ?: 0L)>0L)
+        val rememberedRP16=if(!LiteEdition.enabled && selectedStream==null && watchParty==null && (resumeOverride ?: targetProgressRP16?.position ?: 0L)>0L)
             lastSourceRP16.get(memoryKeyRP16)?.takeIf {StreamOrdering.nativeAllowedRP77(it,audioLanguage,nativeSpanishOnlyRP77) && StreamFilters.allowed(it,item.type,item.year,streamSizeBytes,item.title) &&
                 runCatching {java.net.URI(it.url).scheme in setOf("http","https")}.getOrDefault(false)} else null
         if(selectedStream==null) {
@@ -4381,7 +4410,7 @@ class AppState(context: Context) {
             if(!valid()) return@run
             val bandwidth=if(adaptiveSource) androidx.media3.exoplayer.upstream.DefaultBandwidthMeter.getSingletonInstance(appContext).bitrateEstimate else 0L
             val seconds=(details?.takeIf {it.summary.cloudId==item.cloudId}?.runtimeMinutes ?: 0)*60
-            val chosen = preparedRP91?.request?.stream ?: rememberedRP16?.takeIf {it.url !in rejectedWarmRP92} ?: selectedStream?.takeIf {it in streams} ?: StreamOrdering.best(streams,audioLanguage,bandwidth,seconds,sourceProviderOrderRP2(),secondaryAudioLanguageRP62,nativeSizeAscendingRP77,nativeSpanishOnlyRP77)
+            val chosen = preparedRP91?.request?.stream ?: rememberedRP16?.takeIf {it.url !in rejectedWarmRP92} ?: selectedStream?.takeIf {it in streams} ?: (if(LiteEdition.enabled) streams.minByOrNull {LitePlaybackPolicy.qualityRank(StreamOrdering.quality(it))} else StreamOrdering.best(streams,audioLanguage,bandwidth,seconds,sourceProviderOrderRP2(),secondaryAudioLanguageRP62,nativeSizeAscendingRP77,nativeSpanishOnlyRP77))
                 ?: throw IllegalStateException(if(streamRepo.hasTorrentOnlyResults())
                     tr("Estos complementos solo devolvieron torrents. Se necesitan enlaces directos HTTP/HTTPS.","These add-ons only returned torrents. Direct HTTP/HTTPS links are required.")
                     else tr("No se encontraron enlaces reproducibles","No playable sources found"))
@@ -4389,7 +4418,7 @@ class AppState(context: Context) {
             val retryRows=if(automaticFallback) {
                 val candidates=StreamOrdering.fallbackCandidates(streams,audioLanguage,bandwidth,seconds,sourceProviderOrderRP2(),secondaryAudioLanguageRP62,nativeSizeAscendingRP77,nativeSpanishOnlyRP77).filter {it.url!=chosen.url && it.url!=preparedRP91?.originalUrl}
                 val ordered=(listOf(chosen)+candidates).distinctBy {it.url}
-                if(com.miflix.native2.data.StreamLanguagePriority.prefersSpanish(audioLanguage)) ordered else ordered.take(com.miflix.native2.player.SourceFallbackBudget.MAX_ATTEMPTS)
+                if(LiteEdition.enabled) ordered.take(LitePlaybackPolicy.MAX_SOURCES) else if(com.miflix.native2.data.StreamLanguagePriority.prefersSpanish(audioLanguage)) ordered else ordered.take(com.miflix.native2.player.SourceFallbackBudget.MAX_ATTEMPTS)
             } else listOf(chosen)
             val budget=com.miflix.native2.player.SourceFallbackBudget(retryRows.size,com.miflix.native2.data.StreamLanguagePriority.prefersSpanish(audioLanguage))
             val best=preparedRP91?.request?.stream ?: materializeAutomaticSource(retryRows,budget,playbackOwner,::valid)

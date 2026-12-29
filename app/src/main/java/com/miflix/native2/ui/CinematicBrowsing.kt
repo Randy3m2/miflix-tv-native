@@ -388,7 +388,7 @@ internal fun CinematicSearchScreen(state: AppState,onBack: () -> Unit,initialAi:
                         color=Color.White,fontSize=20.sp,lineHeight=24.sp,fontWeight=FontWeight.Bold,maxLines=2,modifier=Modifier.padding(bottom=6.dp))
                     if(!state.easyModeRP79 && com.miflix.native2.data.TasteQuery.parse(query)!=null) Text(tr("Coincidencias por temas, reparto y fotografía disponibles","Matches based on available themes, cast and cinematography"),color=Muted,fontSize=12.sp)
                     if(!state.easyModeRP79 && com.miflix.native2.data.DiscoveryMood.intent(query).isNotBlank()) Text(tr("Selección por ánimo · basada en géneros y tus preferencias","Mood picks · based on genres and your preferences"),color=Muted,fontSize=12.sp)
-                    if(searchError) Text(tr("No pudimos completar la búsqueda.","Could not complete the search."),color=Muted,fontSize=12.sp)
+                    if(searchError && !com.miflix.native2.data.LiteEdition.enabled) Text(tr("No pudimos completar la búsqueda.","Could not complete the search."),color=Muted,fontSize=12.sp)
                     if(!searching && !searchError && query.isNotBlank() && display.isEmpty()) Text(if(query.trim().length<2) tr("Escribe al menos 2 caracteres","Type at least 2 characters") else tr("Prueba otro título.","Try another title."),color=Muted,fontSize=14.sp)
                     Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
                     if(searching && display.isEmpty()) SearchSpinnerRP116()

@@ -122,7 +122,7 @@ internal fun LiveChannelBrowserRP34(state:AppState,initialProvider:String,select
     var customManageRP48 by remember(localOwnerRP48) {mutableStateOf<CustomChannelRP45?>(null)}
     var favoritesReadyRP101 by remember(localOwnerRP48) {mutableStateOf(false)}
     val favorites by produceState<List<FavoriteChannel>>(emptyList(),revision,customRevisionRP48,localIdsRP48,localOwnerRP48) {
-        value=withContext(Dispatchers.IO) {LiveLibrary.favorites(context,state).filter {it.provider!=CustomChannelsRP45.provider || it.channel.id in localIdsRP48}}
+        value=withContext(Dispatchers.IO) {LiveLibrary.favorites(context,state).filter {(!LiteEdition.enabled || it.provider!="sports") && (it.provider!=CustomChannelsRP45.provider || it.channel.id in localIdsRP48)}}
         favoritesReadyRP101=true
     }
     val favoriteKeysRP74=remember(favorites) {favorites.map {BrowserChannelRP34(it.provider,it.channel).key}.toHashSet()}
@@ -137,6 +137,7 @@ internal fun LiveChannelBrowserRP34(state:AppState,initialProvider:String,select
         if(initialProvider!="sports") {
             if(selected!="favorites" && categories.none {it.key==selected}) selected="favorites"
             loading=false
+            if(LiteEdition.enabled) return@LaunchedEffect
             try {
                 val manifest=state.calendarLiveManifest("sports")
                 val catalog=browserCategoryCacheRP34.get(manifest) ?: repo.categories(manifest).also {browserCategoryCacheRP34.put(manifest,it)}
@@ -329,7 +330,7 @@ internal fun LiveChannelBrowserRP34(state:AppState,initialProvider:String,select
                                 {selected=c.key},c.sourceLabel,onActivate={activateCategoryRP88(c.key)})
                         }
                     }
-                    if(catalogWarningRP39.isNotBlank()) {
+                    if(catalogWarningRP39.isNotBlank() && !LiteEdition.enabled) {
                         Text(catalogWarningRP39,color=Muted,fontSize=10.sp)
                         FocusButton(tr("Reintentar","Retry"),modifier=Modifier.fillMaxWidth()) {retry++}
                     }
@@ -349,7 +350,7 @@ internal fun LiveChannelBrowserRP34(state:AppState,initialProvider:String,select
                     Text(if(selected=="favorites") tr("Favoritos","Favorites") else group?.value?.name ?: tr("Canales","Channels"),color=Color.White,fontSize=21.sp,fontWeight=FontWeight.Bold)
                     NativeTextField(search,{search=it},tr("Buscar canal","Search channels"),modifier=Modifier.fillMaxWidth())
                     if(loading || resolving) Text(if(resolving) tr("Abriendo canal…","Opening channel…") else tr("Cargando…","Loading…"),color=Muted,fontSize=12.sp)
-                    if(message.isNotBlank()) Text(message,color=Color.White,fontSize=12.sp)
+                    if(message.isNotBlank() && !LiteEdition.enabled) Text(message,color=Color.White,fontSize=12.sp)
                     LazyColumn(Modifier.weight(1f),state=channelList,verticalArrangement=Arrangement.spacedBy(2.dp),contentPadding=PaddingValues(top=4.dp,bottom=30.dp)) {
                         items(count=minOf(publishedRP100,displayed.size),key={displayed[it].key}) {index ->
                             val entry=displayed[index]

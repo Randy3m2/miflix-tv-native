@@ -25,7 +25,7 @@ object BrunioImageCacheRP204 {
         SingletonImageLoader.setSafe { app ->
             val lowRam=(app.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice==true
             val mobile=app.packageName.startsWith("com.brunio.mobile")
-            val fraction=if(mobile) MobilePerformancePolicy.memoryFraction(Runtime.getRuntime().maxMemory(),lowRam) else if(lowRam) 0.10 else 0.18
+            val fraction=if(LiteEdition.enabled) 0.07 else if(mobile) MobilePerformancePolicy.memoryFraction(Runtime.getRuntime().maxMemory(),lowRam) else if(lowRam) 0.10 else 0.18
             ImageLoader.Builder(app)
                 .memoryCache {
                     MemoryCache.Builder()
@@ -35,7 +35,7 @@ object BrunioImageCacheRP204 {
                 .diskCache {
                     DiskCache.Builder()
                         .directory(app.cacheDir.resolve("brunio_images").absolutePath.toPath())
-                        .maxSizeBytes(if(lowRam) 70L*1024*1024 else 150L*1024*1024)
+                        .maxSizeBytes(if(LiteEdition.enabled) 50L*1024*1024 else if(lowRam) 70L*1024*1024 else 150L*1024*1024)
                         .build()
                 }
                 .build()
@@ -71,7 +71,7 @@ object BrunioImageCacheRP204 {
         } finally {mobileSlot.release()}
     }
     fun trimMobile(context:Context,level:Int) {
-        if(!context.packageName.startsWith("com.brunio.mobile")) return
+        if(!LiteEdition.enabled && !context.packageName.startsWith("com.brunio.mobile")) return
         // UI_HIDDEN alone is not memory pressure. Keep the disk cache intact.
         if(level==android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
             level==android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
@@ -91,6 +91,7 @@ object BrunioImageCacheRP204 {
         return true
     }
     fun prefetch(context:Context,urls:List<String>) {
+        if(LiteEdition.enabled) return
         val now=System.currentTimeMillis()
         val loader=context.applicationContext.imageLoader
         urls.distinct().filter {it.startsWith("https://")}.take(3).forEach {url->

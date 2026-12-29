@@ -4,3 +4,5 @@ rootProject.name = 'MiFlixTVNative'
 include ':app'
 
 include ':mobile'
+
+include ':lite'

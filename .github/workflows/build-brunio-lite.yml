@@ -1,0 +1,63 @@
+name: Validate BruniO Lite
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature-development]
+    paths:
+      - 'lite/**'
+      - 'app/src/main/java/**'
+      - 'settings.gradle'
+      - '.github/workflows/build-brunio-lite.yml'
+permissions:
+  contents: read
+concurrency:
+  group: brunio-lite-validation
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    env:
+      MIFLIX_TMDB_TOKEN: ${{ secrets.MIFLIX_TMDB_TOKEN }}
+      MIFLIX_SIGNING_KEYSTORE_BASE64: ${{ secrets.MIFLIX_SIGNING_KEYSTORE_BASE64 }}
+      MIFLIX_SIGNING_STORE_PASSWORD: ${{ secrets.MIFLIX_SIGNING_STORE_PASSWORD }}
+      MIFLIX_SIGNING_KEY_ALIAS: ${{ secrets.MIFLIX_SIGNING_KEY_ALIAS }}
+      MIFLIX_SIGNING_KEY_PASSWORD: ${{ secrets.MIFLIX_SIGNING_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+      - run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - name: Validate policy and debug assembly (no publication)
+        run: |
+          bash verification/check_matchup_teams.sh
+          gradle :lite:testDebugUnitTest :lite:assembleDebug --stacktrace
+      - name: Restore permanent signing key if configured
+        id: signing
+        run: |
+          python3 - <<'PY'
+          import base64,os,pathlib
+          names=['MIFLIX_SIGNING_KEYSTORE_BASE64','MIFLIX_SIGNING_STORE_PASSWORD','MIFLIX_SIGNING_KEY_ALIAS','MIFLIX_SIGNING_KEY_PASSWORD']
+          if all(os.environ.get(n) for n in names):
+              path=pathlib.Path(os.environ['RUNNER_TEMP'])/'brunio-lite-signing.p12'
+              path.write_bytes(base64.b64decode(os.environ[names[0]],validate=True));path.chmod(0o600)
+              with open(os.environ['GITHUB_ENV'],'a') as f: f.write('MIFLIX_SIGNING_KEYSTORE_PATH='+str(path)+'\n')
+              with open(os.environ['GITHUB_OUTPUT'],'a') as f: f.write('configured=true\n')
+          PY
+      - name: Assemble optimized signed APK (if configured)
+        if: steps.signing.outputs.configured == 'true'
+        run: gradle :lite:assembleRelease --stacktrace
+      - uses: actions/upload-artifact@v4
+        if: steps.signing.outputs.configured == 'true'
+        with:
+          name: BruniO-Lite-signed-preview
+          path: lite/build/outputs/apk/release/lite-release.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BruniO-Lite-debug-validation-only
+          path: lite/build/outputs/apk/debug/lite-debug.apk

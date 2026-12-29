@@ -1777,8 +1777,8 @@ internal fun playbackSetupRP92(context:android.content.Context,prefs:PlaybackPre
             "Esta fuente es una imagen o lista de reproducción de disco Blu-ray. Elige un archivo de video como MKV o MP4.",
             "This source is a Blu-ray disc image or playlist. Choose a video file such as MKV or MP4."))
     }
-    val lowMemory=tvVod && context.getSystemService(android.app.ActivityManager::class.java)
-        ?.let {it.isLowRamDevice || it.memoryClass<=128}!=false
+    val lowMemory=com.miflix.native2.data.LiteEdition.enabled || (tvVod && context.getSystemService(android.app.ActivityManager::class.java)
+        ?.let {it.isLowRamDevice || it.memoryClass<=128}!=false)
     val strictSpanish=prefs.strictSpanish
     val saved=prefs.rawTracks.takeIf {it.isNotBlank()}?.let {raw ->runCatching {org.json.JSONObject(raw).optJSONObject("tracks:${request.item.cloudId}")}.getOrNull()}
     timing.delayMs=if(prefs.easy) 0L else saved?.optLong("delay",0L) ?: 0L
@@ -1792,14 +1792,15 @@ internal fun playbackSetupRP92(context:android.content.Context,prefs:PlaybackPre
         .setHandleAudioBecomingNoisy(true)
         .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context,http)))
         .setLoadControl(if(tvVod) tvVodLoadControl(lowMemory) else androidx.media3.exoplayer.DefaultLoadControl.Builder()
-            .setBufferDurationsMs(15000,50000,1000,1500).setTargetBufferBytes(48*1024*1024)
+            .setBufferDurationsMs(15000,50000,1000,1500).setTargetBufferBytes(if(com.miflix.native2.data.LiteEdition.enabled) com.miflix.native2.data.LitePlaybackPolicy.BUFFER_BYTES else 48*1024*1024)
             .setPrioritizeTimeOverSizeThresholds(false).build())
     if(!request.live) builder.setAudioAttributes(androidx.media3.common.AudioAttributes.Builder()
         .setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),true)
     val media=MediaItem.Builder().setUri(request.stream.url)
     if(request.liveMime.isNotBlank()) media.setMimeType(request.liveMime)
     if(request.stream.subtitles.isNotEmpty()) media.setSubtitleConfigurations(request.stream.subtitles
-        .sortedBy {if(normalizeMediaLanguage(it.lang)==text) 0 else 1}.take(60).map {sub ->
+        .filter { !com.miflix.native2.data.LiteEdition.enabled || com.miflix.native2.data.SpanishAudioRP83.rank(it.lang,it.label)>=0 }
+        .sortedBy {if(normalizeMediaLanguage(it.lang)==text) 0 else 1}.take(if(com.miflix.native2.data.LiteEdition.enabled) 2 else 60).map {sub ->
             MediaItem.SubtitleConfiguration.Builder(Uri.parse(sub.url)).apply {
                 if(sub.lang.isNotBlank()) setLanguage(normalizeMediaLanguage(sub.lang))
                 setLabel(sub.label.ifBlank {sub.lang.ifBlank {prefs.subtitleLabel}})
@@ -1895,6 +1896,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
     var mobileMenuOpenRP139 by remember(request.playbackId) {mutableStateOf(false)}
     var sportsRecoveringRP137 by remember(request.playbackId) {mutableStateOf(false)}
     var sportsRetryPendingRP137 by remember(request.playbackId) {mutableStateOf(false)}
+    var liteLiveRetried by remember(request.playbackId) {mutableStateOf(false)}
     var sportsExhaustedRP137 by remember(request.playbackId) {mutableStateOf(false)}
     val sportsRetryRP108=remember(request.playbackId) {com.miflix.native2.data.SportsRetryRP108()}
     var advancingSource by remember(request.playbackId) {mutableStateOf(false)}
@@ -1962,6 +1964,16 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
     }
     val player=startup.getOrNull()
     if(player==null) {
+        if(com.miflix.native2.data.LiteEdition.enabled) {
+            BackHandler(onBack=onClose)
+            LaunchedEffect(request.playbackId) {
+                state.finishPlaybackLoading(request.playbackId)
+                val advanced=if(request.live) false else state.tryNextPlaybackSource(request,request.resumeMs,true)
+                if(!advanced && state.playerRequest?.playbackId==request.playbackId) onClose()
+            }
+            Box(Modifier.fillMaxSize().background(Color.Black))
+            return
+        }
         LaunchedEffect(request.playbackId) { state.finishPlaybackLoading(request.playbackId) }
         BackHandler(onBack=onClose)
         Box(Modifier.fillMaxSize().background(Bg),contentAlignment=Alignment.Center) {
@@ -2277,6 +2289,11 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             }
         }.minByOrNull {it.third}?.let {it.first to it.second}
     LaunchedEffect(player,tracks,state.easyModeRP79,state.subtitleLanguage) {
+        if(com.miflix.native2.data.LiteEdition.enabled && state.subtitleLanguage=="off") {
+            if(C.TRACK_TYPE_TEXT !in player.trackSelectionParameters.disabledTrackTypes) player.trackSelectionParameters=player.trackSelectionParameters.buildUpon()
+                .clearOverridesOfType(C.TRACK_TYPE_TEXT).setTrackTypeDisabled(C.TRACK_TYPE_TEXT,true).build()
+            return@LaunchedEffect
+        }
         if(state.easyModeRP79 && !request.live && com.miflix.native2.data.StreamLanguagePriority.prefersSpanish(state.subtitleLanguage) && state.playerRequest?.playbackId==request.playbackId) {
             val spanishTextRP89=easySpanishTextRP89()
             if(spanishTextRP89==null && C.TRACK_TYPE_TEXT !in player.trackSelectionParameters.disabledTrackTypes) {
@@ -2292,7 +2309,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         }
     }
     LaunchedEffect(player,firstFrame,state.easyModeRP79,state.subtitleLanguage) {
-        if(!firstFrame || !state.easyModeRP79 || request.live || !com.miflix.native2.data.StreamLanguagePriority.prefersSpanish(state.subtitleLanguage) || easySpanishTextRP89()!=null) return@LaunchedEffect
+        if(com.miflix.native2.data.LiteEdition.enabled || !firstFrame || !state.easyModeRP79 || request.live || !com.miflix.native2.data.StreamLanguagePriority.prefersSpanish(state.subtitleLanguage) || easySpanishTextRP89()!=null) return@LaunchedEffect
         val owner=state.localExtrasScope()
         val choices=try {kotlinx.coroutines.withTimeoutOrNull(8000L) {state.playbackSubtitles(request)}.orEmpty()} catch(e:kotlinx.coroutines.CancellationException) {throw e} catch(_:Exception) {emptyList()}
         if(owner!=state.localExtrasScope() || state.playerRequest?.playbackId!=request.playbackId || player.playbackState==Player.STATE_ENDED || easySpanishTextRP89()!=null) return@LaunchedEffect
@@ -2358,6 +2375,29 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                     player.playbackState==Player.STATE_BUFFERING,eligible)) {
                 advanceSourceOrShow(if(state.autoplayNextLink) tr("La fuente se quedó cargando. Probando otro enlace.","The source stalled. Trying another link.") else tr("La fuente se quedó cargando. Elige otro enlace manualmente.","The source stalled. Choose another link manually."))
             }
+        }
+    }
+    fun recoverLiteLive() {
+        if(state.playerRequest?.playbackId!=request.playbackId || !state.appForeground) return
+        if(liteLiveRetried) {playbackError="live";return}
+        liteLiveRetried=true
+        try {player.prepare();player.playWhenReady=true}
+        catch(_:Exception) {playbackError="live"}
+    }
+    LaunchedEffect(player,request.playbackId) {
+        if(!com.miflix.native2.data.LiteEdition.enabled || !request.live || request.liveProvider=="sports") return@LaunchedEffect
+        val watchdog=com.miflix.native2.player.SourceStallWatchdog()
+        while(true) {
+            delay(500)
+            val eligible=state.appForeground && state.playerRequest?.playbackId==request.playbackId && player.playWhenReady && playbackError==null && liveRetryAttemptRP144==null
+            if(watchdog.shouldAdvance(android.os.SystemClock.elapsedRealtime(),firstFrame,(player.playbackState==Player.STATE_BUFFERING || player.playbackState==Player.STATE_IDLE),eligible)) recoverLiteLive()
+        }
+    }
+    var liteResumeWhenForeground by remember(player) {mutableStateOf(false)}
+    LaunchedEffect(player,state.appForeground) {
+        if(com.miflix.native2.data.LiteEdition.enabled) {
+            if(!state.appForeground) {liteResumeWhenForeground=player.playWhenReady;player.pause()}
+            else if(liteResumeWhenForeground) {liteResumeWhenForeground=false;player.play()}
         }
     }
     fun recoverSportsRP137() {
@@ -2441,6 +2481,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                     player.prepare()
                     return
                 }
+                if(com.miflix.native2.data.LiteEdition.enabled && request.live && request.liveProvider!="sports") {recoverLiteLive();return}
                 if(!request.live && com.miflix.native2.player.SourceFallbackBudget.sourceFailure(error.errorCode)) {
                     advanceSourceOrShow(playerFailureDetails(error))
                 } else playbackError=playerFailureDetails(error)
@@ -2453,11 +2494,13 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                     if(audioGroups.isNotEmpty()) {
                         val candidates=audioGroups.flatMap {group -> (0 until group.length).filter {group.isTrackSupported(it)}.mapNotNull {index ->
                             val format=group.getTrackFormat(index)
-                            val rank=com.miflix.native2.data.SpanishAudioRP83.rank(format.language,format.label)
+                            val rank=if(com.miflix.native2.data.LiteEdition.enabled) com.miflix.native2.data.LitePlaybackPolicy.audioRank(
+                                format.language,format.label,(format.selectionFlags and C.SELECTION_FLAG_DEFAULT)!=0)
+                                else com.miflix.native2.data.SpanishAudioRP83.rank(format.language,format.label)
                             if(rank<0) null else Triple(group,index,rank)
                         }}
                         val selectedSpanish=candidates.firstOrNull {it.first.isTrackSelected(it.second)}
-                        val best=if(spanishVerifiedRP83 && selectedSpanish!=null) selectedSpanish else candidates.minByOrNull {it.third}
+                        val best=if(!com.miflix.native2.data.LiteEdition.enabled && spanishVerifiedRP83 && selectedSpanish!=null) selectedSpanish else candidates.minByOrNull {it.third}
                         if(best==null) {
                             spanishVerifiedRP83=false;player.volume=0f
                             advanceSourceOrShow(tr("No se pudo verificar audio español en esta fuente. Probando otra…","Spanish audio could not be verified for this source. Trying another…"))
@@ -2524,7 +2567,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             }
 
             override fun onIsPlayingChanged(value:Boolean) {retry404RP144.onPlaying(value)}
-            override fun onRenderedFirstFrame() {if(state.playerRequest?.playbackId!=request.playbackId) return;if(!firstFrame && state.localExtrasScope()==assistantOwnerRP158) com.miflix.native2.data.AssistantLocalRP158.recordWatch(context,assistantOwnerRP158,request.item,request.season,request.episode,request.playbackId);if(!firstFrame && (!strictSpanishRP83 || spanishVerifiedRP83)) state.rememberSuccessfulPlaybackRP16(request);state.recordSuccessfulLiveChannel(request);if(!firstFrame) LiveHubPlaybackRP41.remember(context,state,request);state.socialPlaybackStarted(request,player.currentPosition,player.duration);if(!firstFrame) state.markLidomSourceWorking(request);firstFrame=true;state.finishPlaybackLoading(request.playbackId)}
+            override fun onRenderedFirstFrame() {if(state.playerRequest?.playbackId!=request.playbackId) return;if(!com.miflix.native2.data.LiteEdition.enabled && !firstFrame && state.localExtrasScope()==assistantOwnerRP158) com.miflix.native2.data.AssistantLocalRP158.recordWatch(context,assistantOwnerRP158,request.item,request.season,request.episode,request.playbackId);if(!firstFrame && (!strictSpanishRP83 || spanishVerifiedRP83)) state.rememberSuccessfulPlaybackRP16(request);state.recordSuccessfulLiveChannel(request);if(!firstFrame) LiveHubPlaybackRP41.remember(context,state,request);state.socialPlaybackStarted(request,player.currentPosition,player.duration);if(!firstFrame) state.markLidomSourceWorking(request);firstFrame=true;state.finishPlaybackLoading(request.playbackId)}
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if(state.playerRequest?.playbackId!=request.playbackId) return
                 if(playbackState==Player.STATE_READY) state.socialPlaybackReady(request,player.currentPosition,player.duration)
@@ -2734,7 +2777,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
     var postNoticeDismissedRP151 by remember(request.playbackId) {mutableStateOf(false)}
     var exitArmedAt by remember(request.playbackId) { mutableStateOf(0L) }
     fun requestExit() {
-        if(mobileRP133) {parkCurrentPlayback();onClose();return}
+        if(mobileRP133 || com.miflix.native2.data.LiteEdition.enabled) {parkCurrentPlayback();onClose();return}
         val now=android.os.SystemClock.elapsedRealtime()
         if(exitArmedAt!=0L && now-exitArmedAt<=2200L) { exitArmedAt=0L;parkCurrentPlayback();onClose() }
         else exitArmedAt=now
@@ -2883,7 +2926,12 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                 FocusButton(tr("Cerrar","Close"),horizontalPadding=14.dp) { parkCurrentPlayback();state.miniPlayer=false;state.playerRequest=null }
             }
         } else if(firstFrame || hadPlaybackError || playbackError!=null) {
-        if((playbackError!=null || sportsExhaustedRP137) && request.live && !request.sportsRecordingRP72) {
+        if(com.miflix.native2.data.LiteEdition.enabled && (playbackError!=null || sportsExhaustedRP137)) {
+            LaunchedEffect(request.playbackId,playbackError,sportsExhaustedRP137) {
+                state.finishPlaybackLoading(request.playbackId)
+                if(state.playerRequest?.playbackId==request.playbackId) onClose()
+            }
+        } else if((playbackError!=null || sportsExhaustedRP137) && request.live && !request.sportsRecordingRP72) {
             val errorMessage=playbackError
             LaunchedEffect(errorMessage) {
                 delay(5000)
@@ -2974,7 +3022,9 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         }}
         if(playerMenu=="custom_channels") CustomChannelsPanelRP45(state) {playerMenu=null}
         if(playerMenu=="games") SportsGamesRP113(state,request) {playerMenu=null;dismissKey=null;controlInteraction++}
-        if(playerMenu=="channels") LiveChannelPicker(state,request.liveProvider,select={ req ->
+        if(com.miflix.native2.data.LiteEdition.enabled && playerMenu=="channels" && request.liveProvider=="sports") {
+            LaunchedEffect(request.playbackId) {playerMenu=null;onClose()}
+        } else if(playerMenu=="channels") LiveChannelPicker(state,request.liveProvider,select={ req ->
             if(state.partyRole==PartyRole.GUEST) state.error=tr("El anfitrión cambia el canal de la sala","The host changes the party channel")
             else {playerMenu=null;dismissKey=null;state.openLivePlayer(req)}
         },close={ playerMenu=null;dismissKey=null;controlInteraction++;channelMenuScopeRP34.launch {withFrameNanos {};runCatching {restoreControlRP163()}} })
@@ -2995,6 +3045,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             ) {
             CompactPlayerControls(request, paused, positionMs, durationMs, speed, maximized, playFocus,
                 badgePlayerRP26=player,easyModeRP79=state.easyModeRP79,onMobileOverlayRP139={mobileMenuOpenRP139=it},
+                liteSubtitlesEnabled=state.subtitleLanguage!="off",onLiteSubtitles={state.subtitleLanguage=if(state.subtitleLanguage=="off") "es" else "off"},
                 previousChannelVisible=request.live && !request.sportsRecordingRP72 && state.previousLiveChannelEnabled,
                 previousChannelAvailable=state.previousLiveChannel(request)!=null && state.partyRole!=PartyRole.GUEST,
                 previousChannelName=state.previousLiveChannel(request)?.item?.title.orEmpty(),
@@ -3002,7 +3053,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                 onInteraction={ controlInteraction++ },
                 onPlay={ userPlayback(!player.playWhenReady) },
                 onResize={ resizeMode=if(resizeMode == androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT) androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM else androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT },
-                onMenu={ playerMenu=it }, onLinks={ if(request.live && (request.liveProvider=="sports" || request.liveProvider==com.miflix.native2.data.NuvioTestConfigRP49.PROVIDER)) playerMenu="sports_links" else state.launch { state.playerSources(request,player.currentPosition) } },
+                onMenu={ if(com.miflix.native2.data.LiteEdition.enabled && it=="channels" && request.liveProvider=="sports") onClose() else playerMenu=it }, onLinks={ if(request.live && (request.liveProvider=="sports" || request.liveProvider==com.miflix.native2.data.NuvioTestConfigRP49.PROVIDER)) playerMenu="sports_links" else state.launch { state.playerSources(request,player.currentPosition) } },
                 onSeek={ if(player.isCurrentMediaItemSeekable) { if(state.partyRole==PartyRole.GUEST && state.watchParty?.hostOnlyControls==true) state.partyFollowHost=false;positionMs=it; player.seekTo(it) } }, seekable=player.isCurrentMediaItemSeekable && durationMs>0,
                 party=state.watchParty!=null,onParty={ openPlayerParty() },
                 onChat={ if(state.watchParty==null) openPlayerParty() else playerMenu="party-chat" },
@@ -3151,7 +3202,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                     }
                 }
                 if(nextEpisodeLoadingRP89) Text(tr("Buscando el siguiente episodio…","Finding the next episode…"),color=Muted,fontSize=20.sp)
-                if(nextEpisodeErrorRP89) FocusButton(tr("Reintentar siguiente episodio","Retry next episode"),modifier=Modifier.fillMaxWidth().focusRequester(endFocusRP89)) {
+                if(nextEpisodeErrorRP89) FocusButton(if(com.miflix.native2.data.LiteEdition.enabled) "Siguiente episodio" else tr("Reintentar siguiente episodio","Retry next episode"),modifier=Modifier.fillMaxWidth().focusRequester(endFocusRP89)) {
                     if(!nextEpisodeLoadingRP89) state.launch {
                         nextEpisodeLoadingRP89=true
                         try {upcoming=state.nextEpisode(request);nextEpisodeErrorRP89=false} catch(e:kotlinx.coroutines.CancellationException) {throw e} catch(_:Exception) {nextEpisodeErrorRP89=true} finally {nextEpisodeLoadingRP89=false}

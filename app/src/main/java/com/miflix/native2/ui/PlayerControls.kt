@@ -53,7 +53,7 @@ internal fun CompactPlayerControls(
     onResize: () -> Unit, onMenu: (String) -> Unit, onLinks: () -> Unit, onSeek: (Long) -> Unit,
     seekable: Boolean, party: Boolean, onParty: () -> Unit, onChat: () -> Unit, onReactions: () -> Unit, onQuickReactions: () -> Unit, onClose: () -> Unit, onMaximize: () -> Unit,
     nextAvailable: Boolean, onNext: () -> Unit, onEpisodes: () -> Unit, onQueue: () -> Unit, onInfo: () -> Unit, onPip: () -> Unit, onMultiView: () -> Unit, onMoment: () -> Unit,
-    assistantEnabledRP158:Boolean=false,onAssistantRP158:()->Unit={},onSceneJumpRP158:()->Unit={},previousChannelVisible:Boolean=false,previousChannelAvailable:Boolean=false,previousChannelName:String="",onPreviousChannel:()->Unit={},onScores:()->Unit={},onStatsRP95:()->Unit={},channelFavoriteRP36: @Composable ()->Unit={},badgePlayerRP26:androidx.media3.exoplayer.ExoPlayer?=null,easyModeRP79:Boolean=false,onMobileOverlayRP139:(Boolean)->Unit={}
+    assistantEnabledRP158:Boolean=false,onAssistantRP158:()->Unit={},onSceneJumpRP158:()->Unit={},previousChannelVisible:Boolean=false,previousChannelAvailable:Boolean=false,previousChannelName:String="",onPreviousChannel:()->Unit={},onScores:()->Unit={},onStatsRP95:()->Unit={},channelFavoriteRP36: @Composable ()->Unit={},badgePlayerRP26:androidx.media3.exoplayer.ExoPlayer?=null,easyModeRP79:Boolean=false,onMobileOverlayRP139:(Boolean)->Unit={},liteSubtitlesEnabled:Boolean=false,onLiteSubtitles:()->Unit={}
 ) {
     if(LocalMobileBrunioRP133.current) {
         MobilePlayerControlsRP133(request,paused,position,duration,seekable,nextAvailable,easyModeRP79,badgePlayerRP26,
@@ -75,7 +75,9 @@ internal fun CompactPlayerControls(
                 Row(horizontalArrangement=Arrangement.spacedBy(18.dp),verticalAlignment=Alignment.CenterVertically) {
                     if(!request.live || request.sportsRecordingRP72) FocusButton(if(paused) tr("Reproducir","Play") else tr("Pausar","Pause"),Modifier.focusRequester(playFocus).focusProperties {if(seekable) up=easySeekFocusRP89}) {onInteraction();onPlay()}
                     else FocusButton(tr("Canales","Channels"),Modifier.focusRequester(playFocus)) {onInteraction();onMenu("channels")}
-                    FocusButton(tr("Idioma de audio","Audio language")) {onInteraction();onMenu("audio")}
+                    if(com.miflix.native2.data.LiteEdition.enabled) {
+                        if(!request.live) FocusButton(if(liteSubtitlesEnabled) "Subtítulos: Sí" else "Subtítulos: No") {onInteraction();onLiteSubtitles()}
+                    } else FocusButton(tr("Idioma de audio","Audio language")) {onInteraction();onMenu("audio")}
                     if(!request.live && duration>0) Text(playbackTime(position)+" / "+playbackTime(duration),color=Color.White,fontSize=20.sp)
                 }
             }

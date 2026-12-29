@@ -137,7 +137,7 @@ jobs:
           RELEASE_APK: ${{ steps.prepare.outputs.apk }}
         run: |
           TAG="native-v${RELEASE_VERSION}"
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "${GITHUB_SHA}" --title "BruniO TV Native ${RELEASE_VERSION}" --notes "Current version: ${RELEASE_VERSION}. TV recovers a stalled first frame when resuming an episode and limits repeated source switches."
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "${GITHUB_SHA}" --title "BruniO TV Native ${RELEASE_VERSION}" --notes "Current version: ${RELEASE_VERSION}. TV restores RP265 movie and episode playback, resume and source switching."
           gh release upload "$TAG" "${RELEASE_APK}" update.json --clobber
 
       - name: Update permanent latest channel

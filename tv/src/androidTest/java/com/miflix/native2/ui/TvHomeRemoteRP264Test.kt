@@ -82,6 +82,35 @@ class TvHomeRemoteRP264Test {
         device.onNodeWithText("zombies").assertDoesNotExist()
     }
 
+    @Test fun tvEpisodeStartsAtSavedPositionAndKeepsMovingAfterSourceSwitch() {
+        val state=newState()
+        device.setContent {}
+        val first=device.activity.cacheDir.resolve("episode273a.mp4")
+        val second=device.activity.cacheDir.resolve("episode273b.mp4")
+        InstrumentationRegistry.getInstrumentation().context.assets.open("party-rp265.mp4").use {src->
+            first.outputStream().use {src.copyTo(it)}
+        }
+        first.copyTo(second,overwrite=true)
+        try {
+            var at=21_000L
+            for(file in listOf(first,second)) {
+                val stream=com.miflix.native2.model.StreamChoice("Torrentio TB",android.net.Uri.fromFile(file).toString(),"Synthetic")
+                val request=PlayerRequest(film(73).copy(type="series"),stream,2,8,at)
+                val player=device.runOnIdle {
+                    createPlaybackPlayerRP91(device.activity,state,request,com.miflix.native2.player.SubtitleTiming()).also {it.volume=0f}
+                }
+                try {
+                    device.waitUntil(15_000L) {device.runOnIdle {player.isPlaying && player.currentPosition>=at+3500L}}
+                    at=device.runOnIdle {
+                        assertNull(player.playerError)
+                        assertTrue(player.playWhenReady)
+                        player.currentPosition
+                    }
+                } finally {device.runOnIdle {player.release()}}
+            }
+        } finally {first.delete();second.delete()}
+    }
+
     @Test fun reloadRetainsTheSameMovieAndPosition() {
         device.setContent { }
         val context=InstrumentationRegistry.getInstrumentation().context

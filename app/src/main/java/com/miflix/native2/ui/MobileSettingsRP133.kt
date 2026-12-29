@@ -112,7 +112,8 @@ internal fun MobileSettingsRP133(state:AppState,remote:()->Unit) {
             item("switches") {
                 MobileSettingRP278(tr("Siguiente episodio","Next episode"),detail=tr("Empieza solo al terminar el anterior.","Starts by itself when the last one ends."),on=state.autoplayNext) {state.savePlaybackPreferences(state.audioLanguage,state.subtitleLanguage,!state.autoplayNext)}
                 MobileSettingRP278(tr("Probar otra fuente si falla","Try next source on failure"),on=state.autoplayNextLink) {state.saveAutoplayNextLink(!state.autoplayNextLink)}
-                MobileSettingRP278(tr("Precarga en detalles","Preload in details"),on=state.sourcePrefetchEnabledRP90) {state.saveSourcePrefetchRP90(!state.sourcePrefetchEnabledRP90)}
+                if(state.nativePriorityRP295) MobileSettingRP278(tr("Precarga en detalles","Preload in details"),detail=tr("Siempre activa con TorBox","Always on with TorBox"),value=tr("Activada","On")) {}
+                else MobileSettingRP278(tr("Precarga en detalles","Preload in details"),on=state.sourcePrefetchEnabledRP90) {state.saveSourcePrefetchRP90(!state.sourcePrefetchEnabledRP90)}
                 MobileSettingRP278(tr("Preparar siguiente episodio","Prepare next episode"),on=state.smartPrebufferEnabledRP167) {state.saveSmartPrebufferRP167(!state.smartPrebufferEnabledRP167)}
                 MobileSettingRP278(tr("Avisos de contenido","Content warnings"),on=state.contentWarningsRP31) {state.saveContentWarningsRP31(!state.contentWarningsRP31)}
             }

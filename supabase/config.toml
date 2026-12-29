@@ -14,3 +14,7 @@ verify_jwt = false
 
 [functions.brunio-calendar-feed]
 verify_jwt = false
+
+[functions.brunio-torbox-sync]
+# Validates the current bearer against Supabase Auth in the function before any DB access.
+verify_jwt = false

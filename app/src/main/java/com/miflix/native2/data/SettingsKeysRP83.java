@@ -20,6 +20,7 @@ public final class SettingsKeysRP83 {
             case "playback":
                 if(GLOBAL.contains(key) || key.equals(EasyModePolicyRP79.key(account,profile))) return true;
                 if(key.equals("watched_episodes_"+user+"_"+profile)) return true;
+                if(key.equals("native_rp77:spanish_only:"+scope) || key.equals("native_rp77:size_ascending:"+scope)) return true;
                 for(String prefix:Arrays.asList("interface:","audio_rp77:","subtitle_rp78:","secondary_audio_rp62:",
                     "source_prefetch_rp90:","easy_spanish_rp83:","easy_subtitle_rp87:","voice_rp81:","simple_home:","home_order:","hidden_home_rows:","unwatched_visible:","content_warnings_rp31:")) {
                     if(key.equals(prefix+scope)) return true;

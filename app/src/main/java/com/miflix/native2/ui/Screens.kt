@@ -3,7 +3,6 @@
 package com.miflix.native2.ui
 
 import kotlinx.coroutines.flow.first
-import com.miflix.native2.player.VodRecoveryRP269
 import kotlinx.coroutines.async
 
 import android.content.Intent
@@ -2307,23 +2306,23 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         }
     }
 
-    val recovery=remember(player,request.playbackId) {VodRecoveryRP269()}
-    fun confirmVod() {
-        if(!mobileRP133 && !request.live && (!strictSpanishRP83 || spanishVerifiedRP83)) recovery.confirm()
-    }
+    var pictureGuard by remember(player) {mutableStateOf(PartyFramesRP265())}
     fun advanceSourceOrShow(message: String) {
-        if(recovery.started) {
-            playbackError=message
-            return
-        }
         if(advancingSource || state.playerRequest?.playbackId!=request.playbackId || state.sourceSelection!=null) return
+        if(!mobileRP133 && !request.live && state.watchParty==null) state.forgetStalledLinkRP270(request)
         advancingSource=true
         val position=if(firstFrame) player.currentPosition.coerceAtLeast(0) else player.currentPosition.coerceAtLeast(request.resumeMs)
         val playing=player.playWhenReady
         state.launch {
             try {
-                val advanced=state.tryNextPlaybackSource(request,position,playing) {!recovery.started}
-                if(!advanced && !recovery.started && state.playerRequest?.playbackId==request.playbackId) {if(strictSpanishRP83) player.pause();playbackError=message}
+                val advanced=state.tryNextPlaybackSource(request,position,playing) {
+                    state.sourceSelection==null && !state.isPlaybackParked(request)
+                }
+                if(!advanced && state.sourceSelection==null && state.playerRequest?.playbackId==request.playbackId) {
+                    if(strictSpanishRP83) player.pause()
+                    state.finishPlaybackLoading(request.playbackId)
+                    playbackError=message
+                }
             } finally {advancingSource=false}
         }
     }
@@ -2342,6 +2341,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
     }
     LaunchedEffect(player,request.playbackId) {
         val watchdog=com.miflix.native2.player.SourceStallWatchdog()
+        val vodClock=com.miflix.native2.player.VodClockRP271()
         while(!request.live) {
             delay(500)
             val eligible=state.playerRequest?.playbackId==request.playbackId && state.watchParty==null &&
@@ -2358,7 +2358,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             if(prior!=null) {
                 introDismissed=true
                 state.forgetStalledLinkRP270(request)
-                watchdog.shouldAdvance(0L,false,false,false)
+                vodClock.reset()
                 player.stop()
                 player.seekTo(prior)
                 player.prepare()
@@ -2368,7 +2368,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                 player.currentPosition,player.isPlaying,failure!=null)
             if(rollback!=null) {
                 state.forgetStalledLinkRP270(request)
-                recovery.reset()
+                vodClock.reset()
                 player.stop()
                 player.seekTo(rollback)
                 player.prepare()
@@ -2376,24 +2376,45 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                     "Skip stalled. Resuming from your previous position."),android.widget.Toast.LENGTH_SHORT).show()
                 continue
             }
-            if(recovery.started && state.watchParty==null) {
-                val action=recovery.tick(android.os.SystemClock.elapsedRealtime(),eligible && playerMenu==null,
-                    player.isPlaying,player.playbackState==Player.STATE_BUFFERING,player.bufferedPosition,
-                    failure?.errorCode,failure?.let {liveHttpStatusRP144(it)})
-                when(action) {
-                    VodRecoveryRP269.Action.WAIT -> Unit
-                    VodRecoveryRP269.Action.ASK -> {state.forgetStalledLinkRP270(request);playbackError=tr(
-                        "La reproducción se interrumpió. Puedes reintentar este enlace desde el mismo punto o elegir otro.",
-                        "Playback was interrupted. Retry this link from the same position or choose another.")}
-                    VodRecoveryRP269.Action.PREPARE,VodRecoveryRP269.Action.REBUFFER -> player.reloadVodRP269()
+            // A rendered first frame doesn't prove that the decoder kept delivering video.
+            val now=android.os.SystemClock.elapsedRealtime()
+            val inspect=!mobileRP133 && eligible && firstFrame && playerMenu==null &&
+                failure==null && state.screen==Screen.PLAYER && player.playbackState==Player.STATE_READY
+            if(inspect) {
+                val action=player.checkPartyVideoRP265(pictureGuard,attachedView.get(),now)
+                if(action!=PartyFramesRP265.Action.NONE) {
+                    fun failedPicture()=advanceSourceOrShow(tr("La imagen se detuvo. Reintenta o elige otro enlace.",
+                        "Video stopped. Retry or choose another link."))
+                    try {player.repairPartyVideoRP265(action,{surfaceGeneration++},::failedPicture)}
+                    catch(e:kotlinx.coroutines.CancellationException) {throw e}
+                    catch(_:Exception) {failedPicture()}
+                    continue
                 }
+            } else pictureGuard.discontinuity(now)
+            // RP267 deadlines also apply after the first frame, including a stalled decoder clock.
+            val buffering=player.playbackState==Player.STATE_BUFFERING
+            val expired=if(mobileRP133) watchdog.shouldAdvance(now,firstFrame,buffering,eligible)
+                else vodClock.tick(now,player.currentPosition,firstFrame,
+                    buffering || player.playbackState==Player.STATE_IDLE,
+                    eligible && playerMenu==null && state.screen==Screen.PLAYER &&
+                        player.playbackState!=Player.STATE_ENDED &&
+                        player.playbackSuppressionReason==Player.PLAYBACK_SUPPRESSION_REASON_NONE)
+            // A short burst followed by a dead resume range: reopen once just before it.
+            // Preserve the original RP267 deadline if the same link remains stuck.
+            if(!expired && vodClock.retryResume(now,request.resumeMs,player.currentPosition,
+                !mobileRP133 && eligible && firstFrame && playerMenu==null && state.screen==Screen.PLAYER &&
+                    failure==null && buffering && player.isCurrentMediaItemSeekable &&
+                    player.playbackSuppressionReason==Player.PLAYBACK_SUPPRESSION_REASON_NONE)) {
+                val at=(request.resumeMs-3_000L).coerceAtLeast(0L)
+                player.stop()
+                player.seekTo(at)
+                player.prepare()
                 continue
             }
             if(eligible && failure!=null && com.miflix.native2.player.SourceFallbackBudget.sourceFailure(failure.errorCode)) {
                 advanceSourceOrShow(playerFailureDetails(failure))
-            } else if(watchdog.shouldAdvance(android.os.SystemClock.elapsedRealtime(),firstFrame,
-                    player.playbackState==Player.STATE_BUFFERING,eligible)) {
-                advanceSourceOrShow(if(state.autoplayNextLink) tr("La fuente se quedó cargando. Probando otro enlace.","The source stalled. Trying another link.") else tr("La fuente se quedó cargando. Elige otro enlace manualmente.","The source stalled. Choose another link manually."))
+            } else if(expired) {
+                advanceSourceOrShow(tr("La reproducción se detuvo. Reintenta o elige otro enlace.","Playback stalled. Retry or choose another link."))
             }
         }
     }
@@ -2448,9 +2469,6 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         val listener = object : Player.Listener {
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 if(state.playerRequest?.playbackId!=request.playbackId) return
-                // Only the poller owns retries after startup. A listener and a timer
-                // acting on the same error used to race each other.
-                if(recovery.started && state.watchParty==null) return
                 if(retry404RP144.offer(error,liveHttpStatusRP144(error))) return
                 if(sportsRecoveringRP137 || sportsExhaustedRP137 || sportsRetryPendingRP137) return
                 if(sportsRetryRP108.take(request.live,request.sportsRecordingRP72,request.liveProvider)) {
@@ -2500,8 +2518,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                         val best=if(spanishVerifiedRP83 && selectedSpanish!=null) selectedSpanish else candidates.minByOrNull {it.third}
                         if(best==null) {
                             spanishVerifiedRP83=false;player.volume=0f
-                            advanceSourceOrShow(if(recovery.started) tr("No se pudo verificar el audio en español.","Spanish audio could not be verified.")
-                                else tr("No se pudo verificar audio español en esta fuente. Probando otra…","Spanish audio could not be verified for this source. Trying another…"))
+                            advanceSourceOrShow(tr("No se pudo verificar audio español en esta fuente. Probando otra…","Spanish audio could not be verified for this source. Trying another…"))
                             return
                         }
                         val group=best.first;val index=best.second
@@ -2510,7 +2527,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                             player.trackSelectionParameters=player.trackSelectionParameters.buildUpon()
                                 .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO,false)
                                 .setOverrideForType(androidx.media3.common.TrackSelectionOverride(group.mediaTrackGroup,index)).build()
-                        } else {if(!spanishVerifiedRP83 && firstFrame) state.rememberSuccessfulPlaybackRP16(request);spanishVerifiedRP83=true;player.volume=1f;if(firstFrame) confirmVod()}
+                        } else {if(!spanishVerifiedRP83 && firstFrame) state.rememberSuccessfulPlaybackRP16(request);spanishVerifiedRP83=true;player.volume=1f}
                     } else {spanishVerifiedRP83=false;player.volume=0f}
                 }
                 if(!strictSpanishRP83 && !restoredSeriesAudio && savedSeriesTracks!=null && value.groups.any {it.type==C.TRACK_TYPE_AUDIO}) {
@@ -2525,7 +2542,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                 }
                 // Reject a falsely labelled English release only when every supported
                 // audio track has an explicit language and none is English.
-                if(!request.live && !recovery.started && state.watchParty==null &&
+                if(!request.live && (mobileRP133 || !firstFrame) && state.watchParty==null &&
                     com.miflix.native2.data.StreamLanguagePriority.prefersEnglish(savedSeriesTracks?.optString("audio")?.takeIf {it.isNotBlank()} ?: state.audioLanguage) &&
                     com.miflix.native2.data.StreamOrdering.hasEnglishAudio(request.stream)) {
                     val languages=value.groups.filter {it.type==C.TRACK_TYPE_AUDIO}.flatMap {group ->
@@ -2565,7 +2582,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             }
 
             override fun onIsPlayingChanged(value:Boolean) {retry404RP144.onPlaying(value)}
-            override fun onRenderedFirstFrame() {if(state.playerRequest?.playbackId!=request.playbackId) return;if(!firstFrame && state.localExtrasScope()==assistantOwnerRP158) com.miflix.native2.data.AssistantLocalRP158.recordWatch(context,assistantOwnerRP158,request.item,request.season,request.episode,request.playbackId);if(!firstFrame && (!strictSpanishRP83 || spanishVerifiedRP83)) state.rememberSuccessfulPlaybackRP16(request);state.recordSuccessfulLiveChannel(request);if(!firstFrame) LiveHubPlaybackRP41.remember(context,state,request);state.socialPlaybackStarted(request,player.currentPosition,player.duration);if(!firstFrame) state.markLidomSourceWorking(request);firstFrame=true;confirmVod();state.finishPlaybackLoading(request.playbackId)}
+            override fun onRenderedFirstFrame() {if(state.playerRequest?.playbackId!=request.playbackId) return;if(!firstFrame && state.localExtrasScope()==assistantOwnerRP158) com.miflix.native2.data.AssistantLocalRP158.recordWatch(context,assistantOwnerRP158,request.item,request.season,request.episode,request.playbackId);if(!firstFrame && (!strictSpanishRP83 || spanishVerifiedRP83)) state.rememberSuccessfulPlaybackRP16(request);state.recordSuccessfulLiveChannel(request);if(!firstFrame) LiveHubPlaybackRP41.remember(context,state,request);state.socialPlaybackStarted(request,player.currentPosition,player.duration);if(!firstFrame) state.markLidomSourceWorking(request);firstFrame=true;state.finishPlaybackLoading(request.playbackId)}
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if(state.playerRequest?.playbackId!=request.playbackId) return
                 if(playbackState==Player.STATE_READY) state.socialPlaybackReady(request,player.currentPosition,player.duration)
@@ -2945,7 +2962,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         } else if(playbackError!=null) {
             val errorMessage=playbackError
             LaunchedEffect(errorMessage) {
-                if(request.liveProvider=="lidom" || recovery.started) return@LaunchedEffect
+                if(request.liveProvider=="lidom" || (!mobileRP133 && !request.live)) return@LaunchedEffect
                 delay(5000)
                 if(playbackError==errorMessage) { playbackError=null;controlsVisible=true;controlInteraction++ }
             }
@@ -2953,14 +2970,17 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             val retryFocus=remember { FocusRequester() }
             LaunchedEffect(Unit) { withFrameNanos { };runCatching { retryFocus.requestFocus() } }
             Column(Modifier.width(600.dp).background(Color(0xEE171717),RoundedCornerShape(18.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
-                Text(if(recovery.started) tr("Reproducción interrumpida","Playback interrupted") else tr("No se pudo reproducir este enlace","This link could not be played"),color=Color.White,fontSize=22.sp,lineHeight=27.sp)
+                Text(if(!mobileRP133 && !request.live && firstFrame) tr("Reproducción interrumpida","Playback interrupted") else tr("No se pudo reproducir este enlace","This link could not be played"),color=Color.White,fontSize=22.sp,lineHeight=27.sp)
                 Text(playbackError.orEmpty(),color=Muted)
                 Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                     FocusButton(tr("Reintentar","Retry"),modifier=Modifier.focusRequester(retryFocus)) {
                         playbackError=null
-                        recovery.reset()
+                        pictureGuard=PartyFramesRP265()
                         surfaceGeneration++
-                        if(recovery.started) player.reloadVodRP269() else player.prepare()
+                        if(!mobileRP133 && !request.live && firstFrame) {
+                            player.repairPartyVideoRP265(PartyFramesRP265.Action.REPREPARE,{}, {})
+                        } else player.prepare()
+                        if(!mobileRP133 && !request.live && state.watchParty==null) userPlayback(true)
                     }
                     if(!state.easyModeRP79) FocusButton(if(request.liveProvider=="lidom") tr("Probar otra fuente","Try another source") else tr("Otro enlace","Another link")) { playbackError=null; state.launch { state.playerSources(request,player.currentPosition) } }
                     FocusButton(tr("Salir","Exit")) { parkCurrentPlayback();onClose() }

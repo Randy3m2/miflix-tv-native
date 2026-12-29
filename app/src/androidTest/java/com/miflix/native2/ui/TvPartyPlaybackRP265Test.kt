@@ -263,6 +263,21 @@ class TvPartyPlaybackRP265Test {
                 assertTrue(guest.isPlaying)
                 guest.audioDecoderCounters!!.let {it.ensureUpdated();assertTrue(it.renderedOutputBufferCount>audioStart)}
             }
+
+            // No more room commands. Switch local source, then recreate a lost output.
+            main {
+                players[0].pause()
+                players[1].setMediaItem(MediaItem.fromUri(Uri.fromFile(replacement)),12_000L)
+                players[1].prepare()
+                players[1].play()
+                frames[1].discontinuity(SystemClock.elapsedRealtime())
+            }
+            waitFor("local source switch") {players[1].isPlaying && players[1].currentPosition>12_250L}
+            assertMoving(1)
+            main {views[1].player=null}
+            waitFor("restore after switch") {checkFrames(1)==PartyFramesRP265.Action.REBIND}
+            assertMoving(1)
+            main {assertEquals(Uri.fromFile(replacement),players[1].currentMediaItem?.localConfiguration?.uri)}
         } finally {
             main {views.forEach {it.player=null};players.forEach {it.release()}}
             scenario.close()

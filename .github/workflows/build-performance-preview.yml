@@ -44,6 +44,9 @@ jobs:
           set -o pipefail
           if [ -z "$MIFLIX_TMDB_TOKEN" ]; then echo "::warning::Catalog token missing; catalog runtime not verified."; fi
           gradle :${{ matrix.module }}:testPerformanceUnitTest :${{ matrix.module }}:assemblePerformance --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.jvmargs="-Xmx5g -Dfile.encoding=UTF-8" --console=plain 2>&1 | tee "$RUNNER_TEMP/performance.log"
+      - name: Require working Lite catalog before distributing APK
+        if: matrix.module == 'lite'
+        run: python3 verification/verify_lite_catalog.py
       - name: Verify APK is signed, non-debuggable, and separately installable
         run: |
           set -eu

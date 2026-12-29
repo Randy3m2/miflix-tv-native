@@ -17,16 +17,16 @@ internal object HomeCatalogCacheRP290 {
         val hash=MessageDigest.getInstance("SHA-256").digest(key.toByteArray()).joinToString("") {"%02x".format(it.toInt() and 255)}
         return File(dir(context),hash+".json")
     }
-    @Synchronized fun read(context:Context,key:String):List<List<MediaSummary>>?=runCatching {
+    @Synchronized fun read(context:Context,key:String,expectedRows:Int=4):List<List<MediaSummary>>?=runCatching {
         val f=file(context,key)
         if(f.length() !in 1L..512_000L) return null
         val data=gson.fromJson(AtomicFile(f).readFully().decodeToString(),Snapshot::class.java)
-        if(System.currentTimeMillis()-data.savedAt !in 0L..MAX_AGE || data.rows.size!=4) return null
+        if(System.currentTimeMillis()-data.savedAt !in 0L..MAX_AGE || data.rows.size!=expectedRows) return null
         data.rows.map {rows->rows.filter {it.id>0 && it.type in listOf("movie","series") && it.title.isNotBlank()}.take(20)}
             .takeIf {it.any {row->row.isNotEmpty()}}
     }.getOrNull()
-    @Synchronized fun write(context:Context,key:String,rows:List<List<MediaSummary>>) {
-        if(rows.size!=4 || rows.any {it.isEmpty()}) return
+    @Synchronized fun write(context:Context,key:String,rows:List<List<MediaSummary>>,expectedRows:Int=4) {
+        if(rows.size!=expectedRows || rows.any {it.isEmpty()}) return
         runCatching {
             val folder=dir(context).apply {mkdirs()}
             val bytes=gson.toJson(Snapshot(System.currentTimeMillis(),rows.map {it.take(20)})).toByteArray()

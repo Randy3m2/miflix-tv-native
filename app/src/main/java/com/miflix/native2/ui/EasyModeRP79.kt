@@ -42,7 +42,7 @@ internal fun EasyNavigationRP79(state:AppState,onMoveDown:()->Unit={}) {
         liteUpdate?.let {beta->AppUpdateDialog(state,beta) {liteUpdate=null}}
         if(liteSettings) androidx.compose.ui.window.Dialog(onDismissRequest={liteSettings=false}) {
             Column(Modifier.width(500.dp).background(Color(0xFF141414),RoundedCornerShape(16.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
-                Text("Ajustes",color=Color.White,fontSize=28.sp,fontWeight=FontWeight.Bold)
+                Text("Actualizaciones",color=Color.White,fontSize=28.sp,fontWeight=FontWeight.Bold)
                 FocusButton("Buscar actualizaciones") {liteSettings=false;liteUpdate=false}
                 FocusButton("Actualizar versión beta") {liteSettings=false;liteUpdate=true}
                 FocusButton("Volver") {liteSettings=false}
@@ -81,7 +81,8 @@ internal fun EasyNavigationRP79(state:AppState,onMoveDown:()->Unit={}) {
         }
         Row(Modifier.align(Alignment.Center).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xFF17171A)).border(1.dp,Color.White.copy(alpha=.12f),androidx.compose.foundation.shape.CircleShape).padding(5.dp).focusGroup(),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(3.dp)) {
-            EasyTabRP298(tr("Inicio","Home"),state.screen==Screen.HOME,Modifier.focusRequester(home)) {state.screen=Screen.HOME}
+            EasyTabRP298(tr("Inicio","Home"),state.screen==Screen.HOME,Modifier.focusRequester(home),
+                onLongClick=if(LiteEdition.enabled) { {liteSettings=true} } else null) {state.screen=Screen.HOME}
             EasyTabRP298(tr("Buscar","Search"),state.screen==Screen.SEARCH) {state.screen=Screen.SEARCH}
             EasyTabRP298(tr("Mi lista","My List"),state.screen==Screen.MY_LIST) {state.screen=Screen.MY_LIST}
             EasyTabRP298(tr("TV en vivo","Live TV"),live && !state.easyMlbRP80 && state.liteSportsLeague.isBlank()) {
@@ -94,7 +95,6 @@ internal fun EasyNavigationRP79(state:AppState,onMoveDown:()->Unit={}) {
                 state.liteSportsLeague="NBA";state.easyMlbRP80=true;state.screen=Screen.LIVE_TV
             }
         }
-        if(LiteEdition.enabled) EasyTabRP298("Ajustes",false,Modifier.align(Alignment.CenterEnd)) {liteSettings=true}
     }
     }
     if(exit && !LiteEdition.enabled) androidx.compose.ui.window.Dialog(onDismissRequest={exit=false}) {
@@ -112,11 +112,12 @@ internal fun EasyNavigationRP79(state:AppState,onMoveDown:()->Unit={}) {
 
 /** The main app's bar with larger words that are always readable. White is where the remote is, grey is the open page. */
 @Composable
-private fun EasyTabRP298(label:String,selected:Boolean,modifier:Modifier=Modifier,onClick:()->Unit) {
+private fun EasyTabRP298(label:String,selected:Boolean,modifier:Modifier=Modifier,onLongClick:(()->Unit)?=null,onClick:()->Unit) {
     var focused by remember {mutableStateOf(false)}
     val targetFill=if(focused) Color.White else Color.White.copy(alpha=if(selected) .18f else 0f)
     val fill=if(LiteEdition.enabled) targetFill else androidx.compose.animation.animateColorAsState(targetFill,androidx.compose.animation.core.tween(130),label="easyTabFill").value
-    Box(modifier.height(46.dp).onFocusChanged {focused=it.isFocused}.remoteRP286(null,onClick).background(fill,androidx.compose.foundation.shape.CircleShape).padding(horizontal=17.dp),contentAlignment=Alignment.Center) {
+    val action=if(onLongClick!=null) Modifier.tvPlaybackClick(onClick,onLongClick).remoteTouchRP287(null,onClick) else Modifier.remoteRP286(null,onClick)
+    Box(modifier.height(46.dp).onFocusChanged {focused=it.isFocused}.then(action).background(fill,androidx.compose.foundation.shape.CircleShape).padding(horizontal=17.dp),contentAlignment=Alignment.Center) {
         Text(label,color=if(focused) TvLookRP286.dark else Color.White,fontSize=19.sp,lineHeight=24.sp,fontWeight=FontWeight.SemiBold,maxLines=1,softWrap=false)
     }
 }
@@ -204,7 +205,10 @@ internal fun EasyHomeRP79(state:AppState,owner:String) {
             }
         }
         if(!loading && state.movies.isEmpty() && state.series.isEmpty()) item {
-            FocusButton(tr("Volver a cargar","Try again"),Modifier.padding(horizontal=TvLookRP286.margin,vertical=16.dp)) {state.launch {state.loadEasyHomeRP79()}}
+            FocusButton(tr("Volver a cargar","Try again"),Modifier.padding(horizontal=TvLookRP286.margin,vertical=16.dp)) {state.launch {
+                loading=true
+                try {state.loadEasyHomeRP79();state.loadEasyRowsRP80(retry=true)} finally {loading=false}
+            }}
         }
     }
     }

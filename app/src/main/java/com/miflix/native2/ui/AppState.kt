@@ -2891,18 +2891,35 @@ class AppState(context: Context) {
     }
     suspend fun loadEasyHomeRP79() = supervisorScope {
         val owner="${localExtrasScope()}:${interfaceLanguage}"
-        if(!easyModeRP79 || tmdb.token.isBlank() || easyHomeOwnerRP79==owner) return@supervisorScope
-        easyHomeOwnerRP79=owner
+        if(!easyModeRP79 || easyHomeOwnerRP79==owner) return@supervisorScope
         restoreEasySnapshotRP79()
+        val cacheKey="lite-home:$owner"
+        if(LiteEdition.enabled && (movies.isEmpty() || series.isEmpty())) {
+            val cached=kotlinx.coroutines.withContext(Dispatchers.IO) {HomeCatalogCacheRP290.read(appContext,cacheKey,expectedRows=2)}
+            if(easyModeRP79 && owner=="${localExtrasScope()}:${interfaceLanguage}") {
+                cached?.let {rows -> if(movies.isEmpty()) movies.replaceWith(rows[0]);if(series.isEmpty()) series.replaceWith(rows[1])}
+            }
+        }
+        if(!easyModeRP79 || owner!="${localExtrasScope()}:${interfaceLanguage}" || tmdb.token.isBlank()) {
+            if(LiteEdition.enabled && tmdb.token.isBlank()) android.util.Log.w("BruniOLite","Catalog credential missing; configure the build catalog token.")
+            return@supervisorScope
+        }
+        easyHomeOwnerRP79=owner
         val a=async {runCatching {tmdb.popularMovies()}}
         val b=async {runCatching {tmdb.popularSeries()}}
         val c=async {runCatching {resolveContinueWatching()}}
         fun current()=easyModeRP79 && owner=="${localExtrasScope()}:${interfaceLanguage}"
         val movieResult=a.await();val seriesResult=b.await()
-        movieResult.onSuccess {if(current()) movies.replaceWith(it)}
-        seriesResult.onSuccess {if(current()) series.replaceWith(it)}
+        movieResult.onSuccess {if(current() && (!LiteEdition.enabled || it.isNotEmpty())) movies.replaceWith(it)}
+        seriesResult.onSuccess {if(current() && (!LiteEdition.enabled || it.isNotEmpty())) series.replaceWith(it)}
         c.await().onSuccess {if(current()) continueWatching.replaceWith(it)}
-        if(movieResult.isFailure || seriesResult.isFailure) easyHomeOwnerRP79=""
+        if(current()) {
+            if(movieResult.getOrNull().isNullOrEmpty() || seriesResult.getOrNull().isNullOrEmpty()) easyHomeOwnerRP79=""
+            else if(LiteEdition.enabled) {
+                val snapshot=listOf(movies.toList(),series.toList())
+                kotlinx.coroutines.withContext(Dispatchers.IO) {HomeCatalogCacheRP290.write(appContext,cacheKey,snapshot,expectedRows=2)}
+            }
+        }
     }
     var liteSportsLeague by mutableStateOf("")
     private val easyMlbByOwnerRP80=mutableStateMapOf<String,Boolean>()

@@ -68,6 +68,7 @@ class AppState(context: Context) {
                 val loader=coil3.SingletonImageLoader.get(appContext)
                 loader.memoryCache?.clear()
                 loader.diskCache?.clear()
+                HomeCatalogCacheRP290.clear(appContext)
             }
             cacheCleared=true
         } finally { clearingCache=false }
@@ -1586,9 +1587,10 @@ class AppState(context: Context) {
         val seconds=(details?.runtimeMinutes ?: 0)*60
         val audio=audioLanguage;val secondary=secondaryAudioLanguageRP62;val order=sourceProviderOrderRP2()
         val ascending=nativeSizeAscendingRP77;val spanish=nativeSpanishOnlyRP77
+        val device=kotlinx.coroutines.withContext(Dispatchers.IO) {DevicePlaybackRP290.capture(appContext)}
         val choices=kotlinx.coroutines.withContext(Dispatchers.Default) {
-            (memory ?: StreamOrdering.best(streams,audio,bandwidth,seconds,order,secondary,ascending,spanish)) to
-                StreamOrdering.fallbackCandidates(streams,audio,bandwidth,seconds,order,secondary,ascending,spanish)
+            (memory ?: StreamOrdering.best(streams,audio,bandwidth,seconds,order,secondary,ascending,spanish,device::penalty)) to
+                StreamOrdering.fallbackCandidates(streams,audio,bandwidth,seconds,order,secondary,ascending,spanish,device::penalty)
         }
         if(detailsWarmupKeyRP90(item)!=identity || playbackLoading!=null || playerReleaseRP87.hasActive()) return
         val chosen=choices.first ?: return
@@ -2835,7 +2837,8 @@ class AppState(context: Context) {
         if(profiles.isEmpty()) profiles.add(Profile("default","Main",primary=true))
         ensureKidsProfile()
         if (tmdb.token.isNotBlank()) {
-            runCatching { loadHome() }.onFailure { error = it.message }
+            if(restoreHomeCacheRP290()) launch {loadHome()}
+            else runCatching { loadHome() }.onFailure { error = it.message }
         }
         session?.takeUnless {easyModeRP79}?.let { account ->
             runCatching { trakt.call(account,"status").optBoolean("connected") }.onSuccess { traktConnected=it }
@@ -3114,20 +3117,36 @@ class AppState(context: Context) {
         }
     }
 
+    private fun homeCacheKeyRP290()=ratingsKey()+":"+interfaceLanguage
+    private suspend fun restoreHomeCacheRP290():Boolean {
+        if(kidsMode || easyModeRP79 || LiteEdition.enabled) return false
+        val key=homeCacheKeyRP290()
+        val rows=kotlinx.coroutines.withContext(Dispatchers.IO) {HomeCatalogCacheRP290.read(appContext,key)} ?: return false
+        if(key!=homeCacheKeyRP290() || kidsMode || easyModeRP79) return false
+        listOf(trending,movies,series,topRated).zip(rows).forEach {(target,items)->if(target.isEmpty()) target.replaceWith(items)}
+        return true
+    }
     suspend fun loadHome() = supervisorScope {
         if(easyModeRP79) {loadEasyHomeRP79();return@supervisorScope}
         if(kidsMode) return@supervisorScope
         val owner=ratingsKey();val language=interfaceLanguage
         fun current()=owner==ratingsKey() && language==interfaceLanguage
+        restoreHomeCacheRP290()
+        if(!current()) return@supervisorScope
         val a = async { runCatching { tmdb.trending() } }
         val b = async { runCatching { tmdb.popularMovies() } }
         val c = async { runCatching { tmdb.popularSeries() } }
         val d = async { runCatching { tmdb.topRatedMovies() } }
 
-        a.await().onSuccess { if(current()) trending.replaceWith(it) }
-        b.await().onSuccess { if(current()) movies.replaceWith(it) }
-        c.await().onSuccess { if(current()) series.replaceWith(it) }
-        d.await().onSuccess { if(current()) topRated.replaceWith(it) }
+        val results=listOf(a.await(),b.await(),c.await(),d.await())
+        listOf(trending,movies,series,topRated).zip(results).forEach {(target,result)->
+            result.onSuccess { if(current() && it.isNotEmpty()) target.replaceWith(it) }
+        }
+        if(current() && results.all {it.getOrNull()?.isNotEmpty()==true}) {
+            val snapshot=listOf(trending.toList(),movies.toList(),series.toList(),topRated.toList())
+            val key=homeCacheKeyRP290()
+            kotlinx.coroutines.withContext(Dispatchers.IO) {HomeCatalogCacheRP290.write(appContext,key,snapshot)}
+        }
     }
 
     suspend fun loadHomeExtras() {
@@ -4491,13 +4510,18 @@ class AppState(context: Context) {
             if(!valid()) return@run
             val bandwidth=if(adaptiveSource) androidx.media3.exoplayer.upstream.DefaultBandwidthMeter.getSingletonInstance(appContext).bitrateEstimate else 0L
             val seconds=(details?.takeIf {it.summary.cloudId==item.cloudId}?.runtimeMinutes ?: 0)*60
-            val chosen = preparedRP91?.request?.stream ?: rememberedRP16?.takeIf {it.url !in rejectedWarmRP92} ?: selectedStream?.takeIf {it in streams} ?: (if(LiteEdition.enabled) streams.minByOrNull {LitePlaybackPolicy.qualityRank(StreamOrdering.quality(it))} else StreamOrdering.best(streams,audioLanguage,bandwidth,seconds,sourceProviderOrderRP2(),secondaryAudioLanguageRP62,nativeSizeAscendingRP77,nativeSpanishOnlyRP77))
+            val devicePenalty:(StreamChoice)->Int=if(instant && selectedStream==null) {
+                val device=kotlinx.coroutines.withContext(Dispatchers.IO) {DevicePlaybackRP290.capture(appContext)}
+                device::penalty
+            } else { _ -> 0 }
+            if(!valid()) return@run
+            val chosen = preparedRP91?.request?.stream ?: rememberedRP16?.takeIf {it.url !in rejectedWarmRP92} ?: selectedStream?.takeIf {it in streams} ?: (if(LiteEdition.enabled) streams.minByOrNull {LitePlaybackPolicy.qualityRank(StreamOrdering.quality(it))} else StreamOrdering.best(streams,audioLanguage,bandwidth,seconds,sourceProviderOrderRP2(),secondaryAudioLanguageRP62,nativeSizeAscendingRP77,nativeSpanishOnlyRP77,devicePenalty))
                 ?: throw IllegalStateException(if(streamRepo.hasTorrentOnlyResults())
                     tr("Estos complementos solo devolvieron torrents. Se necesitan enlaces directos HTTP/HTTPS.","These add-ons only returned torrents. Direct HTTP/HTTPS links are required.")
                     else tr("No se encontraron enlaces reproducibles","No playable sources found"))
             val automaticFallback=(autoplayNextLink || familyFallback(chosen)) && watchParty==null
             val retryRows=if(automaticFallback) {
-                val ranked=StreamOrdering.fallbackCandidates(streams,audioLanguage,bandwidth,seconds,sourceProviderOrderRP2(),secondaryAudioLanguageRP62,nativeSizeAscendingRP77,nativeSpanishOnlyRP77)
+                val ranked=StreamOrdering.fallbackCandidates(streams,audioLanguage,bandwidth,seconds,sourceProviderOrderRP2(),secondaryAudioLanguageRP62,nativeSizeAscendingRP77,nativeSpanishOnlyRP77,devicePenalty)
                 val candidates=(when {
                     LiteEdition.enabled -> streams.sortedBy {LitePlaybackPolicy.qualityRank(StreamOrdering.quality(it))}
                     familyFallback(chosen) -> streams.filter {MandanguitaTracks.matches(it)}+(if(autoplayNextLink) ranked else emptyList())

@@ -86,7 +86,7 @@ internal fun NearbyCastRP267(request:PlayerRequest,player:ExoPlayer?,close:()->U
         message=tr("Conectando…","Connecting…")
         scope.launch {
             try {
-                val at=if(request.live) 0L else player?.currentPosition?.coerceAtLeast(0L) ?: 0L
+                val at=if(request.live) 0L else player?.currentPosition?.coerceAtLeast(0L) ?: request.resumeMs.coerceAtLeast(0L)
                 val sent=withTimeoutOrNull(30000L) {block(at);true} ?: false
                 ensureActive()
                 check(sent)
@@ -136,6 +136,13 @@ internal fun NearbyCastRP267(request:PlayerRequest,player:ExoPlayer?,close:()->U
                         val result=CompletableDeferred<Boolean>()
                         client.load(data.build()).setResultCallback {result.complete(it.status.isSuccess)}
                         check(result.await())
+                        val accepted=withTimeoutOrNull(8000L) {
+                            while(client.mediaInfo?.contentId!=stream.url ||
+                                client.playerState !in setOf(MediaStatus.PLAYER_STATE_PLAYING,MediaStatus.PLAYER_STATE_BUFFERING)) delay(200)
+                            true
+                        }==true
+                        if(!accepted && client.mediaInfo?.contentId==stream.url) client.stop()
+                        check(accepted)
                     }
                 }
             }

@@ -2366,6 +2366,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             val eligible=state.playerRequest?.playbackId==request.playbackId && state.watchParty==null &&
                 state.appForeground && !mini && !state.isPlaybackParked(request) && player.playWhenReady &&
                 playbackError==null && !advancingSource && state.sourceSelection==null
+            request.instantPlayTrace?.bufferState(android.os.SystemClock.elapsedRealtime(),eligible && player.playbackState==Player.STATE_BUFFERING)
             // Also inspect errors emitted before the listener was attached.
             val failure=player.playerError
             if(eligible && failure!=null && (silentFamilyPlayback || com.miflix.native2.player.SourceFallbackBudget.sourceFailure(failure.errorCode))) {
@@ -2453,6 +2454,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         val listener = object : Player.Listener {
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 if(state.playerRequest?.playbackId!=request.playbackId) return
+                request.instantPlayTrace?.recordError()
                 if(retry404RP144.offer(error,liveHttpStatusRP144(error))) return
                 if(sportsRecoveringRP137 || sportsExhaustedRP137 || sportsRetryPendingRP137) return
                 if(sportsRetryRP108.take(request.live,request.sportsRecordingRP72,request.liveProvider)) {

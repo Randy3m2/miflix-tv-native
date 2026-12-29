@@ -63,6 +63,7 @@ internal fun MobileLibraryRP276(state:AppState,destination:Screen,collections:Bo
     var sheet by remember {mutableStateOf("")}
     var editing by remember(owner) {mutableStateOf<String?>(null)}
     var removing by remember {mutableStateOf<MobileDownloadEntryRP134?>(null)}
+    var bulkRemove by remember(owner) {mutableStateOf<List<MobileDownloadEntryRP134>>(emptyList())}
 
     // Mi lista
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {state.configureReleaseAlertsRP164()}
@@ -88,6 +89,24 @@ internal fun MobileLibraryRP276(state:AppState,destination:Screen,collections:Bo
         } while(pending && isActive)
     }
 
+    val watched=files.orEmpty().filter {entry->
+        val key=if(entry.season>0) "${entry.item.cloudId}:s${entry.season}e${entry.episode}" else entry.item.cloudId
+        val progress=state.progress[key] ?: state.progress[entry.item.cloudId]?.takeIf {
+            entry.season==0 || (it.season==entry.season && it.episode==entry.episode)
+        }
+        entry.status==DownloadManager.STATUS_SUCCESSFUL && entry.uri!=null && (progress?.percent ?: 0.0)>=90
+    }
+    val freeBytes by produceState(0L,revision,downloads) {
+        if(downloads) value=withContext(Dispatchers.IO) {app.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS)?.usableSpace ?: 0L}
+    }
+    fun gb(bytes:Long)=String.format(java.util.Locale.US,"%.2f GB",bytes/1_000_000_000.0)
+    if(bulkRemove.isNotEmpty()) MobileSheetRP274(tr("Eliminar descargas vistas","Remove watched downloads"),{bulkRemove=emptyList()}) {
+        MobileNoteRP276(tr("Se eliminarán ${bulkRemove.size} archivos de este perfil.","${bulkRemove.size} files from this profile will be removed.")+" · "+gb(bulkRemove.sumOf {it.bytes.coerceAtLeast(0)}),Modifier.padding(horizontal=20.dp))
+        MobileSheetRowRP274(tr("Eliminar archivos","Delete files"),"trash") {
+            val chosen=bulkRemove;bulkRemove=emptyList()
+            state.launch {withContext(Dispatchers.IO) {chosen.forEach {MobileDownloadsRP134.remove(app,it.id,scope)}}}
+        }
+    }
     fun refresh() {state.launch {state.refreshFavoritesRP164();retry++}}
     when(sheet) {
         "more"->MobileSheetRP274(tr("Mi lista","My list"),{sheet=""}) {
@@ -140,7 +159,17 @@ internal fun MobileLibraryRP276(state:AppState,destination:Screen,collections:Bo
                 }
             }
             when {
-                downloads->downloadsRP276(state,files,app,scope,margin,if(split) 2 else 1) {removing=it}
+                downloads->{
+                    item("storage-rp290") {
+                        Column(Modifier.fillMaxWidth().padding(horizontal=margin,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                            Text(tr("Almacenamiento","Storage"),color=Color.White,fontSize=18.sp,fontWeight=FontWeight.SemiBold)
+                            Text(tr("Descargas de este perfil","This profile’s downloads")+" · "+gb(files.orEmpty().sumOf {it.bytes.coerceAtLeast(0)}),color=MobileLookRP274.soft,fontSize=14.sp)
+                            Text(tr("Espacio disponible","Free space")+" · "+gb(freeBytes),color=MobileLookRP274.soft,fontSize=14.sp)
+                            if(watched.isNotEmpty()) MobilePillRP274(tr("Eliminar vistas","Remove watched")+" (${watched.size})",Modifier.fillMaxWidth(),"trash",primary=false) {bulkRemove=watched.toList()}
+                        }
+                    }
+                    downloadsRP276(state,files,app,scope,margin,if(split) 2 else 1) {removing=it}
+                }
                 collections->collectionsRP276(state,margin,if(tablet) 160.dp else 118.dp) {editing=it;sheet="collections"}
                 else->{
                     if(!tablet) item("list-actions") {

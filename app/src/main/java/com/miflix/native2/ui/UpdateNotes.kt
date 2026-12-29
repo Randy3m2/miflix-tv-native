@@ -628,6 +628,8 @@ internal object UpdateNotes {
             "Choose Load more at the end of the Series or Movies row. Press Right or OK to see the next titles."
     )
     val changes=if(mobileReleaseRP135) listOf(
+        "RP290: Selección compatible con el dispositivo, salud de reproducción, almacenamiento y caché de inicio." to
+            "RP290: device-aware playback, playback health, storage controls and cached Home.",
         "RP289: Inicio más rápido, carrusel, información de actores y reproducción prioritaria de descargas; ajustes simplificados." to
             "RP289: faster startup, featured carousel, actor information and downloaded-file playback priority; simplified settings.",
         "RP288: Animaciones de navegación, barra flotante, botones, paneles y portadas en teléfonos y tabletas." to

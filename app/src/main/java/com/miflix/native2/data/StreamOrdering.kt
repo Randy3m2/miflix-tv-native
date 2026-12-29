@@ -34,10 +34,10 @@ internal object StreamOrdering {
     private fun hasAudioRP62(stream:StreamChoice,language:String)=StreamLanguagePriority.hasAudio(
         stream.audioLanguages.joinToString(" "),"${stream.name}\n${stream.title}\n${stream.filename}",language)
     /** Provider-neutral automatic selection: language precedes resolution, size and add-on order. */
-    fun best(streams: List<StreamChoice>,preferredAudio: String = "",bandwidthBps: Long=0,durationSeconds: Int=0,providerOrder:List<String> = emptyList(),secondaryAudio:String = "",nativeSizeAscending:Boolean=false,nativeSpanishOnly:Boolean=false): StreamChoice? =
-        sorted(streams,preferredAudio,bandwidthBps,durationSeconds,providerOrder,secondaryAudio,nativeSizeAscending,nativeSpanishOnly).firstOrNull()
-    fun fallbackCandidates(streams: List<StreamChoice>,preferredAudio: String,bandwidthBps: Long=0,durationSeconds: Int=0,providerOrder:List<String> = emptyList(),secondaryAudio:String = "",nativeSizeAscending:Boolean=false,nativeSpanishOnly:Boolean=false): List<StreamChoice> {
-        val rows=sorted(streams,preferredAudio,bandwidthBps,durationSeconds,providerOrder,secondaryAudio,nativeSizeAscending,nativeSpanishOnly)
+    fun best(streams: List<StreamChoice>,preferredAudio: String = "",bandwidthBps: Long=0,durationSeconds: Int=0,providerOrder:List<String> = emptyList(),secondaryAudio:String = "",nativeSizeAscending:Boolean=false,nativeSpanishOnly:Boolean=false,devicePenalty:(StreamChoice)->Int={0}): StreamChoice? =
+        sorted(streams,preferredAudio,bandwidthBps,durationSeconds,providerOrder,secondaryAudio,nativeSizeAscending,nativeSpanishOnly,devicePenalty).firstOrNull()
+    fun fallbackCandidates(streams: List<StreamChoice>,preferredAudio: String,bandwidthBps: Long=0,durationSeconds: Int=0,providerOrder:List<String> = emptyList(),secondaryAudio:String = "",nativeSizeAscending:Boolean=false,nativeSpanishOnly:Boolean=false,devicePenalty:(StreamChoice)->Int={0}): List<StreamChoice> {
+        val rows=sorted(streams,preferredAudio,bandwidthBps,durationSeconds,providerOrder,secondaryAudio,nativeSizeAscending,nativeSpanishOnly,devicePenalty)
         if(secondaryAudio.isNotBlank()) {
             // Exhaust primary-language sources before secondary, then unknown releases.
             val primary=rows.filter {hasAudioRP62(it,preferredAudio)}.distinctBy {it.url}
@@ -53,11 +53,11 @@ internal object StreamOrdering {
         return (spanish+english+unknown).distinctBy {it.url}
     }
     private data class Ranked(
-        val stream: StreamChoice, val language: Int, val region: Int, val provider: Int,
+        val stream: StreamChoice, val language: Int, val region: Int, val device: Int, val provider: Int,
         val overBudget: Boolean, val excessRate: Long, val quality: Int, val size: Long
     )
 
-    fun sorted(streams: List<StreamChoice>, preferredAudio: String = "",bandwidthBps: Long=0,durationSeconds: Int=0,providerOrder:List<String> = emptyList(),secondaryAudio:String = "",nativeSizeAscending:Boolean=false,nativeSpanishOnly:Boolean=false): List<StreamChoice> {
+    fun sorted(streams: List<StreamChoice>, preferredAudio: String = "",bandwidthBps: Long=0,durationSeconds: Int=0,providerOrder:List<String> = emptyList(),secondaryAudio:String = "",nativeSizeAscending:Boolean=false,nativeSpanishOnly:Boolean=false,devicePenalty:(StreamChoice)->Int={0}): List<StreamChoice> {
         val spanish = StreamLanguagePriority.prefersSpanish(preferredAudio)
         val english = StreamLanguagePriority.prefersEnglish(preferredAudio)
         val preferredOther = preferredAudio.isNotBlank() && !spanish && !english
@@ -86,10 +86,10 @@ internal object StreamOrdering {
                 val bytes = bytes(row)
                 val rate = if (bandwidthBps > 0) AdaptiveSourcePolicy.rate(bytes, durationSeconds, quality) else 0L
                 val over = bandwidthBps > 0 && !AdaptiveSourcePolicy.fits(rate, bandwidthBps)
-                Ranked(row, language, region, provider, over, if (over) rate else 0L, quality,
+                Ranked(row, language, region, devicePenalty(row), provider, over, if (over) rate else 0L, quality,
                     NativeVodPolicyRP77.sizeKey(bytes, nativeSizeAscending && nativeRP77(row)))
             }
-            .sortedWith(compareBy<Ranked> { it.language }.thenBy { it.region }.thenBy { it.provider }
+            .sortedWith(compareBy<Ranked> { it.language }.thenBy { it.region }.thenBy { it.device }.thenBy { it.provider }
                 .thenBy { it.overBudget }.thenBy { it.excessRate }.thenByDescending { it.quality }
                 .thenByDescending { it.size })
             .map { it.stream }

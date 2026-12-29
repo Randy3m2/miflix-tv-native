@@ -29,7 +29,8 @@ internal data class Receiver267(val kind:String,val name:String,val endpoint:URL
             call("Play","<Speed>1</Speed>")
             if(at>1000) {
                 val time=String.format(Locale.US,"%02d:%02d:%02d",at/3600000,at/60000%60,at/1000%60)
-                runCatching {call("Seek","<Unit>REL_TIME</Unit><Target>$time</Target>")}
+                try {call("Seek","<Unit>REL_TIME</Unit><Target>$time</Target>")}
+                catch(e:Exception) {runCatching {call("Stop","")};throw e}
             }
         }
         Unit

@@ -50,6 +50,18 @@ class InstantPlayTraceRP287(private val startedAt:Long) {
     private var frame:Long?=null
     private var retries=0
     private var warmed=false
+    private var bufferingSince:Long?=null
+    private var bufferingEvents=0
+    private var bufferingMs=0L
+    private var playbackErrors=0
+    data class Health(val events:Int,val bufferingMs:Long,val errors:Int)
+    @Synchronized fun bufferState(now:Long,buffering:Boolean) {
+        if(frame==null) return
+        if(buffering && bufferingSince==null) {bufferingEvents++;bufferingSince=now}
+        else if(!buffering) {bufferingSince?.let {bufferingMs+=(now-it).coerceAtLeast(0)};bufferingSince=null}
+    }
+    @Synchronized fun recordError() {playbackErrors++}
+    @Synchronized fun health(now:Long)=Health(bufferingEvents,bufferingMs+(bufferingSince?.let {(now-it).coerceAtLeast(0)} ?: 0L),playbackErrors)
     @Synchronized fun sourcesReady(now:Long) {if(sources==null) sources=now.coerceAtLeast(startedAt)}
     @Synchronized fun linkReady(now:Long,warm:Boolean) {if(prepared==null) {prepared=now.coerceAtLeast(sources ?: startedAt);warmed=warm}}
     @Synchronized fun playerReady(now:Long) {if(ready==null) ready=now.coerceAtLeast(startedAt)}

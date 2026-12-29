@@ -58,8 +58,12 @@ fun PlaybackInfoDialog(player: ExoPlayer, request: PlayerRequest, close: () -> U
     var audio by remember { mutableStateOf<Format?>(player.audioFormat) }
     var buffer by remember { mutableStateOf(0L) }
     var subtitle by remember {mutableStateOf<Format?>(null)}
+    var health by remember {mutableStateOf(request.instantPlayTrace?.health(android.os.SystemClock.elapsedRealtime()))}
+    var dropped by remember {mutableIntStateOf(0)}
     LaunchedEffect(player) { while(true) {
         video=player.videoFormat;audio=player.audioFormat;buffer=player.totalBufferedDuration
+        health=request.instantPlayTrace?.health(android.os.SystemClock.elapsedRealtime())
+        dropped=player.videoDecoderCounters?.let {it.ensureUpdated();it.droppedBufferCount} ?: 0
         subtitle=player.currentTracks.groups.filter {it.type==C.TRACK_TYPE_TEXT}.firstNotNullOfOrNull {group ->
             (0 until group.length).firstOrNull {group.isTrackSelected(it)}?.let {group.getTrackFormat(it)}
         }
@@ -81,6 +85,11 @@ fun PlaybackInfoDialog(player: ExoPlayer, request: PlayerRequest, close: () -> U
             tr("Reintentos","Retries") to it.retries.toString(),
             tr("Precarga","Preloaded") to if(it.warmed) tr("Sí","Yes") else tr("No","No"))
     }.orEmpty()
+    val healthFacts=listOf(tr("Fotogramas descartados","Dropped frames") to dropped.toString())+health?.let {
+        listOf(tr("Pausas de búfer","Rebuffer events") to it.events.toString(),
+            tr("Tiempo en búfer","Rebuffer time") to elapsed(it.bufferingMs),
+            tr("Errores de reproducción","Playback errors") to it.errors.toString())
+    }.orEmpty()
     if(LocalMobileBrunioRP133.current) {
         MobilePanelRP279(tr("Información de reproducción","Playback information"),close) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom=18.dp)) {
@@ -89,6 +98,7 @@ fun PlaybackInfoDialog(player: ExoPlayer, request: PlayerRequest, close: () -> U
                     tr("Tamaño del archivo","File Size") to (request.stream.videoSize.takeIf {it>0}?.let {String.format(Locale.US,"%.2f GiB",it/1073741824.0)} ?: tr("No informado","Not reported")),
                     tr("Motor de reproducción","Playback engine") to "Media3 · ExoPlayer",tr("Búfer","Buffer") to String.format(Locale.US,"%.1f s",buffer/1000.0)))
                 if(startupFacts.isNotEmpty()) {MobileGroupRP279("Instant Play");MobileFactsRP279(startupFacts)}
+                MobileGroupRP279(tr("Estabilidad","Playback health"));MobileFactsRP279(healthFacts)
                 Spacer(Modifier.height(14.dp))
                 Column(Modifier.padding(horizontal=20.dp)) {
                     Text(tr("Nombre del archivo","File name"),color=MobileLookRP274.soft,fontSize=13.sp)
@@ -131,6 +141,8 @@ fun PlaybackInfoDialog(player: ExoPlayer, request: PlayerRequest, close: () -> U
                         item {Text("INSTANT PLAY",color=Muted,fontSize=12.sp)}
                         items(startupFacts) {(label,value)->InfoLine(label,value)}
                     }
+                    item {Text(tr("ESTABILIDAD","PLAYBACK HEALTH"),color=Muted,fontSize=12.sp)}
+                    items(healthFacts) {(label,value)->InfoLine(label,value)}
                     item {Text("VIDEO",color=Muted,fontSize=12.sp)}
                     item {Row(horizontalArrangement=Arrangement.spacedBy(26.dp)) {
                         Box(Modifier.weight(1f)) {InfoLine(tr("Códec","Codec"),listOfNotNull(video?.sampleMimeType,video?.codecs).joinToString(" · ").ifBlank {"—"})}

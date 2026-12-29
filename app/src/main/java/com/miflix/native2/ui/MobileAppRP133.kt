@@ -39,17 +39,17 @@ internal fun MobileAppRP133(state:AppState,destination:Screen) {
     CompositionLocalProvider(LocalTextStyle provides textStyleRP274) {
     Box(Modifier.fillMaxSize().themePageRP186(mobile=true)) {
         if(destination==Screen.HOME) MobileHomeRP133(state) {remoteRP167=true}
+        else if(destination==Screen.DETAILS) MobileDetailsRP133(state)
         else Column(Modifier.fillMaxSize().safeDrawingPadding().padding(bottom=if(dockRP274) MobileLookRP274.dockSpace else 0.dp)) {
-            if(chromeRP274 && destination!=Screen.DETAILS) {
+            if(chromeRP274) {
                 MobileTopBarRP274(state,back=if(destination in primary) null else ({state.screen=if(destination==Screen.PLATFORM_DETAIL) state.platformReturnScreen else Screen.HOME})) {remoteRP167=true}
                 if(!state.kidsMode && destination in listOf(Screen.MY_LIST,Screen.DOWNLOADS)) MobileLibraryTabsRP274(state,destination)
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when(destination) {
                     Screen.CALENDAR->MobileCalendarRP133(state)
-                    Screen.HOME->Unit // Drawn edge to edge above.
+                    Screen.HOME,Screen.DETAILS->Unit // Drawn edge to edge above.
                     Screen.SEARCH->MobileSearchRP133(state)
-                    Screen.DETAILS->MobileDetailsRP133(state)
                     Screen.LIVE_TV,Screen.LIDOM->MobileLiveRP133(state,initial=if(destination==Screen.LIDOM) "LIDOM" else "TV")
                     Screen.FRIENDS,Screen.WATCH_PARTY->MobileFriendsRP133(state)
                     Screen.DOWNLOADS->MobileDownloadsScreenRP134(state)
@@ -73,7 +73,7 @@ internal fun MobileAppRP133(state:AppState,destination:Screen) {
             }
         }
         if(dockRP274) {
-            if(destination==Screen.HOME) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(96.dp).background(Brush.verticalGradient(listOf(Color.Transparent,Color.Black.copy(alpha=.85f)))))
+            if(destination==Screen.HOME || destination==Screen.DETAILS) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(96.dp).background(Brush.verticalGradient(listOf(Color.Transparent,Color.Black.copy(alpha=.85f)))))
             MobileDockRP274(MobileDockPolicyRP274.screens(state.kidsMode,state.easyModeRP79),MobileDockPolicyRP274.active(destination,state.detailsReturnScreen),
                 Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom+WindowInsetsSides.Horizontal)).padding(bottom=10.dp)) {screen->
                 if(screen==Screen.HOME) state.mobileHomeEntryRP162++

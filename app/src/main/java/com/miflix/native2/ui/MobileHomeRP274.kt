@@ -51,22 +51,27 @@ internal object MobileHomeFormatRP274 {
         .filter {it.isNotBlank()}.joinToString("  ·  ")
 }
 
-/** The same choice as Play on the details page, after loading the season being resumed. */
+/** The same choice as Play on the details page. */
 internal suspend fun playFromHomeRP274(state:AppState,item:MediaSummary) {
     state.open(item)
-    fun current()=state.selected?.cloudId==item.cloudId && state.screen==Screen.DETAILS && state.details!=null && !state.selectedUpcoming
-    if(!current()) return
+    if(state.details!=null) playSelectedRP275(state,item)
+}
+
+/** Movie, or the episode being resumed. A saved episode in another season resumes directly, as on TV. */
+internal suspend fun playSelectedRP275(state:AppState,item:MediaSummary) {
+    if(state.selected?.cloudId!=item.cloudId || state.screen!=Screen.DETAILS || state.selectedUpcoming) return
     if(item.type!="series") {state.playMovie();return}
     val resume=state.progress[item.cloudId]
     val season=resume?.season?.takeIf {it>0} ?: 1
     val episode=resume?.episode?.takeIf {it>0} ?: 1
-    fun find()=state.episodes.firstOrNull {it.season==season && it.episode==episode}
-    if(find()==null && season!=state.currentSeason) {state.loadSeason(season);if(!current()) return}
-    find()?.let {state.playEpisode(it)} ?: state.playSeriesFromStart()
+    val listed=state.episodes.firstOrNull {it.season==season && it.episode==episode}
+    if(listed!=null) state.playEpisode(listed)
+    else if((resume?.episode ?: 0)>0) state.resumeSeries()
+    else state.playSeriesFromStart()
 }
 
-private suspend fun openTrailerRP274(state:AppState,context:android.content.Context,item:MediaSummary) {
-    val trailer=state.tmdb.previewTrailers(item).firstOrNull()
+internal suspend fun openTrailerRP274(state:AppState,context:android.content.Context,item:MediaSummary) {
+    val trailer=state.details?.takeIf {state.selected?.cloudId==item.cloudId}?.trailers?.firstOrNull() ?: state.tmdb.previewTrailers(item).firstOrNull()
     if(trailer==null) {state.error=tr("No hay un tráiler disponible para este contenido.","No trailer is available for this title.");return}
     runCatching {context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(trailer.watchUrl)))}
         .onFailure {state.error=tr("No se pudo abrir el tráiler.","Unable to open the trailer.")}
@@ -75,6 +80,8 @@ private suspend fun openTrailerRP274(state:AppState,context:android.content.Cont
 /** Ambient color: a tiny decode stretched over the page. Works on every supported Android version. */
 @Composable
 internal fun MobileAmbientRP274(artwork:String?) {
+    // A Theme Studio theme draws its own background behind the page.
+    if(ThemeRuntimeRP177.id.isNotBlank()) return
     val context=LocalContext.current
     Box(Modifier.fillMaxSize().background(MobileLookRP274.ground)) {
         if(artwork!=null) AsyncImage(remember(artwork) {ImageRequest.Builder(context).data(artwork).size(16,24).build()},null,
@@ -153,7 +160,7 @@ private fun MobilePosterRP274(state:AppState,item:MediaSummary,width:Dp,rank:Int
 }
 
 @Composable
-private fun MobileProgressRP274(percent:Double,modifier:Modifier=Modifier) {
+internal fun MobileProgressRP274(percent:Double,modifier:Modifier=Modifier) {
     Box(modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(Color.White.copy(alpha=.26f))) {
         Box(Modifier.fillMaxWidth((percent/100).toFloat().coerceIn(0f,1f)).fillMaxHeight().background(MobileLookRP274.progress))
     }

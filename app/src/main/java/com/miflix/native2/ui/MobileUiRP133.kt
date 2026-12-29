@@ -138,11 +138,3 @@ internal fun MobilePosterRP133(state:AppState,item:MediaSummary,modifier:Modifie
         Text(item.title,color=Color.White,fontSize=12.sp,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(top=5.dp))
     }
 }
-
-@Composable
-internal fun MobileDetailActionRP140(icon:String,label:String,selected:Boolean=false,click:()->Unit) {
-    Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(5.dp)) {
-        MobileIconButtonRP133(icon,label,selected=selected,click=click)
-        Text(label,color=Color.White,fontSize=11.sp,maxLines=1)
-    }
-}

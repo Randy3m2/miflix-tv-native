@@ -7,13 +7,16 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
@@ -31,9 +34,12 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.Text
 import com.miflix.native2.R
 import kotlinx.coroutines.coroutineScope
@@ -99,6 +105,13 @@ private val mobileGlyphsRP274=mapOf(
     "check" to "M5 12.5L9.5 17L19 7.5",
     "trailer" to "M4 5.5H20V18.5H4ZM10.5 9.5L14.5 12L10.5 14.5Z",
     "tune" to "M4 7H13M17 7H20M4 17H7M11 17H20M15 9.5A2.5 2.5 0 1 0 15 4.5A2.5 2.5 0 0 0 15 9.5ZM9 19.5A2.5 2.5 0 1 0 9 14.5A2.5 2.5 0 0 0 9 19.5Z",
+    "download" to "M12 4V15M7 10.5L12 15.5L17 10.5M5 20H19",
+    "share" to "M12 15V3.5M8 7.5L12 3.5L16 7.5M7.5 11H5V20.5H19V11H16.5",
+    "more" to "M5.5 12H5.51M12 12H12.01M18.5 12H18.51",
+    "link" to "M10 14L14 10M11 7L13 5A4.2 4.2 0 0 1 19 11L17 13M13 17L11 19A4.2 4.2 0 0 1 5 13L7 11",
+    "star" to "M12 3.5L14.6 9L20.5 9.7L16.1 13.8L17.3 19.7L12 16.8L6.7 19.7L7.9 13.8L3.5 9.7L9.4 9Z",
+    "caret" to "M7 10L12 15L17 10",
+    "close" to "M6 6L18 18M18 6L6 18",
     "play" to "M7 4.5V19.5L20 12Z",
 )
 
@@ -108,7 +121,7 @@ internal fun MobileGlyphRP274(name:String,modifier:Modifier=Modifier,tint:Color=
     Canvas(modifier.size(size)) {
         scale(this.size.minDimension/24f,pivot=Offset.Zero) {
             if(filled) drawPath(path,tint)
-            drawPath(path,tint,style=Stroke(1.6f,cap=StrokeCap.Round,join=StrokeJoin.Round))
+            drawPath(path,tint,style=Stroke(if(name=="more") 2.8f else 1.6f,cap=StrokeCap.Round,join=StrokeJoin.Round))
         }
     }
 }
@@ -123,10 +136,10 @@ internal fun MobileGlyphButtonRP274(icon:String,label:String,modifier:Modifier=M
 }
 
 @Composable
-internal fun MobilePillRP274(label:String,modifier:Modifier=Modifier,icon:String?=null,primary:Boolean=true,click:()->Unit) {
+internal fun MobilePillRP274(label:String,modifier:Modifier=Modifier,icon:String?=null,primary:Boolean=true,enabled:Boolean=true,click:()->Unit) {
     val tint=if(primary) MobileLookRP274.dark else Color.White
-    Row(modifier.heightIn(min=50.dp).clip(CircleShape).background(if(primary) Color.White else MobileLookRP274.glass)
-        .clickable(role=Role.Button,onClick=click).padding(horizontal=22.dp,vertical=12.dp),
+    Row(modifier.alpha(if(enabled) 1f else .5f).heightIn(min=50.dp).clip(CircleShape).background(if(primary) Color.White else MobileLookRP274.glass)
+        .clickable(enabled=enabled,role=Role.Button,onClick=click).padding(horizontal=22.dp,vertical=12.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp,Alignment.CenterHorizontally)) {
         if(icon!=null) MobileGlyphRP274(icon,tint=tint,filled=icon=="play",size=if(icon=="play") 14.dp else 18.dp)
         Text(label,color=tint,fontSize=16.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.01).em,maxLines=1,overflow=TextOverflow.Ellipsis)
@@ -134,9 +147,9 @@ internal fun MobilePillRP274(label:String,modifier:Modifier=Modifier,icon:String
 }
 
 @Composable
-internal fun MobileTextTabRP274(label:String,selected:Boolean,click:()->Unit) {
+internal fun MobileTextTabRP274(label:String,selected:Boolean,size:TextUnit=16.sp,click:()->Unit) {
     Box(Modifier.heightIn(min=44.dp).selectable(selected=selected,role=Role.Tab,onClick=click),contentAlignment=Alignment.Center) {
-        Text(label,color=if(selected) Color.White else Color.White.copy(alpha=.62f),fontSize=16.sp,fontWeight=FontWeight.Medium,letterSpacing=(-.01).em,maxLines=1)
+        Text(label,color=if(selected) Color.White else Color.White.copy(alpha=.62f),fontSize=size,fontWeight=if(size>16.sp) FontWeight.SemiBold else FontWeight.Medium,letterSpacing=(-.01).em,maxLines=1)
     }
 }
 
@@ -146,6 +159,32 @@ internal fun Modifier.mobileFadeRP274(vararg stops:Pair<Float,Color>)=
         drawContent()
         drawRect(Brush.verticalGradient(*stops),blendMode=BlendMode.DstIn)
     }
+
+/** Compact bottom sheet: only as tall as its options. */
+@Composable
+internal fun MobileSheetRP274(title:String,close:()->Unit,content:@Composable ColumnScope.()->Unit) {
+    Dialog(close,properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.6f)).pointerInput(close) {detectTapGestures {close()}},contentAlignment=Alignment.BottomCenter) {
+            Column(Modifier.widthIn(max=560.dp).fillMaxWidth().heightIn(max=maxHeight*.8f).clip(RoundedCornerShape(topStart=28.dp,topEnd=28.dp)).background(Color(0xFF161619))
+                .pointerInput(Unit) {detectTapGestures {}}.navigationBarsPadding()) {
+                Row(Modifier.fillMaxWidth().padding(start=20.dp,end=9.dp,top=12.dp,bottom=4.dp),verticalAlignment=Alignment.CenterVertically) {
+                    Text(title,color=Color.White,fontSize=18.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.02).em,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f).semantics {heading()})
+                    MobileGlyphButtonRP274("close",tr("Cerrar","Close"),click=close)
+                }
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom=16.dp),content=content)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun MobileSheetRowRP274(label:String,icon:String?=null,value:String?=null,click:()->Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min=54.dp).clickable(role=Role.Button,onClick=click).padding(horizontal=20.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
+        if(icon!=null) MobileGlyphRP274(icon,filled=icon=="play") else Spacer(Modifier.size(22.dp))
+        Text(label,color=Color.White,fontSize=16.sp,fontWeight=FontWeight.Medium,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f))
+        if(value!=null) Text(value,color=MobileLookRP274.soft,fontSize=14.sp,maxLines=1)
+    }
+}
 
 @Composable
 internal fun MobileTopBarRP274(state:AppState,back:(()->Unit)?=null,remote:()->Unit) {

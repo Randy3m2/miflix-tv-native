@@ -21,7 +21,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.tv.material3.Text
-import coil3.compose.AsyncImage
 import com.miflix.native2.data.MobileHomeCatalogRP263
 import com.miflix.native2.data.MobileShelfRP263
 import com.miflix.native2.model.*
@@ -224,99 +223,6 @@ internal fun MobileSearchRP133(state:AppState) {
         LazyVerticalGrid(GridCells.Adaptive(110.dp),Modifier.weight(1f),contentPadding=PaddingValues(16.dp),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
             gridItems(visible,key={it.cloudId}) {MobilePosterRP133(state,it,Modifier.fillMaxWidth())}
         }
-    }
-}
-
-@Composable
-internal fun MobileDetailsRP133(state:AppState) {
-    val item=state.selected ?: return
-    val detail=state.details
-    var rateOpenRP164 by remember(item.cloudId) {mutableStateOf(false)}
-    if(rateOpenRP164) MobileRatingRP164(state,item) {rateOpenRP164=false}
-    val absolute=com.miflix.native2.data.AbsoluteEpisodeRP102.enabled(item.id)
-    val context=LocalContext.current
-    var friends by remember(item.cloudId) {mutableStateOf<List<com.miflix.native2.data.SocialPerson>>(emptyList())}
-    var addCollectionRP204 by remember(item.cloudId) {mutableStateOf(false)}
-    if(addCollectionRP204) MobileCollectionsRP204(state,adding=item) {addCollectionRP204=false}
-    var friendsOpen by remember {mutableStateOf(false)}
-    var episodeMenu by remember {mutableStateOf<EpisodeSummary?>(null)}
-    var castPersonRP141 by remember(item.cloudId) {mutableStateOf<CastMember?>(null)}
-    castPersonRP141?.let {person->MobileFilmographyRP141(state,person) {castPersonRP141=null}}
-    LaunchedEffect(item.cloudId,state.watchedFriendsOwnerRP93) {friends=runCatching {state.friendsWhoWatchedRP93(item.cloudId)}.getOrDefault(emptyList())}
-    val warmup=state.detailsWarmupKeyRP90(item)
-    LaunchedEffect(warmup) {if(warmup!=null) state.prefetchDetailsRP90(item,warmup)}
-    if(friendsOpen) MobileSheetRP133(tr("Amigos que ya la vieron","Friends who watched"),{friendsOpen=false}) {
-        LazyColumn {items(friends,key={it.id}) {person->Row(Modifier.padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-            ProfileAvatar(Profile(person.id,person.nickname,person.avatar),Modifier.size(42.dp));Text(person.nickname,color=Color.White)
-        }}}
-    }
-    episodeMenu?.let {ep->MobileSheetRP133(ep.title,{episodeMenu=null}) {
-        MobileButtonRP133(tr("Reproducir","Play"),"play",Modifier.fillMaxWidth()) {episodeMenu=null;state.launch {state.playEpisode(ep)}}
-        MobileButtonRP133(tr("Elegir fuente","Choose source"),"link",Modifier.fillMaxWidth()) {episodeMenu=null;state.launch {state.chooseEpisodeSources(ep)}}
-        MobileButtonRP133(tr("Marcar visto","Mark watched"),"check",Modifier.fillMaxWidth()) {state.markWatched(item,ep.season,ep.episode);episodeMenu=null}
-    }}
-    LazyColumn(contentPadding=PaddingValues(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
-        item("art") {Box(Modifier.fillMaxWidth().height(330.dp)) {
-            AsyncImage(item.backdrop ?: item.poster,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color(0xFF080A0F)))))
-            MobileIconButtonRP133("back",tr("Volver","Back"),Modifier.align(Alignment.TopStart).padding(16.dp)) {state.screen=state.detailsReturnScreen}
-            if(friends.isNotEmpty()) MobileButtonRP133(friends.size.toString()+" "+tr("ya la vieron","watched"),"friends",Modifier.align(Alignment.TopEnd).padding(16.dp)) {friendsOpen=true}
-            Text(item.title,color=Color.White,fontSize=32.sp,lineHeight=36.sp,fontWeight=FontWeight.Bold,modifier=Modifier.align(Alignment.BottomStart).padding(horizontal=16.dp),maxLines=3)
-        }}
-        item("about") {Column(Modifier.padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            Text(listOf(item.year,"★ "+String.format("%.1f",item.rating),detail?.runtimeText.orEmpty()).filter {it.isNotBlank()}.joinToString(" · "),color=Muted,fontSize=13.sp)
-            Text(item.overview,color=Color.White,fontSize=15.sp,lineHeight=22.sp)
-            val resume=state.progress[item.cloudId]
-            if(item.type=="series" && (resume?.episode ?: 0)>0) Text(tr("Te quedaste en el episodio ","You left off at episode ")+resume?.episode,color=MobileTintRP133,fontSize=13.sp)
-            MobileButtonRP133(tr("Reproducir","Play"),"play",Modifier.fillMaxWidth(),selected=true,enabled=!state.selectedUpcoming) {state.launch {
-                if(item.type=="series") state.episodes.firstOrNull {it.season==(resume?.season ?: 1) && it.episode==(resume?.episode ?: 1)}?.let {state.playEpisode(it)} ?: state.playSeriesFromStart() else state.playMovie()
-            }}
-            MobileButtonRP133(tr("Añadir a colección personalizada","Add to custom collection"),"list",Modifier.fillMaxWidth()) {addCollectionRP204=true}
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
-                MobileDetailActionRP140(if(item.cloudId in state.favorites) "check" else "plus",tr("Mi lista","My list"),selected=item.cloudId in state.favorites) {state.toggleFavorite(item)}
-                MobileDetailActionRP140("share",tr("Compartir","Share")) {shareMobileRP140(context,item,detail?.imdbId)}
-                MobileDetailActionRP140("play",tr("Tráiler","Trailer")) {state.launch {
-                    val trailer=detail?.trailers?.firstOrNull() ?: state.tmdb.previewTrailers(item).firstOrNull()
-                    if(trailer==null) state.error=tr("No hay un tráiler disponible para este contenido.","No trailer is available for this title.")
-                    else runCatching {context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(trailer.watchUrl)))}.onFailure {state.error=tr("No se pudo abrir el tráiler.","Unable to open the trailer.")}
-                }}
-                if(!state.kidsMode && !state.easyModeRP79) MobileDetailActionRP140("friends","Party") {state.launch {if(state.createWatchParty(true)!=null) state.screen=Screen.WATCH_PARTY}}
-                if(!state.easyModeRP79) MobileDetailActionRP140("link",tr("Fuentes","Sources")) {state.launch {if(item.type=="series") state.episodes.firstOrNull()?.let {state.chooseEpisodeSources(it)} else state.chooseCurrentSources()}}
-            }
-        }}
-        if(!state.kidsMode) item("rate_rp164") {MobileButtonRP133(tr("Puntuar","Rate")+(state.ratings[item.cloudId]?.let {" · ★ $it/10"} ?: ""),"star",Modifier.fillMaxWidth().padding(horizontal=16.dp)) {rateOpenRP164=true}}
-        if(!state.kidsMode) item("download") {
-            Column(Modifier.padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                MobileButtonRP133(if(item.type=="series") tr("Descargar temporada seleccionada","Download selected season") else tr("Descargar película","Download movie"),"download",Modifier.fillMaxWidth(),enabled=!state.mobileDownloadBusyRP134 && !state.selectedUpcoming) {
-                    state.launch {if(item.type=="series") state.downloadMobileSeasonRP134() else state.downloadMobileItemRP134(item)}
-                }
-                if(state.mobileDownloadStatusRP134.isNotBlank()) Text(state.mobileDownloadStatusRP134,color=Muted,fontSize=12.sp)
-            }
-        }
-        if(item.type=="series") {
-            item("seasons") {LazyRow(contentPadding=PaddingValues(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                if(absolute) item {Text(tr("Serie completa","Complete series"),color=Color.White,fontSize=18.sp)} else items((1..(detail?.seasonCount ?: 1).coerceAtLeast(1)).toList()) {season->MobileButtonRP133(tr("Temporada ","Season ")+season,selected=season==state.currentSeason) {state.launch {state.loadSeason(season)}}}
-            }}
-            item("episodes") {LazyRow(contentPadding=PaddingValues(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                items(state.episodes,key={"${it.season}:${it.episode}"}) {ep->Column(Modifier.width(245.dp).combinedClickable(onClick={state.launch {state.playEpisode(ep)}},onLongClick={episodeMenu=ep})) {
-                    Box(Modifier.fillMaxWidth().aspectRatio(16f/9f).clip(RoundedCornerShape(12.dp)).background(MobilePanelRP133)) {
-                        AsyncImage(ep.still,ep.title,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
-                        if(state.episodeWatched(item,ep)) Box(Modifier.align(Alignment.TopEnd).padding(8.dp).background(MobileTintRP133,RoundedCornerShape(20.dp)).padding(4.dp)) {MobileIconRP133("check",Modifier.size(18.dp))}
-                    }
-                    Text("${ep.absoluteEpisodeRP102.takeIf {it>0} ?: ep.displayEpisode}. ${ep.title}",color=Color.White,fontSize=14.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=7.dp),maxLines=2)
-                    Text(ep.overview,color=Muted,fontSize=12.sp,maxLines=3,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(top=4.dp))
-                }}
-            }}
-        }
-        if(!detail?.cast.isNullOrEmpty()) item("cast") {Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            Text(tr("Reparto","Cast"),color=Color.White,fontSize=19.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(horizontal=16.dp))
-            LazyRow(contentPadding=PaddingValues(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                items(detail?.cast.orEmpty(),key={it.name+it.id}) {person->Column(Modifier.width(92.dp).clickable(enabled=person.id>0) {castPersonRP141=person}) {
-                    AsyncImage(person.profile,person.name,Modifier.size(80.dp).clip(RoundedCornerShape(40.dp)).background(MobilePanelRP133),contentScale=ContentScale.Crop)
-                    Text(person.name,color=Color.White,fontSize=12.sp,maxLines=2,modifier=Modifier.padding(top=6.dp))
-                }}
-            }
-        }}
     }
 }
 

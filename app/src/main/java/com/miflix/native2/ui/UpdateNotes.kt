@@ -628,6 +628,8 @@ internal object UpdateNotes {
             "Choose Load more at the end of the Series or Movies row. Press Right or OK to see the next titles."
     )
     val changes=if(mobileReleaseRP135) listOf(
+        "RP285: Tarjetas TorBox con resolución, tamaño, formatos y orden por calidad o tamaño; BruniO Native aparece primero." to
+            "RP285: TorBox cards with resolution, size, formats and quality or size sorting; BruniO Native appears first.",
         "RP284: Nuevo diseño de BruniO para teléfonos y tabletas, incluidos Inicio, detalles, búsqueda, En vivo y reproductor." to
             "RP284: Redesigned BruniO for phones and tablets, including Home, details, search, Live and player.",
         "Comparte enlaces de reproducción con portada y sinopsis; mantén pulsado Reproducir para elegir un reproductor externo." to

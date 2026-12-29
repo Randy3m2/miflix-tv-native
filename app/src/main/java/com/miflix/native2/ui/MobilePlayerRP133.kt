@@ -30,6 +30,7 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.miflix.native2.model.*
 import com.miflix.native2.data.SpanishAudioRP83
+import com.miflix.native2.data.MobileNativeSourcePresentation as NativeCards
 import kotlinx.coroutines.*
 
 @Composable
@@ -231,27 +232,99 @@ internal fun MobileSourceRP279(stream:StreamChoice,playing:Boolean,download:(()-
     }
 }
 
+/** Native cached releases: explicit tap-to-play and expandable original release metadata. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MobileNativeSourceCard(stream:StreamChoice,playing:Boolean,download:(()->Unit)?,play:()->Unit) {
+    val info=remember(stream) {NativeCards.info(stream)}
+    var expanded by remember(stream.url) {mutableStateOf(false)}
+    val shape=RoundedCornerShape(14.dp)
+    Column(Modifier.padding(horizontal=20.dp,vertical=5.dp).fillMaxWidth().clip(shape)
+        .background(Color.White.copy(alpha=.055f)).border(1.dp,if(playing) MobileLookRP274.progress else MobileLookRP274.line,shape)) {
+        Row(Modifier.fillMaxWidth().clickable(onClickLabel=tr("Reproducir","Play"),role=Role.Button,onClick=play)
+            .padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                FlowRow(horizontalArrangement=Arrangement.spacedBy(7.dp),verticalArrangement=Arrangement.spacedBy(5.dp),
+                    itemVerticalAlignment=Alignment.CenterVertically) {
+                    if(info.qualityLabel.isNotBlank()) Box(Modifier.clip(RoundedCornerShape(5.dp)).background(Color.White)
+                        .padding(horizontal=8.dp,vertical=3.dp)) {
+                        Text(info.qualityLabel,color=Color.Black,fontSize=14.sp,fontWeight=FontWeight.Bold)
+                    }
+                    if(info.sizeLabel.isNotBlank()) Text(info.sizeLabel,color=Color.White,fontSize=15.sp,fontWeight=FontWeight.SemiBold)
+                    if(info.source.isNotBlank()) Text(info.source,color=MobileLookRP274.soft,fontSize=12.sp)
+                }
+                Text(info.title,color=MobileLookRP274.ink,fontSize=13.sp,lineHeight=18.sp,maxLines=3,overflow=TextOverflow.Ellipsis)
+                val tags=info.video+info.audio+info.languages
+                if(tags.isNotEmpty()) FlowRow(horizontalArrangement=Arrangement.spacedBy(5.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                    tags.forEach { tag->
+                        Text(tag,color=MobileLookRP274.ink,fontSize=11.sp,lineHeight=15.sp,modifier=Modifier
+                            .clip(RoundedCornerShape(5.dp)).background(Color.White.copy(alpha=.08f))
+                            .padding(horizontal=6.dp,vertical=3.dp))
+                    }
+                }
+                if(playing) Text(tr("Reproduciendo ahora","Playing now"),color=MobileLookRP274.progress,fontSize=12.sp)
+            }
+            if(playing) MobileGlyphRP274("check",tint=MobileLookRP274.progress,size=20.dp)
+            else MobileGlyphRP274("play",size=20.dp)
+        }
+        Row(Modifier.fillMaxWidth().padding(start=12.dp,end=4.dp),verticalAlignment=Alignment.CenterVertically) {
+            Box(Modifier.weight(1f).heightIn(min=44.dp).clickable(role=Role.Button) {expanded=!expanded},
+                contentAlignment=Alignment.CenterStart) {
+                Text(if(expanded) tr("Ocultar nombre original","Hide original release") else tr("Ver nombre original","View original release"),
+                    color=MobileLookRP274.soft,fontSize=12.sp)
+            }
+            if(download!=null) MobileGlyphButtonRP274("download",tr("Descargar archivo","Download file"),click=download)
+        }
+        if(expanded) {
+            Text(info.release,color=MobileLookRP274.soft,fontSize=12.sp,lineHeight=17.sp,modifier=Modifier.padding(start=12.dp,end=12.dp,bottom=12.dp))
+        }
+    }
+}
+
 @Composable
 internal fun MobileSourcesRP133(state:AppState,selection:SourceSelection) {
     val context=LocalContext.current
     val owner=state.localExtrasScope()
-    var addon by remember(selection) {mutableStateOf("")}
-    val addons=remember(selection) {((if(selection.item.type!="tv") state.orderedSourceAddonsRP2().map {it.name} else emptyList())+selection.streams.map {mobileAddonRP140(it)}).distinct()}
-    val visible=remember(selection,addon) {selection.streams.filter {addon.isBlank() || mobileAddonRP140(it)==addon}}
-    val playing=state.playerRequest?.takeIf {it.item.cloudId==selection.item.cloudId && it.season==selection.season && it.episode==selection.episode}?.stream?.url
+    val vod=selection.item.type!="tv"
+    var addon by remember(selection.item.cloudId,selection.season,selection.episode) {mutableStateOf("")}
+    var sort by remember(selection.item.cloudId,selection.season,selection.episode) {mutableStateOf(NativeCards.Sort.QUALITY)}
+    val addons=remember(selection) {
+        val names=((if(vod) state.orderedSourceAddonsRP2().map {it.name} else emptyList())+selection.streams.map {mobileAddonRP140(it)}).distinct()
+        if(vod) NativeCards.addons(names) else names
+    }
+    val visible=remember(selection,addon,sort) {
+        val filtered=selection.streams.filter {addon.isBlank() || mobileAddonRP140(it)==addon}
+        if(vod) NativeCards.visible(filtered,sort) else filtered
+    }
+    val playing=state.playerRequest?.takeIf {it.item.cloudId==selection.item.cloudId && it.season==selection.season && it.episode==selection.episode}?.stream
     MobilePanelRP279(tr("Cambiar fuente","Change source"),{state.closeSourcePicker()}) {
         val code=if(selection.season>0 && selection.episode>0) " · "+tr("T","S")+selection.season+" E"+selection.episode else ""
         Text(selection.item.title+code,color=MobileLookRP274.soft,fontSize=14.sp,lineHeight=19.sp,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(horizontal=20.dp))
         if(addons.size>1) MobileTabsRP277(listOf("" to tr("Todos","All"))+addons.map {it to it},addon,20.dp,small=true) {addon=it}
+        if(vod && visible.any(NativeCards::native)) {
+            MobileTabsRP277(listOf(
+                NativeCards.Sort.QUALITY.name to tr("Calidad","Quality"),
+                NativeCards.Sort.SIZE_DESC.name to tr("Mayor tamaño","Largest"),
+                NativeCards.Sort.SIZE_ASC.name to tr("Menor tamaño","Smallest")
+            ),sort.name,20.dp,small=true) {sort=NativeCards.Sort.valueOf(it)}
+            Text(tr("TorBox · Datos según el nombre del archivo","TorBox · Tags based on release name"),
+                color=MobileLookRP274.soft,fontSize=11.sp,modifier=Modifier.padding(horizontal=20.dp))
+        }
         if(selection.loading) MobileNoteRP276(tr("Buscando más fuentes… puedes reproducir las disponibles.","Finding more sources… you can play available results."),Modifier.padding(horizontal=20.dp))
         else if(selection.incomplete && selection.item.type in listOf("movie","series")) MobilePillRP274(tr("Actualizar enlaces","Refresh links"),Modifier.padding(horizontal=20.dp).fillMaxWidth(),"refresh",primary=false) {state.launch {state.refreshPlaybackLinks(selection)}}
         LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(top=4.dp,bottom=14.dp)) {
             if(visible.isEmpty() && !selection.loading) item {MobileNoteRP276(tr("Este add-on no devolvió enlaces para este contenido.","This add-on returned no sources for this title."),Modifier.padding(horizontal=20.dp))}
             itemsIndexed(visible,key={index,it->index.toString()+it.url}) {index,stream->
-                if(index>0) MobileLineRP277(Modifier.padding(horizontal=20.dp))
-                MobileSourceRP279(stream,playing!=null && stream.url==playing,if(!selection.item.type.equals("tv",true) && MobileDownloadRP133.direct(stream)) ({
+                val current=playing!=null && (stream.url==playing.url || stream.url==playing.sourceUrl)
+                val download:(()->Unit)?=if(vod && MobileDownloadRP133.direct(stream)) ({
                     state.launch {withContext(Dispatchers.IO) {MobileDownloadsRP134.enqueue(context,selection.item,stream,selection.season,selection.episode)}}
-                }) else null) {state.launch {if(owner==state.localExtrasScope()) state.playSelectedSource(selection,stream)}}
+                }) else null
+                val play:()->Unit={state.launch {if(owner==state.localExtrasScope()) state.playSelectedSource(selection,stream)}}
+                if(vod && NativeCards.native(stream)) MobileNativeSourceCard(stream,current,download,play)
+                else {
+                    if(index>0) MobileLineRP277(Modifier.padding(horizontal=20.dp))
+                    MobileSourceRP279(stream,current,download,play)
+                }
             }
         }
     }

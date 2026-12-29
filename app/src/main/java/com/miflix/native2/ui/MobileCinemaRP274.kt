@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -152,6 +153,17 @@ private val mobileGlyphsRP274=mapOf(
     "info" to "M20.5 12A8.5 8.5 0 1 1 3.5 12A8.5 8.5 0 0 1 20.5 12ZM12 11V16M12 8H12.01",
     "stats" to "M5 20V13M12 20V4M19 20V9",
     "split" to "M3.5 5H20.5V19H3.5ZM12 5V19M3.5 12H20.5",
+    "tv" to "M4 5H20V16.5H4ZM9 20H15M12 16.5V20",
+    "volume" to "M4 9.5H7.5L12 5.5V18.5L7.5 14.5H4ZM15.5 9A4.5 4.5 0 0 1 15.5 15M18 6.5A8 8 0 0 1 18 17.5",
+    "restart" to "M4.5 12A7.5 7.5 0 1 0 7 6.4L4.5 8.8M4.5 4.5V8.8H8.8",
+    "queue" to "M4 6.5H20M4 12H12M4 17.5H12M17.5 11.5V18.5M14 15H21",
+    "minus" to "M20.5 12A8.5 8.5 0 1 1 3.5 12A8.5 8.5 0 0 1 20.5 12ZM8.5 12H15.5",
+    "eye" to "M2.8 12C5 7.8 8.2 5.7 12 5.7S19 7.8 21.2 12C19 16.2 15.8 18.3 12 18.3S5 16.2 2.8 12ZM14.8 12A2.8 2.8 0 1 1 9.2 12A2.8 2.8 0 0 1 14.8 12Z",
+    "offline" to "M4 4L20 20M8.2 8.3A13 13 0 0 0 3 10.500M12 6.500A13.500 13.500 0 0 1 21 10.500M6.300 14A8.500 8.500 0 0 1 10.600 11.600M15 12.300A8.500 8.500 0 0 1 17.700 14M9.500 17.300A4 4 0 0 1 14.500 17.300M12 20H12.010",
+    "phone" to "M8 2.5H16A1.5 1.5 0 0 1 17.5 4V20A1.5 1.5 0 0 1 16 21.5H8A1.5 1.5 0 0 1 6.5 20V4A1.5 1.5 0 0 1 8 2.5ZM11 18.5H13",
+    "tablet" to "M5.5 3H18.5A1.5 1.5 0 0 1 20 4.5V19.5A1.5 1.5 0 0 1 18.5 21H5.5A1.5 1.5 0 0 1 4 19.5V4.5A1.5 1.5 0 0 1 5.5 3ZM11 18H13",
+    "pin" to "M12 21C12 21 5 14.8 5 9.8A7 7 0 0 1 19 9.8C19 14.8 12 21 12 21ZM14.5 9.8A2.5 2.5 0 1 1 9.5 9.8A2.5 2.5 0 0 1 14.5 9.8Z",
+    "alert" to "M20.5 12A8.5 8.5 0 1 1 3.5 12A8.5 8.5 0 0 1 20.5 12ZM12 7.5V13M12 16.2H12.01",
     "logout" to "M14 4.500H5V19.500H14M10.500 12H20.500M17 8.500L20.500 12L17 15.500",
 )
 
@@ -205,14 +217,18 @@ internal fun Modifier.mobileFadeRP274(vararg stops:Pair<Float,Color>)=
 
 /** Compact bottom sheet: only as tall as its options. */
 @Composable
-internal fun MobileSheetRP274(title:String,close:()->Unit,content:@Composable ColumnScope.()->Unit) {
+internal fun MobileSheetRP274(title:String,close:()->Unit,detail:String="",lead:(@Composable ()->Unit)?=null,content:@Composable ColumnScope.()->Unit) {
     Dialog(close,properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)) {
         val rise=rememberRiseRP285()
         BoxWithConstraints(Modifier.fillMaxSize().drawBehind {drawRect(Color.Black.copy(alpha=.6f*rise.value))}.pointerInput(close) {detectTapGestures {close()}},contentAlignment=Alignment.BottomCenter) {
             Column(Modifier.widthIn(max=560.dp).fillMaxWidth().heightIn(max=maxHeight*.8f).graphicsLayer {translationY=(1f-rise.value)*size.height}.clip(RoundedCornerShape(topStart=28.dp,topEnd=28.dp)).background(Color(0xFF161619))
                 .pointerInput(Unit) {detectTapGestures {}}.navigationBarsPadding().imePadding()) {
-                Row(Modifier.fillMaxWidth().padding(start=20.dp,end=9.dp,top=12.dp,bottom=4.dp),verticalAlignment=Alignment.CenterVertically) {
-                    Text(title,color=Color.White,fontSize=18.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.02).em,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f).semantics {heading()})
+                Row(Modifier.fillMaxWidth().padding(start=20.dp,end=9.dp,top=if(lead==null) 12.dp else 18.dp,bottom=if(lead==null) 4.dp else 12.dp),verticalAlignment=if(lead==null) Alignment.CenterVertically else Alignment.Top) {
+                    if(lead!=null) {lead();Spacer(Modifier.width(16.dp))}
+                    Column(Modifier.weight(1f).then(if(lead==null) Modifier else Modifier.align(Alignment.CenterVertically))) {
+                        Text(title,color=Color.White,fontSize=if(lead==null) 18.sp else 19.sp,lineHeight=if(lead==null) TextUnit.Unspecified else 24.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.02).em,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.semantics {heading()})
+                        if(detail.isNotBlank()) Text(detail,color=MobileLookRP274.soft,fontSize=14.sp,lineHeight=19.sp,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(top=3.dp))
+                    }
                     MobileGlyphButtonRP274("close",tr("Cerrar","Close"),click=close)
                 }
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom=16.dp),content=content)
@@ -264,6 +280,8 @@ internal fun MobileTopBarRP274(state:AppState,back:(()->Unit)?=null,title:String
 internal fun MobileTopActionsRP274(state:AppState,remote:()->Unit) {
     Row(verticalAlignment=Alignment.CenterVertically) {
         if(!state.kidsMode && !state.easyModeRP79) {
+            // Beside a page title there is only room for it when the screen and the text size allow.
+            if(state.screen==Screen.HOME || LocalConfiguration.current.screenWidthDp/LocalDensity.current.fontScale>=360f) MobileGlyphButtonRP274("cast",tr("Transmitir","Cast"),click=remote)
             MobileGlyphButtonRP274("bell",tr("Notificaciones","Notifications")) {state.screen=Screen.NOTIFICATIONS}
         }
         // The profile page holds the settings; Kids mode only offers switching profiles, as before.

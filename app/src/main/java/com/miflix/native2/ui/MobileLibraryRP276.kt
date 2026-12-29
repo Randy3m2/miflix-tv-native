@@ -55,10 +55,11 @@ internal object MobileDownloadFormatRP276 {
 
 /** Mi lista, Colecciones and Descargas share one page, so the header stays in place between tabs. */
 @Composable
-internal fun MobileLibraryRP276(state:AppState,destination:Screen,collections:Boolean,showCollections:(Boolean)->Unit,remote:()->Unit) {
+internal fun MobileLibraryRP276(state:AppState,destination:Screen,collections:Boolean,showCollections:(Boolean)->Unit,remote:()->Unit,offline:Boolean=false) {
     val context=LocalContext.current
     val app=context.applicationContext
-    val downloads=destination==Screen.DOWNLOADS
+    // Downloads only: the other two tabs need the network, so the page stays on Descargas.
+    val downloads=offline || destination==Screen.DOWNLOADS
     val owner=state.myListKey
     var sheet by remember {mutableStateOf("")}
     var editing by remember(owner) {mutableStateOf<String?>(null)}
@@ -124,7 +125,7 @@ internal fun MobileLibraryRP276(state:AppState,destination:Screen,collections:Bo
         MobileSheetRowRP274(tr("Eliminar archivo","Delete file"),"trash") {MobileDownloadsRP134.remove(app,entry.id,scope);removing=null}
     }}
 
-    val resume=if("continue" in state.hiddenHomeRows) null else state.localRecommendations(if(state.kidsMode) state.kidsContinue.toList() else state.continueWatching.toList()).firstOrNull {it.id>0}
+    val resume=if(offline || "continue" in state.hiddenHomeRows) null else state.localRecommendations(if(state.kidsMode) state.kidsContinue.toList() else state.continueWatching.toList()).firstOrNull {it.id>0}
     val width=LocalConfiguration.current.screenWidthDp
     val tablet=mobileTabletRP280()
     val margin=mobileMarginRP280()
@@ -142,7 +143,8 @@ internal fun MobileLibraryRP276(state:AppState,destination:Screen,collections:Bo
         LazyColumn(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),state=list,
             contentPadding=PaddingValues(bottom=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()+MobileLookRP274.dockSpace+24.dp)) {
             item("header") {if(tablet) MobileTabletLibraryHeroRP281(state,resume,list,remote) else MobileLibraryHeaderRP276(state,resume,remote)}
-            item("tabs") {
+            if(offline) item("offline") {MobileOfflineNoticeRP291(state,Modifier.padding(horizontal=margin).padding(bottom=8.dp).widthIn(max=520.dp))}
+            else item("tabs") {
                 val size=if(tablet) 20.sp else 18.sp
                 val tabs:@Composable (Modifier)->Unit={modifier->FlowRow(modifier.selectableGroup(),horizontalArrangement=Arrangement.spacedBy(if(tablet) 30.dp else 22.dp)) {
                     MobileTextTabRP274(tr("Mi lista","My list"),!downloads && !collections,size) {showCollections(false);state.screen=Screen.MY_LIST}
@@ -159,6 +161,10 @@ internal fun MobileLibraryRP276(state:AppState,destination:Screen,collections:Bo
                 }
             }
             when {
+                downloads && files!=null && files.orEmpty().isEmpty()->item("download-empty") {
+                    if(state.mobileDownloadStatusRP134.isNotBlank()) MobileNoteRP276(state.mobileDownloadStatusRP134,Modifier.padding(horizontal=margin))
+                    MobileEmptyRP291("download",tr("Nada descargado todavía","Nothing downloaded yet"),tr("Descarga una película o una temporada desde su página y la verás aquí, aunque no tengas conexión.","Download a movie or a season from its page and it will be here, even without a connection."),Modifier.padding(top=56.dp))
+                }
                 downloads->{
                     item("storage-rp290") {
                         Column(Modifier.fillMaxWidth().padding(horizontal=margin,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -247,7 +253,6 @@ private fun LazyListScope.collectionsRP276(state:AppState,margin:androidx.compos
 
 private fun LazyListScope.downloadsRP276(state:AppState,files:List<MobileDownloadEntryRP134>?,app:android.content.Context,scope:String,margin:androidx.compose.ui.unit.Dp,across:Int,remove:(MobileDownloadEntryRP134)->Unit) {
     if(state.mobileDownloadStatusRP134.isNotBlank()) item("download-status") {MobileNoteRP276(state.mobileDownloadStatusRP134,Modifier.padding(horizontal=margin))}
-    if(files!=null && files.isEmpty()) item("download-empty") {MobileNoteRP276(tr("Tus películas y temporadas descargadas aparecerán aquí.","Your downloaded movies and seasons will appear here."),Modifier.padding(horizontal=margin))}
     files.orEmpty().groupBy {it.item.cloudId+":"+it.season}.toList().chunked(across).forEach {line->
         item("download:"+line.first().first) {Row(Modifier.padding(horizontal=margin),horizontalArrangement=Arrangement.spacedBy(48.dp)) {
             line.forEach {(_,entries)->
@@ -258,11 +263,12 @@ private fun LazyListScope.downloadsRP276(state:AppState,files:List<MobileDownloa
                     AsyncImage(first.item.poster,null,Modifier.width(72.dp).aspectRatio(2f/3f).clip(RoundedCornerShape(10.dp)).background(MobilePanelRP133),contentScale=ContentScale.Crop)
                     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                         Text(first.item.title,color=Color.White,fontSize=17.sp,lineHeight=21.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.015).em,maxLines=2,overflow=TextOverflow.Ellipsis)
-                        Text(if(first.season>0) tr("Temporada ","Season ")+first.season+" · $ready / $expected "+tr("listos","ready") else if(ready>0) tr("Lista para ver sin conexión","Ready to watch offline") else tr("Descargando…","Downloading…"),color=MobileLookRP274.soft,fontSize=14.sp)
+                        Text(if(first.season>0) tr("Temporada ","Season ")+first.season+" · $ready / $expected "+tr("listos","ready") else if(ready>0) tr("Lista para ver sin conexión","Ready to watch offline") else DownloadMarksRP291.line(DownloadMarksRP291.mark(entries),false,0),color=MobileLookRP274.soft,fontSize=14.sp)
                     }
                 }
                 entries.forEach {entry->
                     Row(Modifier.fillMaxWidth().heightIn(min=52.dp),verticalAlignment=Alignment.CenterVertically) {
+                        Box(Modifier.padding(end=12.dp)) {MobileDownloadGlyphRP291(DownloadMarksRP291.mark(entry),20.dp)}
                         Column(Modifier.weight(1f).padding(end=8.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
                             Text((if(entry.season>0) "E${entry.episode} · " else "")+MobileDownloadFormatRP276.status(entry),color=MobileLookRP274.ink,fontSize=14.sp)
                             if(MobileDownloadFormatRP276.pending(entry)) MobileDownloadFormatRP276.percent(entry)?.let {MobileProgressRP274(it.toDouble())}

@@ -111,8 +111,9 @@ internal fun MobileDetailsRP133(state:AppState) {
         MobileSheetRowRP274(tr("Marcar visto","Mark watched"),"check") {state.markWatched(item,ep.season,ep.episode);episodeMenu=null}
     }}
 
+    val saved=rememberDownloadsRP291(item.cloudId)
     if(mobileTabletRP280()) {
-        MobileTabletDetailRP280(state,item,detail,resume,friends.size,tab,{tab=it},{sheet=it},{episodeMenu=it}) {person=it}
+        MobileTabletDetailRP280(state,item,detail,resume,saved,friends.size,tab,{tab=it},{sheet=it},{episodeMenu=it}) {person=it}
         return
     }
     val width=LocalConfiguration.current.screenWidthDp
@@ -124,7 +125,7 @@ internal fun MobileDetailsRP133(state:AppState) {
             item("hero") {MobileDetailHeroRP275(state,item,detail,friends.size,if(externalAllowed) ({external(false)}) else null) {sheet="friends"}}
             // Actions come before the synopsis: a long text must never push them behind the floating bar.
             item("play") {MobileDetailPlayRP275(state,item,resume,if(externalAllowed) ({external(true)}) else null)}
-            item("actions") {MobileDetailActionsRP275(state,item) {sheet="more"}}
+            item("actions") {MobileDetailActionsRP275(state,item,saved) {sheet="more"}}
             if(item.overview.isNotBlank()) item("synopsis") {MobileDetailSynopsisRP275(item)}
             val cast=detail?.cast.orEmpty()
             if(series) {
@@ -151,7 +152,7 @@ internal fun MobileDetailsRP133(state:AppState) {
                     val columns=if(width>=600) 2 else 1
                     items(state.episodes.chunked(columns),key={row->"${row.first().season}:${row.first().episode}"}) {row->
                         Row(Modifier.padding(horizontal=20.dp).padding(top=8.dp,bottom=16.dp),horizontalArrangement=Arrangement.spacedBy(16.dp)) {
-                            row.forEach {ep->MobileEpisodeRP275(state,item,ep,Modifier.weight(1f)) {episodeMenu=ep}}
+                            row.forEach {ep->MobileEpisodeRP275(state,item,ep,saved,Modifier.weight(1f)) {episodeMenu=ep}}
                             repeat(columns-row.size) {Spacer(Modifier.weight(1f))}
                         }
                     }
@@ -230,42 +231,55 @@ internal fun MobileDetailSynopsisRP275(item:MediaSummary,margin:Dp=20.dp) {
 }
 
 @Composable
-private fun MobileDetailActionsRP275(state:AppState,item:MediaSummary,more:()->Unit) {
+private fun MobileDetailActionsRP275(state:AppState,item:MediaSummary,downloads:State<List<MobileDownloadEntryRP134>?>,more:()->Unit) {
     val context=LocalContext.current
     val saved=item.cloudId in state.favorites
-    val downloaded=rememberDownloadedRP289(item)
+    val series=item.type=="series"
+    val mark=mobileTitleMarkRP291(state,item,downloads.value.orEmpty())
     Column(Modifier.fillMaxWidth().wrapContentWidth().widthIn(max=460.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal=8.dp).padding(top=8.dp)) {
             MobileDetailActionRP275(if(saved) "check" else "plus",tr("Mi lista","My list"),if(saved) tr("Quitar de Mi lista","Remove from My list") else tr("Añadir a Mi lista","Add to My list")) {state.toggleFavorite(item)}
             if(!state.kidsMode) {
                 // For series this saves the whole selected season, so the button says which one.
-                val label=tr("Descargar","Download")+if(item.type=="series") " "+tr("T","S")+state.currentSeason else ""
-                MobileDetailActionRP275("download",label,if(item.type=="series") tr("Descargar temporada seleccionada","Download selected season") else tr("Descargar película","Download movie"),
-                    enabled=!state.mobileDownloadBusyRP134 && !state.selectedUpcoming) {state.launch {if(item.type=="series") state.downloadMobileSeasonRP134() else state.downloadMobileItemRP134(item)}}
+                val label=DownloadMarksRP291.word(mark) ?: tr("Descargar","Download")+if(series) " "+tr("T","S")+state.currentSeason else ""
+                MobileDetailActionRP275("download",label,if(mark.held) tr("Ver descarga","View download") else if(series) tr("Descargar temporada seleccionada","Download selected season") else tr("Descargar película","Download movie"),
+                    enabled=mark.held || (!state.mobileDownloadBusyRP134 && !state.selectedUpcoming),mark=mark) {if(mark.held) state.screen=Screen.DOWNLOADS else state.launch {if(series) state.downloadMobileSeasonRP134() else state.downloadMobileItemRP134(item)}}
             }
             MobileDetailActionRP275("trailer",tr("Tráiler","Trailer"),tr("Ver tráiler","Watch trailer")) {state.launch {openTrailerRP274(state,context,item)}}
             if(!state.kidsMode && !state.easyModeRP79) MobileDetailActionRP275("friends","Party",tr("Crear Watch Party","Create Watch Party")) {state.launch {if(state.createWatchParty(true)!=null) state.screen=Screen.WATCH_PARTY}}
             MobileDetailActionRP275("more",tr("Más","More"),tr("Más opciones","More options"),click=more)
         }
-        if(downloaded) Text(tr("✓ Disponible sin conexión","✓ Available offline"),color=MobileLookRP274.ink,fontSize=13.sp,textAlign=TextAlign.Center,modifier=Modifier.fillMaxWidth().padding(top=6.dp))
+        if(!state.kidsMode) MobileDownloadLineRP291(mark,series,downloads.value.orEmpty().count {it.uri!=null},Modifier.align(Alignment.CenterHorizontally).padding(horizontal=20.dp).padding(top=6.dp))
         if(!state.kidsMode && state.mobileDownloadStatusRP134.isNotBlank()) Text(state.mobileDownloadStatusRP134,color=MobileLookRP274.soft,fontSize=13.sp,textAlign=TextAlign.Center,modifier=Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=6.dp))
     }
 }
 
 @Composable
-private fun RowScope.MobileDetailActionRP275(icon:String,label:String,description:String,enabled:Boolean=true,click:()->Unit) {
+private fun RowScope.MobileDetailActionRP275(icon:String,label:String,description:String,enabled:Boolean=true,mark:DownloadMarkRP291?=null,click:()->Unit) {
     // Five labels share the row: on narrow phones a larger system font would split the words.
     val scale=LocalDensity.current.fontScale
     val size=if(LocalConfiguration.current.screenWidthDp<360 && scale>1.05f) 12.sp*(1.05f/scale) else 12.sp
     Column(Modifier.weight(1f).heightIn(min=64.dp).clip(RoundedCornerShape(14.dp)).clickable(enabled=enabled,role=Role.Button,onClick=click)
         .semantics(mergeDescendants=true) {contentDescription=description}.alpha(if(enabled) 1f else .4f).padding(vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(7.dp)) {
-        MobileGlyphRP274(icon)
+        if(mark!=null) MobileDownloadGlyphRP291(mark) else MobileGlyphRP274(icon)
         Text(label,color=MobileLookRP274.ink,fontSize=size,lineHeight=size*1.25f,fontWeight=FontWeight.Medium,textAlign=TextAlign.Center,maxLines=2,overflow=TextOverflow.Ellipsis)
     }
 }
 
+internal fun mobileTitleMarkRP291(state:AppState,item:MediaSummary,downloads:List<MobileDownloadEntryRP134>):DownloadMarkRP291 {
+    if(item.type!="series") return DownloadMarksRP291.mark(downloads)
+    val today=java.time.LocalDate.now().toString()
+    // The button saves the released episodes of the open season, so that is what "complete" means.
+    val expected=state.episodes.count {it.season==state.currentSeason && MobileTabletRP280.released(it,today)}
+    return DownloadMarksRP291.mark(downloads.filter {it.season==state.currentSeason},expected.coerceAtLeast(1))
+}
+
+internal fun mobileEpisodeMarkRP291(downloads:List<MobileDownloadEntryRP134>?,ep:EpisodeSummary)=
+    DownloadMarksRP291.mark(downloads?.firstOrNull {it.season==ep.season && it.episode==ep.episode})
+
 @Composable
-private fun MobileEpisodeRP275(state:AppState,item:MediaSummary,ep:EpisodeSummary,modifier:Modifier,menu:()->Unit) {
+private fun MobileEpisodeRP275(state:AppState,item:MediaSummary,ep:EpisodeSummary,downloads:State<List<MobileDownloadEntryRP134>?>,modifier:Modifier,menu:()->Unit) {
+    val mark by remember(downloads,ep.season,ep.episode) {derivedStateOf {mobileEpisodeMarkRP291(downloads.value,ep)}}
     val shape=RoundedCornerShape(14.dp)
     val watched=state.episodeWatched(item,ep)
     val progress=MobileDetailFormatRP275.episodeProgress(state.progress,item.cloudId,ep).takeIf {!watched && MobileDetailFormatRP275.unfinished(it)}
@@ -274,8 +288,11 @@ private fun MobileEpisodeRP275(state:AppState,item:MediaSummary,ep:EpisodeSummar
         Box(Modifier.fillMaxWidth().aspectRatio(16f/9f).clip(shape).background(MobilePanelRP133)) {
             AsyncImage(ep.still,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.62f).background(Brush.verticalGradient(0f to Color.Transparent,.38f to Color.Black.copy(alpha=.29f),.72f to Color.Black.copy(alpha=.64f),1f to Color.Black.copy(alpha=.86f))))
-            if(watched) Row(Modifier.align(Alignment.TopStart).padding(12.dp).clip(CircleShape).background(Color.Black.copy(alpha=.62f)).padding(horizontal=10.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-                MobileGlyphRP274("check",size=14.dp);Text(tr("Visto","Watched"),color=Color.White,fontSize=12.sp,fontWeight=FontWeight.Medium)
+            Row(Modifier.align(Alignment.TopStart).padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                if(watched) Row(Modifier.clip(CircleShape).background(Color.Black.copy(alpha=.62f)).padding(horizontal=10.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                    MobileGlyphRP274("check",size=14.dp);Text(tr("Visto","Watched"),color=Color.White,fontSize=12.sp,fontWeight=FontWeight.Medium)
+                }
+                if(!state.kidsMode) MobileDownloadBadgeRP291(mark)
             }
             Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(44.dp).clip(CircleShape).clickable(role=Role.Button,onClick=menu).semantics {contentDescription=tr("Opciones del episodio ","Options for episode ")+MobileDetailFormatRP275.number(ep)},contentAlignment=Alignment.Center) {
                 Box(Modifier.size(32.dp).clip(CircleShape).background(Color.Black.copy(alpha=.5f)),contentAlignment=Alignment.Center) {MobileGlyphRP274("more",size=20.dp)}

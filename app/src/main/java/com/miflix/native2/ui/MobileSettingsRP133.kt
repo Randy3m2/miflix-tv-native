@@ -125,6 +125,7 @@ internal fun MobileSettingsRP133(state:AppState,remote:()->Unit) {
         "playback"->{playback {page=""};return}
         "addons"->{MobileAddonsRP278(state,{sheet="torbox"}) {page=""};return}
         "themes"->{MobileThemesRP278(state) {page=""};return}
+        "offline"->{MobileOfflineSettingsRP291(state) {page=""};return}
     }
     val gutter=mobileGutterRP281()
     Box(Modifier.fillMaxSize().imePadding()) {
@@ -158,6 +159,7 @@ internal fun MobileSettingsRP133(state:AppState,remote:()->Unit) {
                 if(!signIn) MobileSettingRP278(tr("Cuenta","Account"),"person") {sheet="account"}
                 MobileSettingRP278(tr("Reproducción","Playback"),"play") {page="playback"}
                 MobileSettingRP278(tr("Add-ons y fuentes","Add-ons and sources"),"link") {page="addons"}
+                if(!state.kidsMode && !state.easyModeRP79) MobileSettingRP278(tr("Descargas","Downloads"),"download",value=if(OfflineModeRP291.downloadsOnly) tr("Solo descargas","Downloads only") else null) {page="offline"}
                 MobileSettingRP278(tr("Personalizar Home","Customize Home"),"tune") {sheet="home-studio"}
                 MobileSettingRP278("Theme Studio","brush",value=ThemeStudioRP173.presets.firstOrNull {it.id==ThemeRuntimeRP177.id && it.id!="default"}?.title) {page="themes"}
                 MobileSettingRP278(tr("Idioma","Language"),"globe",value=AppLanguagesRP148.label(state.interfaceLanguage)) {sheet="interface"}

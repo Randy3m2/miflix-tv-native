@@ -30,6 +30,12 @@ internal fun MobileAppRP133(state:AppState,destination:Screen) {
         }
     }
     var collectionsRP276 by rememberSaveable {mutableStateOf(false)}
+    var castRP291 by remember {mutableStateOf(false)}
+    val openCastRP291={castRP291=true}
+    val contextRP291=androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val ownerRP291=state.localExtrasScope()
+    remember(ownerRP291) {OfflineModeRP291.load(contextRP291,ownerRP291);ownerRP291}
+    val offlineRP291=OfflineModeRP291.active(state)
     val textStyleRP274=LocalTextStyle.current.copy(fontFamily=rememberMobileFontRP274())
     val chromeRP274=destination !in listOf(Screen.PLAYER,Screen.MULTIVIEW)
     // The keyboard needs the room: the floating bar returns when it closes.
@@ -40,20 +46,20 @@ internal fun MobileAppRP133(state:AppState,destination:Screen) {
     Box(Modifier.fillMaxSize().themePageRP186(mobile=true)) {
         // Only the page moves. The bar below keeps its place and carries its marker across.
         Box(Modifier.fillMaxSize().mobilePageRP285(destination)) {
-        if(destination==Screen.HOME) MobileHomeRP133(state) {}
+        if(destination==Screen.HOME) {if(offlineRP291) MobileOfflineHomeRP291(state,openCastRP291) else MobileHomeRP133(state,openCastRP291)}
         else if(destination==Screen.DETAILS) MobileDetailsRP133(state)
-        else if(destination==Screen.SEARCH) MobileSearchRP133(state) {}
-        else if(destination==Screen.MY_LIST || destination==Screen.DOWNLOADS) MobileLibraryRP276(state,destination,collectionsRP276,{collectionsRP276=it}) {}
+        else if(destination==Screen.SEARCH) {if(offlineRP291) MobileOfflineSearchRP291(state,openCastRP291) else MobileSearchRP133(state,openCastRP291)}
+        else if(destination==Screen.MY_LIST || destination==Screen.DOWNLOADS) MobileLibraryRP276(state,destination,collectionsRP276,{collectionsRP276=it},openCastRP291,offlineRP291)
         else if(destination==Screen.LIVE_TV || destination==Screen.LIDOM) MobileLiveRP133(state,initial=if(destination==Screen.LIDOM) "LIDOM" else "TV",
-            back=if(destination==Screen.LIDOM) ({state.screen=Screen.HOME}) else null) {}
-        else if(destination==Screen.FRIENDS || destination==Screen.WATCH_PARTY) MobileFriendsRP133(state) {}
+            back=if(destination==Screen.LIDOM) ({state.screen=Screen.HOME}) else null,remote=openCastRP291)
+        else if(destination==Screen.FRIENDS || destination==Screen.WATCH_PARTY) MobileFriendsRP133(state,openCastRP291)
         else if(destination==Screen.CALENDAR) MobileCalendarRP133(state)
         else if(destination==Screen.PROFILES) MobileProfilesRP133(state)
         else if(destination==Screen.NOTIFICATIONS) MobileNotificationsRP133(state)
         else if(!columnRP278) MobileSettingsRP133(state) {}
         else Column(Modifier.fillMaxSize().safeDrawingPadding().padding(bottom=if(dockRP274) MobileLookRP274.dockSpace else 0.dp)) {
             if(chromeRP274) {
-                MobileTopBarRP274(state,back=if(destination in primary) null else ({state.screen=when(destination) {Screen.PLATFORM_DETAIL->state.platformReturnScreen;Screen.GENRE_DETAIL->genreReturnRP276(state);else->Screen.HOME}})) {}
+                MobileTopBarRP274(state,back=if(destination in primary) null else ({state.screen=when(destination) {Screen.PLATFORM_DETAIL->state.platformReturnScreen;Screen.GENRE_DETAIL->genreReturnRP276(state);else->Screen.HOME}}),remote=openCastRP291)
             }
             // Catalog pages keep 16 dp at their sides; a tablet adds what is missing to reach its margin.
             val gutter=if(chromeRP274 && mobileTabletRP280()) mobileMarginRP280()-16.dp else 0.dp
@@ -86,6 +92,7 @@ internal fun MobileAppRP133(state:AppState,destination:Screen) {
                 state.screen=screen
             }
         }
+        MobileCastHostRP291(castRP291,openCastRP291) {castRP291=false}
     }
     }
 }

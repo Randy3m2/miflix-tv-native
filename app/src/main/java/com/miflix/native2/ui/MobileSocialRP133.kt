@@ -101,7 +101,7 @@ internal fun MobileFriendsRP133(state:AppState,remote:()->Unit) {
     val hero:@Composable ()->Unit={
                         if(page!="Party" && party==null) MobilePartyHeroRP278("Watch Party",tr("Vean lo mismo, al mismo tiempo.","Watch the same thing, at the same time."),state.partyStatus) {
                             MobilePillRP274(tr("Crear sala","Create room")) {state.launch {if(state.createWatchParty()!=null) tab="Party"}}
-                            MobilePillRP274(tr("Tengo un código","I have a code"),primary=false) {joining=true}
+                            MobilePillRP274(tr("Unirme a sala","Join room"),primary=false) {joining=true}
                         } else if(page!="Party" && party!=null) MobilePartyHeroRP278("Watch Party",tr("Tu sala · ","Your room · ")+MobileSocialFormatRP278.room(party.roomCode),state.partyStatus) {
                             MobilePillRP274(tr("Ir a la sala","Go to room")) {tab="Party"}
                         } else if(page=="Party" && party!=null) MobilePartyHeroRP278(MobileSocialFormatRP278.room(party.roomCode),party.title.ifBlank {tr("Elige un título para verlo juntos.","Choose a title to watch together.")},state.partyStatus) {

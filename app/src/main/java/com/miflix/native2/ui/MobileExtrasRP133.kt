@@ -8,9 +8,11 @@ import android.os.Build
 import android.os.Environment
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.lazy.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.*
 import androidx.tv.material3.Text
@@ -75,14 +77,17 @@ internal fun MobilePlayerEnvironmentRP133(enabled:Boolean) {
 internal fun MobileTitleActionsRP133(state:AppState,item:MediaSummary,continuing:Boolean,close:()->Unit) {
     var chooseEpisode by remember(item.cloudId) { mutableStateOf(false) }
     if (chooseEpisode) {
-        QueueAddDialog(state, item, close)
+        MobileQueueEpisodesRP291(state, item, close)
         return
     }
-    MobileSheetRP274(item.title,close) {
-        MobileSheetRowRP274(tr("Ver detalles","View details"),"more") {close();state.launch {state.open(item)}}
+    val saved=item.cloudId in state.favorites
+    MobileSheetRP274(item.title,close,item.year,lead={MobileSheetPosterRP291(item)}) {
+        MobileLineRP277()
+        MobileSheetRowRP274(tr("Ver detalles","View details"),"info") {close();state.launch {state.open(item)}}
         MobileSheetRowRP274(tr("Reproducir manualmente","Play manually"),"link") {close();state.launch {state.open(item);if(!state.selectedUpcoming) state.chooseCurrentSources()}}
-        MobileSheetRowRP274(tr("Desde el principio","Start from beginning"),"play") {close();state.launch {state.open(item);if(!state.selectedUpcoming) {if(item.type=="movie") state.playMovie(true) else state.playSeriesFromStart()}}}
-        MobileSheetRowRP274(tr("Añadir a cola","Add to queue"),"library") {
+        MobileSheetRowRP274(tr("Desde el principio","Start from beginning"),"restart") {close();state.launch {state.open(item);if(!state.selectedUpcoming) {if(item.type=="movie") state.playMovie(true) else state.playSeriesFromStart()}}}
+        MobileLineRP277(Modifier.padding(horizontal=20.dp))
+        MobileSheetRowRP274(tr("Añadir a cola","Add to queue"),"queue") {
             if (item.type == "series") {
                 chooseEpisode = true
             } else {
@@ -90,8 +95,36 @@ internal fun MobileTitleActionsRP133(state:AppState,item:MediaSummary,continuing
                 state.launch { state.socialAction { state.enqueue(item) } }
             }
         }
-        MobileSheetRowRP274(if(item.cloudId in state.favorites) tr("Quitar de mi lista","Remove from My list") else tr("Mi lista","My list"),"library") {state.toggleFavorite(item);close()}
-        MobileSheetRowRP274(if(continuing) tr("Quitar de Seguir viendo","Remove from Continue Watching") else tr("Marcar como visto","Mark watched"),"check") {if(continuing) state.removeContinue(item) else state.markWatched(item);close()}
+        MobileSheetRowRP274(if(saved) tr("Quitar de mi lista","Remove from My list") else tr("Mi lista","My list"),if(saved) "check" else "plus") {state.toggleFavorite(item);close()}
+        MobileLineRP277(Modifier.padding(horizontal=20.dp))
+        MobileSheetRowRP274(if(continuing) tr("Quitar de Seguir viendo","Remove from Continue Watching") else tr("Marcar como visto","Mark watched"),if(continuing) "minus" else "eye") {if(continuing) state.removeContinue(item) else state.markWatched(item);close()}
+    }
+}
+
+/** Small poster beside the name of a sheet. */
+@Composable
+internal fun MobileSheetPosterRP291(item:MediaSummary) {
+    val shape=androidx.compose.foundation.shape.RoundedCornerShape(10.dp)
+    coil3.compose.AsyncImage(item.poster ?: item.backdrop,null,Modifier.width(58.dp).aspectRatio(2f/3f).clip(shape).background(Color.White.copy(alpha=.07f)).border(1.dp,Color.White.copy(alpha=.1f),shape),contentScale=androidx.compose.ui.layout.ContentScale.Crop)
+}
+
+/** A series queues one episode: season on top, then its episodes. */
+@Composable
+private fun MobileQueueEpisodesRP291(state:AppState,item:MediaSummary,close:()->Unit) {
+    var season by remember(item.cloudId) {mutableIntStateOf(1)}
+    var count by remember(item.cloudId) {mutableIntStateOf(1)}
+    var episodes by remember(item.cloudId) {mutableStateOf<List<EpisodeSummary>?>(null)}
+    LaunchedEffect(item.cloudId,season) {episodes=null;state.socialAction {count=state.tmdb.details(item).seasonCount;episodes=state.tmdb.browseSeason(item,season)};if(episodes==null) episodes=emptyList()}
+    MobileTallSheetRP278(tr("Añadir a cola","Add to queue"),close) {
+        MobileNoteRP276(item.title,Modifier.padding(horizontal=20.dp))
+        if(count>1) MobileTabsRP277((1..count).map {it.toString() to tr("Temporada ","Season ")+it},season.toString(),20.dp) {season=it.toInt()}
+        LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(top=4.dp,bottom=16.dp)) {
+            val rows=episodes
+            if(rows==null || rows.isEmpty()) item {MobileNoteRP276(if(rows==null) tr("Cargando episodios…","Loading episodes…") else tr("No hay episodios disponibles.","No episodes available."),Modifier.padding(horizontal=20.dp))}
+            items(rows.orEmpty(),key={it.season.toString()+":"+it.episode}) {ep->
+                MobileChoiceRP279("${MobileDetailFormatRP275.number(ep)}. ${ep.title}",if(ep.runtimeMinutesRP150>0) "${ep.runtimeMinutesRP150} min" else "",icon="queue") {state.launch {state.socialAction {state.enqueue(item,ep.season,ep.episode);close()}}}
+            }
+        }
     }
 }
 

@@ -64,7 +64,8 @@ internal fun MobileTabletFriendsRP283(poster:String?,header:@Composable ()->Unit
             Row(Modifier.weight(1f)) {
                 BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
                     val height=maxHeight
-                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min=height).padding(bottom=mobileBottomRP278()+14.dp),verticalArrangement=Arrangement.Bottom) {hero()}
+                    // Right under the tabs; the campfire keeps the free room below.
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top=if(height<520.dp) 8.dp else 26.dp,bottom=mobileBottomRP278()+14.dp)) {hero()}
                 }
                 Box(Modifier.width(pane+40.dp).fillMaxHeight()) {right()}
             }
@@ -105,6 +106,7 @@ internal fun MobileTabletSettingsRP283(state:AppState,signIn:Boolean,remote:()->
                         MobileTabletNavRP283("person",if(signIn) tr("Iniciar sesión","Sign in") else tr("Cuenta","Account"),page=="account") {open("account")}
                         MobileTabletNavRP283("play",tr("Reproducción","Playback"),page=="playback") {open("playback")}
                         MobileTabletNavRP283("link",tr("Add-ons y fuentes","Add-ons and sources"),page=="addons") {open("addons")}
+                        if(!state.kidsMode && !state.easyModeRP79) MobileTabletNavRP283("download",tr("Descargas","Downloads"),page=="offline") {open("offline")}
                         MobileTabletNavRP283("brush","Theme Studio",page=="themes") {open("themes")}
                         MobileTabletNavRP283("globe",tr("Idioma","Language"),page=="language") {open("language")}
                         MobileTabletNavRP283("text",tr("Tamaño del texto","Text size"),page=="text") {open("text")}
@@ -119,6 +121,7 @@ internal fun MobileTabletSettingsRP283(state:AppState,signIn:Boolean,remote:()->
                     "playback"->playback()
                     "addons"->MobileAddonsRP278(state,{sheet("torbox")}) {}
                     "themes"->MobileThemesRP278(state) {}
+                    "offline"->MobileOfflineSettingsRP291(state) {}
                     "account"->MobileSubPageRP278(state,if(signIn) tr("Iniciar sesión","Sign in") else tr("Cuenta","Account"),{}) {item("account") {
                         if(signIn) {
                             if(state.sessionNeedsSignIn) MobileNoteRP276(tr("Vuelve a iniciar sesión","Sign in again"),Modifier.padding(horizontal=20.dp))

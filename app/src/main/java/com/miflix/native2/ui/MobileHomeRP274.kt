@@ -103,56 +103,6 @@ internal fun MobileHeadingRP274(title:String,margin:Dp=20.dp) {
 }
 
 @Composable
-internal fun MobileHeroRP274(state:AppState,hero:MediaSummary?,filter:String,choose:(String)->Unit,customize:(()->Unit)?,list:LazyListState,remote:()->Unit) {
-    if(mobileTabletRP280()) {MobileTabletHeroRP280(state,hero,filter,choose,customize,list,remote);return}
-    val context=LocalContext.current
-    val screenHeight=LocalConfiguration.current.screenHeightDp.dp
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val wide=maxWidth>=600.dp
-        val poster=if(wide) null else hero?.poster
-        val artHeight=(if(wide) maxWidth*.56f else maxWidth*1.32f).coerceAtMost(minOf(screenHeight*.68f,screenHeight-180.dp)).coerceAtLeast(180.dp)
-        Column(horizontalAlignment=Alignment.CenterHorizontally) {
-            Box(Modifier.fillMaxWidth()) {
-                if(hero!=null) {
-                    Box(Modifier.fillMaxWidth().height(artHeight).combinedClickable(onClickLabel=tr("Ver detalles","View details"),
-                        onClick={state.launch {state.open(hero)}},onLongClick={state.titleActions(hero)})) {
-                        AsyncImage(MobileHomeFormatRP274.largePoster(poster) ?: hero.backdrop ?: hero.poster,hero.title,
-                            Modifier.fillMaxSize().mobileFadeRP274(0f to Color.Black,.8f to Color.Black,.88f to Color.Black.copy(alpha=.72f),.95f to Color.Black.copy(alpha=.28f),1f to Color.Transparent)
-                                // Trails the page a little while scrolling; the fade above clips it.
-                                .graphicsLayer {translationY=if(list.firstVisibleItemIndex>0) 0f else list.firstVisibleItemScrollOffset*.3f}.settleRP285(hero.cloudId).arriveRP285(hero.cloudId),
-                            contentScale=ContentScale.Crop,alignment=BiasAlignment(0f,.35f))
-                        // Posters carry their own title. Backdrops do not.
-                        if(poster==null) Text(hero.title,color=Color.White,fontSize=32.sp,lineHeight=38.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.03).em,
-                            maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.align(Alignment.BottomCenter).padding(horizontal=20.dp,vertical=12.dp))
-                    }
-                    Box(Modifier.fillMaxWidth().height(190.dp).background(Brush.verticalGradient(0f to Color.Black.copy(alpha=.78f),.28f to Color.Black.copy(alpha=.58f),.62f to Color.Black.copy(alpha=.26f),1f to Color.Transparent)))
-                }
-                Column(Modifier.fillMaxWidth().statusBarsPadding()) {
-                    MobileTopBarRP274(state,remote=remote)
-                    Row(Modifier.fillMaxWidth().padding(start=20.dp,end=9.dp),verticalAlignment=Alignment.CenterVertically) {
-                        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).selectableGroup(),horizontalArrangement=Arrangement.spacedBy(24.dp)) {
-                            listOf("" to tr("Todo","All"),"movie" to tr("Películas","Movies"),"series" to tr("Series","Series")).forEach {(key,label)->
-                                MobileTextTabRP274(label,filter==key) {choose(key)}
-                            }
-                        }
-                        if(customize!=null) MobileGlyphButtonRP274("tune",tr("Personalizar Home","Customize Home"),click=customize)
-                    }
-                }
-            }
-            if(hero!=null) {
-                Text(MobileHomeFormatRP274.meta(hero,title=poster!=null),color=MobileLookRP274.ink,fontSize=14.sp,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(horizontal=20.dp))
-                Row(Modifier.padding(horizontal=20.dp).padding(top=16.dp).widthIn(max=420.dp),horizontalArrangement=Arrangement.spacedBy(14.dp),verticalAlignment=Alignment.CenterVertically) {
-                    val saved=hero.cloudId in state.favorites
-                    MobileGlyphButtonRP274(if(saved) "check" else "plus",if(saved) tr("Quitar de Mi lista","Remove from My list") else tr("Añadir a Mi lista","Add to My list"),glass=true) {state.toggleFavorite(hero)}
-                    MobilePillRP274(tr("Reproducir","Play"),Modifier.weight(1f,fill=false).widthIn(min=196.dp),"play") {state.launch {playFromHomeRP274(state,hero)}}
-                    if(!state.kidsMode) MobileGlyphButtonRP274("trailer",tr("Ver tráiler","Watch trailer"),glass=true) {state.launch {openTrailerRP274(state,context,hero)}}
-                }
-            }
-        }
-    }
-}
-
-@Composable
 internal fun MobilePosterRP274(state:AppState,item:MediaSummary,modifier:Modifier,rank:Int?=null,fill:Boolean=false) {
     val shape=RoundedCornerShape(if(rank==null) 10.dp else 12.dp)
     val touch=remember {MutableInteractionSource()}

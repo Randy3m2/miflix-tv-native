@@ -81,11 +81,11 @@ private fun MobileTabletArtRP280(item:MediaSummary,alignment:Alignment) {
 }
 
 @Composable
-internal fun MobileTabletWideArtRP280(item:MediaSummary,heroHeight:Dp,list:LazyListState) {
+internal fun MobileTabletWideArtRP280(item:MediaSummary,heroHeight:Dp,list:LazyListState,weight:()->Float={1f}) {
     val hero=with(LocalDensity.current) {heroHeight.toPx()}
     Box(Modifier.fillMaxWidth().overflowRP280(heroHeight+180.dp)
         // Gone before the first item leaves the list, so the part behind the next row never cuts off.
-        .graphicsLayer {alpha=if(list.firstVisibleItemIndex>0) 0f else 1f-((list.firstVisibleItemScrollOffset/hero-.3f)/.6f).coerceIn(0f,1f)}
+        .graphicsLayer {alpha=weight()*(if(list.firstVisibleItemIndex>0) 0f else 1f-((list.firstVisibleItemScrollOffset/hero-.3f)/.6f).coerceIn(0f,1f))}
         .mobileFadeRP274(0f to Color.Black,.5f to Color.Black,.62f to Color.Black.copy(alpha=.82f),.76f to Color.Black.copy(alpha=.44f),.9f to Color.Black.copy(alpha=.1f),1f to Color.Transparent)) {
         MobileTabletArtRP280(item,BiasAlignment(0f,-.3f))
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color.Black.copy(alpha=.74f),.32f to Color.Black.copy(alpha=.42f),.62f to Color.Transparent)))
@@ -94,50 +94,15 @@ internal fun MobileTabletWideArtRP280(item:MediaSummary,heroHeight:Dp,list:LazyL
 }
 
 @Composable
-private fun MobileTabletTitleRP280(title:String,meta:String) {
+internal fun MobileTabletTitleRP280(title:String,meta:String) {
     val size=LocalConfiguration.current.let {MobileTabletRP280.titleSize(title,it.screenWidthDp,it.screenHeightDp)}.sp
     Text(title,color=Color.White,fontSize=size,lineHeight=size*1.05f,fontWeight=FontWeight.SemiBold,letterSpacing=(-.045).em,maxLines=3,overflow=TextOverflow.Ellipsis,modifier=Modifier.semantics {heading()})
     if(meta.isNotBlank()) Text(meta,color=MobileLookRP274.ink,fontSize=16.sp,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(top=14.dp))
 }
 
-@Composable
-internal fun MobileTabletHeroRP280(state:AppState,hero:MediaSummary?,filter:String,choose:(String)->Unit,customize:(()->Unit)?,list:LazyListState,remote:()->Unit) {
-    val context=LocalContext.current
-    val screen=LocalConfiguration.current
-    val margin=mobileMarginRP280()
-    val height=MobileTabletRP280.heroHeight(screen.screenWidthDp,screen.screenHeightDp).dp
-    Box(Modifier.fillMaxWidth()) {
-        if(hero!=null) {
-            MobileTabletWideArtRP280(hero,height,list)
-            Box(Modifier.matchParentSize().combinedClickable(onClickLabel=tr("Ver detalles","View details"),onClick={state.launch {state.open(hero)}},onLongClick={state.titleActions(hero)}).semantics {contentDescription=hero.title})
-            Column(Modifier.heightIn(min=height).padding(start=margin,end=margin,top=100.dp).widthIn(max=600.dp).arriveRP285(hero.cloudId,14.dp),verticalArrangement=Arrangement.Bottom) {
-                MobileTabletTitleRP280(hero.title,MobileHomeFormatRP274.meta(hero,title=false))
-                if(hero.overview.isNotBlank()) Text(hero.overview,color=MobileLookRP274.ink,fontSize=17.sp,lineHeight=25.sp,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(top=12.dp))
-                FlowRow(Modifier.padding(top=22.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                    val saved=hero.cloudId in state.favorites
-                    val save=if(saved) tr("Quitar de Mi lista","Remove from My list") else tr("Añadir a Mi lista","Add to My list")
-                    MobilePillRP274(tr("Reproducir","Play"),Modifier.heightIn(min=54.dp).widthIn(min=172.dp),"play") {state.launch {playFromHomeRP274(state,hero)}}
-                    MobilePillRP274(tr("Mi lista","My list"),Modifier.heightIn(min=54.dp).semantics {contentDescription=save},if(saved) "check" else "plus",primary=false) {state.toggleFavorite(hero)}
-                    if(!state.kidsMode) MobilePillRP274(tr("Tráiler","Trailer"),Modifier.heightIn(min=54.dp).semantics {contentDescription=tr("Ver tráiler","Watch trailer")},"trailer",primary=false) {state.launch {openTrailerRP274(state,context,hero)}}
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start=margin-6.dp,end=margin-7.dp,top=12.dp),verticalAlignment=Alignment.CenterVertically) {
-            MobileLogoRP274(state)
-            Row(Modifier.weight(1f).padding(start=26.dp).horizontalScroll(rememberScrollState()).selectableGroup(),horizontalArrangement=Arrangement.spacedBy(28.dp)) {
-                listOf("" to tr("Todo","All"),"movie" to tr("Películas","Movies"),"series" to tr("Series","Series")).forEach {(key,label)->
-                    MobileTextTabRP274(label,filter==key,17.sp) {choose(key)}
-                }
-            }
-            if(customize!=null) MobileGlyphButtonRP274("tune",tr("Personalizar Home","Customize Home"),click=customize)
-            MobileTopActionsRP274(state,remote)
-        }
-    }
-}
-
 /** Title on the left and episodes on the right; one column when the tablet is upright. */
 @Composable
-internal fun MobileTabletDetailRP280(state:AppState,item:MediaSummary,detail:MediaDetails?,resume:PlaybackProgress?,friends:Int,tab:String,choose:(String)->Unit,sheet:(String)->Unit,episodeMenu:(EpisodeSummary)->Unit,person:(CastMember)->Unit) {
+internal fun MobileTabletDetailRP280(state:AppState,item:MediaSummary,detail:MediaDetails?,resume:PlaybackProgress?,saved:State<List<MobileDownloadEntryRP134>?>,friends:Int,tab:String,choose:(String)->Unit,sheet:(String)->Unit,episodeMenu:(EpisodeSummary)->Unit,person:(CastMember)->Unit) {
     val screen=LocalConfiguration.current
     val margin=mobileMarginRP280()
     val split=MobileTabletRP280.split(screen.screenWidthDp,screen.screenHeightDp,screen.fontScale)
@@ -162,13 +127,13 @@ internal fun MobileTabletDetailRP280(state:AppState,item:MediaSummary,detail:Med
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha=.45f),.26f to Color.Transparent,.42f to Color.Transparent,.82f to Color.Black.copy(alpha=.72f))))
                 }
                 Column(Modifier.width(margin+info).fillMaxHeight().verticalScroll(rememberScrollState()).heightIn(min=height).padding(start=margin,top=90.dp,bottom=bottom+14.dp),verticalArrangement=Arrangement.Bottom) {
-                    MobileTabletInfoRP280(state,item,detail,resume,info,sheet)
+                    MobileTabletInfoRP280(state,item,detail,resume,saved,info,sheet)
                 }
                 if(aside) Column(Modifier.align(Alignment.TopEnd).padding(end=margin-10.dp).width(pane).fillMaxHeight().statusBarsPadding().padding(top=12.dp)) {
-                    MobileTabletHeaderRP280(state,item,detail,showCast,choose,sheet)
+                    MobileTabletHeaderRP280(state,item,detail,saved,showCast,choose,sheet)
                     LazyColumn(Modifier.weight(1f).padding(end=if(showCast) 10.dp else 0.dp).mobileFadeRP274(0f to Color.Transparent,.02f to Color.Black,1f to Color.Black),state=list,contentPadding=PaddingValues(top=14.dp,bottom=bottom)) {
                         if(showCast) castRP275(cast,pane.value.toInt(),0.dp,person)
-                        else if(series) episodesRP280(state,item,detail,0.dp,pane*.31f,episodeMenu)
+                        else if(series) episodesRP280(state,item,detail,saved,0.dp,pane*.31f,episodeMenu)
                     }
                 }
             } else {
@@ -178,12 +143,12 @@ internal fun MobileTabletDetailRP280(state:AppState,item:MediaSummary,detail:Med
                     item("hero") {
                         Box(Modifier.fillMaxWidth()) {
                             MobileTabletWideArtRP280(item,hero,list)
-                            Column(Modifier.heightIn(min=hero).padding(start=margin,end=margin,top=90.dp).widthIn(max=600.dp),verticalArrangement=Arrangement.Bottom) {MobileTabletInfoRP280(state,item,detail,resume,minOf(inner,600.dp),sheet)}
+                            Column(Modifier.heightIn(min=hero).padding(start=margin,end=margin,top=90.dp).widthIn(max=600.dp),verticalArrangement=Arrangement.Bottom) {MobileTabletInfoRP280(state,item,detail,resume,saved,minOf(inner,600.dp),sheet)}
                         }
                     }
-                    if(series || cast.isNotEmpty()) item("header") {Box(Modifier.padding(start=margin,end=margin-10.dp,top=28.dp,bottom=10.dp)) {MobileTabletHeaderRP280(state,item,detail,showCast,choose,sheet)}}
+                    if(series || cast.isNotEmpty()) item("header") {Box(Modifier.padding(start=margin,end=margin-10.dp,top=28.dp,bottom=10.dp)) {MobileTabletHeaderRP280(state,item,detail,saved,showCast,choose,sheet)}}
                     if(showCast) castRP275(cast,inner.value.toInt(),margin,person)
-                    else if(series) episodesRP280(state,item,detail,margin,(inner*.31f).coerceAtMost(260.dp),episodeMenu)
+                    else if(series) episodesRP280(state,item,detail,saved,margin,(inner*.31f).coerceAtMost(260.dp),episodeMenu)
                 }
             }
             MobileTabletDetailBarRP280(state,item,detail,friends,margin,if(split) Modifier else Modifier.graphicsLayer {
@@ -207,11 +172,12 @@ private fun MobileTabletDetailBarRP280(state:AppState,item:MediaSummary,detail:M
 }
 
 @Composable
-private fun ColumnScope.MobileTabletInfoRP280(state:AppState,item:MediaSummary,detail:MediaDetails?,resume:PlaybackProgress?,width:Dp,sheet:(String)->Unit) {
+private fun ColumnScope.MobileTabletInfoRP280(state:AppState,item:MediaSummary,detail:MediaDetails?,resume:PlaybackProgress?,downloads:State<List<MobileDownloadEntryRP134>?>,width:Dp,sheet:(String)->Unit) {
     val context=LocalContext.current
     val series=item.type=="series"
     MobileTabletTitleRP280(item.title,MobileDetailFormatRP275.meta(item,detail))
-    if(rememberDownloadedRP289(item)) Text(tr("✓ Disponible sin conexión","✓ Available offline"),color=MobileLookRP274.ink,fontSize=14.sp)
+    val mark=mobileTitleMarkRP291(state,item,downloads.value.orEmpty())
+    if(!state.kidsMode) MobileDownloadLineRP291(mark,series,downloads.value.orEmpty().count {it.uri!=null},Modifier.padding(top=12.dp))
     if(item.overview.isNotBlank()) MobileDetailSynopsisRP275(item,0.dp)
     val saved=item.cloudId in state.favorites
     val play:@Composable (Modifier)->Unit={modifier->
@@ -220,7 +186,7 @@ private fun ColumnScope.MobileTabletInfoRP280(state:AppState,item:MediaSummary,d
     val actions:@Composable ()->Unit={
         MobileRoundRP280(if(saved) "check" else "plus",if(saved) tr("Quitar de Mi lista","Remove from My list") else tr("Añadir a Mi lista","Add to My list")) {state.toggleFavorite(item)}
         // A series downloads by season or episode, beside the episodes themselves.
-        if(!state.kidsMode && !series) MobileRoundRP280("download",tr("Descargar película","Download movie"),enabled=!state.mobileDownloadBusyRP134 && !state.selectedUpcoming) {state.launch {state.downloadMobileItemRP134(item)}}
+        if(!state.kidsMode && !series) MobileRoundRP280("download",if(mark.held) tr("Ver descarga","View download") else tr("Descargar película","Download movie"),enabled=mark.held || (!state.mobileDownloadBusyRP134 && !state.selectedUpcoming),mark=mark) {if(mark.held) state.screen=Screen.DOWNLOADS else state.launch {state.downloadMobileItemRP134(item)}}
         MobileRoundRP280("trailer",tr("Ver tráiler","Watch trailer")) {state.launch {openTrailerRP274(state,context,item)}}
         if(!state.kidsMode && !state.easyModeRP79) MobileRoundRP280("friends",tr("Crear Watch Party","Create Watch Party")) {state.launch {if(state.createWatchParty(true)!=null) state.screen=Screen.WATCH_PARTY}}
         MobileRoundRP280("more",tr("Más opciones","More options")) {sheet("more")}
@@ -238,15 +204,16 @@ private fun ColumnScope.MobileTabletInfoRP280(state:AppState,item:MediaSummary,d
 }
 
 @Composable
-private fun MobileRoundRP280(icon:String,label:String,enabled:Boolean=true,click:()->Unit) {
+private fun MobileRoundRP280(icon:String,label:String,enabled:Boolean=true,mark:DownloadMarkRP291?=null,click:()->Unit) {
     Box(Modifier.size(54.dp).clip(CircleShape).background(MobileLookRP274.glass).border(1.dp,Color.White.copy(alpha=.08f),CircleShape)
         .clickable(enabled=enabled,onClickLabel=label,role=Role.Button,onClick=click).semantics {contentDescription=label},contentAlignment=Alignment.Center) {
-        MobileGlyphRP274(icon,tint=if(enabled) Color.White else Color.White.copy(alpha=.4f))
+        val tint=if(enabled) Color.White else Color.White.copy(alpha=.4f)
+        if(mark!=null) MobileDownloadGlyphRP291(mark,24.dp,tint) else MobileGlyphRP274(icon,tint=tint)
     }
 }
 
 @Composable
-private fun MobileTabletHeaderRP280(state:AppState,item:MediaSummary,detail:MediaDetails?,showCast:Boolean,choose:(String)->Unit,sheet:(String)->Unit) {
+private fun MobileTabletHeaderRP280(state:AppState,item:MediaSummary,detail:MediaDetails?,downloads:State<List<MobileDownloadEntryRP134>?>,showCast:Boolean,choose:(String)->Unit,sheet:(String)->Unit) {
     if(item.type!="series") {
         if(!detail?.cast.isNullOrEmpty()) Box(Modifier.heightIn(min=44.dp),contentAlignment=Alignment.CenterStart) {MobileHeadingRP274(tr("Reparto","Cast"),0.dp)}
         return
@@ -263,25 +230,29 @@ private fun MobileTabletHeaderRP280(state:AppState,item:MediaSummary,detail:Medi
                 Text(tr("Temporada ","Season ")+state.currentSeason,color=Color.White,fontSize=16.sp,fontWeight=FontWeight.Medium,maxLines=1)
                 MobileGlyphRP274("caret",tint=MobileLookRP274.soft,size=18.dp)
             }
-            if(!state.kidsMode) MobileFlatRP280("download",tr("Descargar temporada seleccionada","Download selected season"),!state.mobileDownloadBusyRP134 && !state.selectedUpcoming) {state.launch {state.downloadMobileSeasonRP134()}}
+            if(!state.kidsMode) {
+                val mark=mobileTitleMarkRP291(state,item,downloads.value.orEmpty())
+                MobileFlatRP280("download",if(mark.held) tr("Ver descarga","View download") else tr("Descargar temporada seleccionada","Download selected season"),mark.held || (!state.mobileDownloadBusyRP134 && !state.selectedUpcoming),mark) {if(mark.held) state.screen=Screen.DOWNLOADS else state.launch {state.downloadMobileSeasonRP134()}}
+            }
         }
     }
 }
 
 @Composable
-private fun MobileFlatRP280(icon:String,label:String,enabled:Boolean=true,click:()->Unit) {
+private fun MobileFlatRP280(icon:String,label:String,enabled:Boolean=true,mark:DownloadMarkRP291?=null,click:()->Unit) {
     Box(Modifier.size(44.dp).clip(CircleShape).clickable(enabled=enabled,onClickLabel=label,role=Role.Button,onClick=click).semantics {contentDescription=label},contentAlignment=Alignment.Center) {
-        MobileGlyphRP274(icon,tint=if(enabled) Color.White else Color.White.copy(alpha=.35f))
+        val tint=if(enabled) Color.White else Color.White.copy(alpha=.35f)
+        if(mark!=null) MobileDownloadGlyphRP291(mark,tint=tint) else MobileGlyphRP274(icon,tint=tint)
     }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.episodesRP280(state:AppState,item:MediaSummary,detail:MediaDetails?,margin:Dp,still:Dp,menu:(EpisodeSummary)->Unit) {
+private fun androidx.compose.foundation.lazy.LazyListScope.episodesRP280(state:AppState,item:MediaSummary,detail:MediaDetails?,downloads:State<List<MobileDownloadEntryRP134>?>,margin:Dp,still:Dp,menu:(EpisodeSummary)->Unit) {
     if(state.episodes.isEmpty() && detail==null) item("episodes-loading") {Text(tr("Cargando episodios…","Loading episodes…"),color=MobileLookRP274.soft,fontSize=15.sp,modifier=Modifier.padding(horizontal=margin,vertical=20.dp))}
-    items(state.episodes.toList(),key={"${it.season}:${it.episode}"}) {ep->MobileTabletEpisodeRP280(state,item,ep,margin,still) {menu(ep)}}
+    items(state.episodes.toList(),key={"${it.season}:${it.episode}"}) {ep->MobileTabletEpisodeRP280(state,item,ep,downloads,margin,still) {menu(ep)}}
 }
 
 @Composable
-private fun MobileTabletEpisodeRP280(state:AppState,item:MediaSummary,ep:EpisodeSummary,margin:Dp,still:Dp,menu:()->Unit) {
+private fun MobileTabletEpisodeRP280(state:AppState,item:MediaSummary,ep:EpisodeSummary,downloads:State<List<MobileDownloadEntryRP134>?>,margin:Dp,still:Dp,menu:()->Unit) {
     val shape=RoundedCornerShape(12.dp)
     val number=MobileDetailFormatRP275.number(ep)
     val watched=state.episodeWatched(item,ep)
@@ -305,7 +276,10 @@ private fun MobileTabletEpisodeRP280(state:AppState,item:MediaSummary,ep:Episode
             if(ep.overview.isNotBlank()) Text(ep.overview,color=MobileLookRP274.ink,fontSize=14.sp,lineHeight=20.sp,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(top=6.dp))
         }
         Row {
-            if(!state.kidsMode) MobileFlatRP280("download",tr("Descargar episodio ","Download episode ")+number,!state.mobileDownloadBusyRP134 && MobileTabletRP280.released(ep,java.time.LocalDate.now().toString())) {state.launch {state.downloadMobileItemRP134(item,ep.season,ep.episode)}}
+            if(!state.kidsMode) {
+                val mark by remember(downloads,ep.season,ep.episode) {derivedStateOf {mobileEpisodeMarkRP291(downloads.value,ep)}}
+                MobileFlatRP280("download",(if(mark.held) tr("Ver descarga del episodio ","View download of episode ") else tr("Descargar episodio ","Download episode "))+number,mark.held || (!state.mobileDownloadBusyRP134 && MobileTabletRP280.released(ep,java.time.LocalDate.now().toString())),mark) {if(mark.held) state.screen=Screen.DOWNLOADS else state.launch {state.downloadMobileItemRP134(item,ep.season,ep.episode)}}
+            }
             MobileFlatRP280("more",tr("Opciones del episodio ","Options for episode ")+number,click=menu)
         }
     }

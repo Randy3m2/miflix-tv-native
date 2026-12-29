@@ -1,7 +1,7 @@
-@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 package com.miflix.native2.ui
 
-import androidx.compose.foundation.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.lazy.grid.*
@@ -13,13 +13,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.tv.material3.Text
-import coil3.compose.AsyncImage
 import com.miflix.native2.data.*
 import com.miflix.native2.model.*
 import kotlinx.coroutines.*
@@ -28,29 +29,37 @@ import java.time.LocalDate
 private val mobileLeagueMemoryRP133=linkedMapOf<String,String>()
 
 @Composable
-internal fun MobileLiveRP133(state:AppState,select:((PlayerRequest)->Unit)?=null,initial:String="TV") {
+internal fun MobileLiveRP133(state:AppState,select:((PlayerRequest)->Unit)?=null,initial:String="TV",back:(()->Unit)?=null,remote:(()->Unit)?=null) {
     val liveOwner=state.localExtrasScope()
     var league by rememberSaveable(liveOwner) {mutableStateOf(if(initial!="TV") initial else mobileLeagueMemoryRP133[liveOwner] ?: initial)}
     val latestLeague by rememberUpdatedState(league)
     DisposableEffect(liveOwner) {onDispose {mobileLeagueMemoryRP133.remove(liveOwner);mobileLeagueMemoryRP133[liveOwner]=latestLeague;while(mobileLeagueMemoryRP133.size>6) mobileLeagueMemoryRP133.remove(mobileLeagueMemoryRP133.keys.first())}}
 
-    Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        LazyRow(contentPadding=PaddingValues(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            items(listOf("TV","NBA","MLB","F1","LIDOM","Others")) {key->MobileButtonRP133(if(key=="TV") "Live TV" else if(key=="F1") "F1 · MotoGP" else key,selected=league==key) {league=key}}
+    // The player and Multi-view open this same page inside a sheet, which brings its own title and margins.
+    val page=remote!=null
+    val side=if(page) 20.dp else 4.dp
+    val bottom=if(page) WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()+MobileLookRP274.dockSpace+24.dp else 24.dp
+    Box(Modifier.fillMaxSize()) {
+        if(page) MobileAmbientRP274(null)
+        Column(Modifier.fillMaxSize().then(if(page) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal+WindowInsetsSides.Top)).imePadding() else Modifier)) {
+            if(remote!=null) MobileTopBarRP274(state,back=back,title=tr("En vivo","Live"),remote=remote)
+            MobileTabsRP277(listOf("TV" to "TV","LIDOM" to "LIDOM","MLB" to "MLB","NBA" to "NBA","F1" to "F1 · MotoGP","Others" to tr("Otros","Others")),if(league=="Tirso 24/7") "TV" else league,side) {league=it}
+            Box(Modifier.weight(1f)) {
+                if(league=="TV" || league=="Tirso 24/7") MobileChannelsRP133(state,select,side,bottom,featured=page)
+                else MobileSportsRP133(state,league,select,side,bottom)
+            }
         }
-        if(league=="TV") MobileChannelsRP133(state,select)
-        else if(league=="Tirso 24/7") MobileChannelsRP133(state,select)
-        else MobileSportsRP133(state,league,select)
     }
 }
 
 @Composable
-internal fun MobileChannelsRP133(state:AppState,select:((PlayerRequest)->Unit)?=null) {
+private fun MobileChannelsRP133(state:AppState,select:((PlayerRequest)->Unit)?,side:Dp,bottom:Dp,featured:Boolean) {
     val context=LocalContext.current
     val owner=CustomChannelsRP45.owner(state)
     val revision by CustomChannelsRP45.changesRP48.collectAsState()
     val favoriteRevision=LiveLibrary.revision
     var channels by remember(owner) {mutableStateOf<List<CustomChannelRP45>>(emptyList())}
+    var loaded by remember(owner) {mutableStateOf(false)}
     var favorites by remember(owner) {mutableStateOf<List<FavoriteChannel>>(emptyList())}
     val saved=remember(owner) {LiveChannelNavigationRP40.matching(state,state.playerRequest)}
     var category by rememberSaveable(owner) {mutableStateOf(saved?.category?.value?.name ?: "Favorites")}
@@ -58,13 +67,18 @@ internal fun MobileChannelsRP133(state:AppState,select:((PlayerRequest)->Unit)?=
     var count by rememberSaveable(category,query) {mutableIntStateOf((saved?.offset ?: 10).coerceAtLeast(10))}
     val scroll=rememberLazyListState(saved?.scrollIndex ?: 0,saved?.scrollOffset ?: 0)
     var initialCategory by remember {mutableStateOf(true)}
-    LaunchedEffect(category,query) {if(initialCategory) initialCategory=false else {count=10;scroll.scrollToItem(0)}}
+    LaunchedEffect(category,query) {if(initialCategory) initialCategory=false else {count=10;if(scroll.firstVisibleItemIndex>1) scroll.scrollToItem(1)}}
+    var searching by rememberSaveable(owner) {mutableStateOf(query.isNotBlank())}
+    val teams=remember(owner) {LidomRepository(context,state.localExtrasScope()).teams}
+    val live=MobileLiveFormatRP277.featured(rememberLidomScoresRP277(LiveScoresRP11.today(),featured),teams)
+    var broadcast by remember {mutableStateOf<String?>(null)}
+    broadcast?.let {id->LidomMultiViewPickerRP9(state,id,select={req->broadcast=null;if(select!=null) select(req) else state.openLivePlayer(req)},close={broadcast=null})}
     var options by remember {mutableStateOf<CustomChannelRP45?>(null)}
     var rokuRequest by remember {mutableStateOf<PlayerRequest?>(null)}
     rokuRequest?.let {request->RokuCastSheetRP182(request) {rokuRequest=null}}
     LaunchedEffect(owner,revision,favoriteRevision) {
         val snapshot=withContext(Dispatchers.IO) {CustomChannelsRP45.list(context,owner,true) to LiveLibrary.favorites(context,state)}
-        channels=snapshot.first;favorites=snapshot.second
+        channels=snapshot.first;favorites=snapshot.second;loaded=true
     }
     val favoriteIds=remember(favorites) {favorites.map {it.channel.id}.toSet()}
     val visible=remember(channels,category,query,favoriteIds) {
@@ -79,63 +93,72 @@ internal fun MobileChannelsRP133(state:AppState,select:((PlayerRequest)->Unit)?=
             visible.map {BrowserChannelRP34(CustomChannelsRP45.provider,LiveChannel(it.id,"tv",it.name,it.logo,it.category,it.number))},query,count,count<visible.size,scroll.firstVisibleItemIndex,scroll.firstVisibleItemScrollOffset))
         if(select!=null) select(request) else state.openLivePlayer(request)
     }
-    options?.let {channel->MobileSheetRP133(channel.name,{options=null}) {
-        MobileButtonRP133(tr("Reproducir","Play"),"play",Modifier.fillMaxWidth()) {options=null;tune(channel)}
-        MobileButtonRP133("Roku Media Player","cast",Modifier.fillMaxWidth()) {options=null;rokuRequest=CustomChannelsRP45.request(channel)}
-        MobileButtonRP133(tr("Favorito","Favorite"),"heart",Modifier.fillMaxWidth(),selected=channel.id in favoriteIds) {LiveLibrary.toggle(context,state,CustomChannelsRP45.provider,LiveChannel(channel.id,"tv",channel.name,channel.logo,channel.category,channel.number))}
-        MobileButtonRP133(tr("Eliminar canal","Remove channel"),"close",Modifier.fillMaxWidth()) {state.launch {withContext(Dispatchers.IO) {CustomChannelsRP45.remove(context,owner,channel.id)};options=null}}
+    fun favorite(channel:CustomChannelRP45) {LiveLibrary.toggle(context,state,CustomChannelsRP45.provider,LiveChannel(channel.id,"tv",channel.name,channel.logo,channel.category,channel.number))}
+    options?.let {channel->MobileSheetRP274(channel.name,{options=null}) {
+        MobileSheetRowRP274(tr("Reproducir","Play"),"play") {options=null;tune(channel)}
+        MobileSheetRowRP274("Roku Media Player","remote") {options=null;rokuRequest=CustomChannelsRP45.request(channel)}
+        MobileSheetRowRP274(tr("Favorito","Favorite"),"heart",if(channel.id in favoriteIds) tr("Guardado","Saved") else null) {favorite(channel)}
+        MobileSheetRowRP274(tr("Eliminar canal","Remove channel"),"trash") {state.launch {withContext(Dispatchers.IO) {CustomChannelsRP45.remove(context,owner,channel.id)};options=null}}
     }}
-    Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-        MobileFieldRP133(query,{query=it},tr("Buscar canales…","Search channels…"),modifier=Modifier.padding(horizontal=16.dp))
-        LazyRow(contentPadding=PaddingValues(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            items(listOf("Favorites")+channels.map {it.category}.distinct()+"All") {cat->
-                MobileButtonRP133(when(cat) {"Favorites"->tr("Favoritos","Favorites");"All"->tr("Todos","All");else->cat},selected=cat==category) {category=cat}
-            }
-        }
-        LazyColumn(Modifier.weight(1f),state=scroll,contentPadding=PaddingValues(horizontal=16.dp,vertical=6.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            items(visible.take(count),key={it.id}) {channel->
-                Row(Modifier.fillMaxWidth().mobileGlassRP133(state.playerRequest?.liveChannelId==channel.id)
-                    .combinedClickable(onClick={tune(channel)},onLongClick={options=channel}).padding(12.dp),
-                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                    Box(Modifier.size(56.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha=.3f)),contentAlignment=Alignment.Center) {
-                        if(channel.logo.isNullOrBlank()) Text(channel.name.take(3),color=Color.White,fontWeight=FontWeight.Bold)
-                        else AsyncImage(channel.logo,null,Modifier.fillMaxSize().padding(3.dp),contentScale=ContentScale.Fit)
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(channel.name,color=Color.White,fontSize=15.sp,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
-                        Text(channel.number.toString()+" · "+channel.category,color=Muted,fontSize=11.sp,maxLines=1)
-                    }
-                    MobileIconButtonRP133("heart",tr("Favorito","Favorite"),selected=channel.id in favoriteIds) {
-                        LiveLibrary.toggle(context,state,CustomChannelsRP45.provider,LiveChannel(channel.id,"tv",channel.name,channel.logo,channel.category,channel.number))
-                    }
+    LazyColumn(Modifier.fillMaxSize(),state=scroll,contentPadding=PaddingValues(bottom=bottom)) {
+        // Always present, so the featured game can appear without moving the saved channel position.
+        item("featured") {
+            Column(Modifier.fillMaxWidth().heightIn(min=1.dp)) {
+                if(live!=null) {
+                    MobileGameFaceRP277(live.second,live.third,96.dp,.62f,Modifier.padding(top=6.dp),pick={broadcast=it.id}) {MobileGameMiddleRP277(live.first,"","",true)}
+                    MobilePillRP274(tr("Ver el juego","Watch the game"),Modifier.align(Alignment.CenterHorizontally).widthIn(max=560.dp).fillMaxWidth().padding(horizontal=side).padding(bottom=14.dp),"play") {broadcast=live.third.id}
                 }
             }
-            if(visible.isEmpty()) item {Text(tr("No hay canales aquí. Selecciona otra categoría.","No channels here. Choose another category."),color=Muted,modifier=Modifier.padding(16.dp))}
-            if(count<visible.size) item {MobileButtonRP133(tr("Cargar 10 más","Load 10 more"),"plus",Modifier.fillMaxWidth()) {count+=10}}
         }
+        stickyHeader("filters") {
+            Column(Modifier.fillMaxWidth().background(if(!featured) MobileBgRP133 else if(ThemeRuntimeRP177.id.isBlank()) MobileLookRP274.ground else MobileLookRP274.ground.copy(alpha=.9f))) {
+                if(searching) Row(Modifier.fillMaxWidth().padding(start=side,end=(side-11.dp).coerceAtLeast(0.dp),top=4.dp),verticalAlignment=Alignment.CenterVertically) {
+                    MobileSearchFieldRP276(query,{query=it},Modifier.weight(1f),tr("Buscar canales…","Search channels…"),voice=null)
+                    MobileGlyphButtonRP274("close",tr("Cerrar búsqueda","Close search")) {searching=false;query=""}
+                }
+                Row(Modifier.fillMaxWidth().padding(end=(side-11.dp).coerceAtLeast(0.dp)),verticalAlignment=Alignment.CenterVertically) {
+                    MobileTabsRP277((listOf("Favorites")+channels.map {it.category}.distinct()+"All").distinct().map {cat->cat to when(cat) {"Favorites"->tr("Favoritos","Favorites");"All"->tr("Todos","All");else->cat}},
+                        category,side,Modifier.weight(1f),small=true) {category=it}
+                    if(!searching) MobileGlyphButtonRP274("search",tr("Buscar canales","Search channels")) {searching=true}
+                }
+            }
+        }
+        items(visible.take(count),key={it.id}) {channel->
+            MobileChannelRowRP277(channel,channel.id in favoriteIds,state.playerRequest?.liveChannelId==channel.id,side,{tune(channel)},{options=channel}) {favorite(channel)}
+            MobileLineRP277(Modifier.padding(start=side+64.dp))
+        }
+        if(!loaded) item("loading") {MobileNoteRP276(tr("Cargando…","Loading…"),Modifier.padding(horizontal=side))}
+        else if(visible.isEmpty()) item("empty") {
+            Column(Modifier.padding(horizontal=side)) {
+                MobileNoteRP276(if(category=="Favorites" && query.isBlank()) tr("Toca el corazón de un canal para tenerlo aquí.","Tap a channel's heart to keep it here.") else tr("No hay canales aquí. Selecciona otra categoría.","No channels here. Choose another category."))
+                if(category!="All" && channels.isNotEmpty()) MobilePillRP274(tr("Ver todos los canales","See all channels"),Modifier.padding(top=10.dp).fillMaxWidth(),primary=false) {category="All"}
+            }
+        }
+        if(count<visible.size) item("more") {MobilePillRP274(tr("Cargar 10 más","Load 10 more"),Modifier.padding(horizontal=side,vertical=16.dp).fillMaxWidth(),"plus",primary=false) {count+=10}}
     }
 }
-
 @Composable
-private fun MobileSportsRP133(state:AppState,league:String,select:((PlayerRequest)->Unit)?) {
+private fun MobileSportsRP133(state:AppState,league:String,select:((PlayerRequest)->Unit)?,side:Dp,bottom:Dp) {
     var tab by rememberSaveable(league) {mutableStateOf("Games")}
     var subscriptions by remember {mutableStateOf(false)}
-    Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-        LazyRow(contentPadding=PaddingValues(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            items(listOf("Games","Table","Stats","Players")) {key->MobileButtonRP133(key,selected=tab==key) {tab=key}}
-            if(league!="Others") item {MobileButtonRP133(tr("Seguir","Follow"),"plus") {subscriptions=true}}
+    Column(Modifier.fillMaxSize()) {
+        // "Others" mixes several sports, so it has no table, leaders or teams to follow.
+        if(league!="Others") Row(Modifier.fillMaxWidth().padding(end=(side-8.dp).coerceAtLeast(0.dp)),verticalAlignment=Alignment.CenterVertically) {
+            MobileTabsRP277(listOf("Games" to tr("Juegos","Games"),"Table" to tr("Tabla","Table"),"Stats" to tr("Líderes","Leaders"),"Players" to tr("Jugadores","Players")),tab,side,Modifier.weight(1f),small=true) {tab=it}
+            // Four tabs and this action share the row: the word shows only where all of it fits.
+            if(LocalConfiguration.current.screenWidthDp<370 || LocalDensity.current.fontScale>1.1f) MobileGlyphButtonRP274("plus",tr("Seguir","Follow")) {subscriptions=true}
+            else Row(Modifier.heightIn(min=44.dp).clickable(role=Role.Button) {subscriptions=true}.padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically) {
+                Text(tr("Seguir","Follow"),color=Color.White,fontSize=15.sp,fontWeight=FontWeight.Medium,maxLines=1)
+            }
         }
-        if(tab=="Games") {
-            if(league=="LIDOM") MobileLidomRP133(state,select)
-            else MobileSportGamesRP133(state,league,select)
-        } else if(league=="Others") Text(tr("Selecciona una liga para ver sus estadísticas.","Select a league for statistics."),color=Muted,modifier=Modifier.padding(20.dp))
-        else MobileLeagueDataRP133(league,tab)
+        if(tab!="Games" && league!="Others") MobileLeagueDataRP133(league,tab,side,bottom)
+        else if(league=="LIDOM") MobileLidomRP133(state,select,side,bottom)
+        else MobileSportGamesRP133(state,league,select,side,bottom)
     }
     if(subscriptions) MobileSubscriptionsRP133(state,league) {subscriptions=false}
 }
-
 @Composable
-private fun MobileSportGamesRP133(state:AppState,league:String,select:((PlayerRequest)->Unit)?) {
+private fun MobileSportGamesRP133(state:AppState,league:String,select:((PlayerRequest)->Unit)?,side:Dp,bottom:Dp) {
     val repo=remember {LiveRepository()}
     var categories by remember(league) {mutableStateOf<List<LiveCategory>>(emptyList())}
     var category by remember(league) {mutableStateOf<LiveCategory?>(null)}
@@ -145,7 +168,7 @@ private fun MobileSportGamesRP133(state:AppState,league:String,select:((PlayerRe
     var skip by remember(league) {mutableIntStateOf(0)}
     var nextSkip by remember(league) {mutableIntStateOf(0)}
     var more by remember(league) {mutableStateOf(false)}
-    var resolving by remember {mutableStateOf(false)}
+    var resolving by remember {mutableStateOf<String?>(null)}
     val owner=state.localExtrasScope()
     var links by remember {mutableStateOf<Pair<LiveChannel,List<StreamChoice>>?>(null)}
     val manifest=state.calendarLiveManifest("sports")
@@ -178,85 +201,97 @@ private fun MobileSportGamesRP133(state:AppState,league:String,select:((PlayerRe
             sportsRecordingRP72=SportsRecordingPolicyRP72.recording(category?.name.orEmpty(),category?.id.orEmpty(),category?.genre,channel.name,channel.description))
         if(select!=null) select(req) else state.openLivePlayer(if(all.isEmpty()) req else state.sportsRequestRP71(req,all.take(5)))
     }
-    links?.let {(channel,streams)->MobileSheetRP133(channel.name,{links=null}) {
-        LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp)) {itemsIndexed(streams) {_,stream->MobileButtonRP133(stream.name+" · "+stream.title,"play",Modifier.fillMaxWidth()) {links=null;play(channel,stream,emptyList())}}}
+    links?.let {(channel,streams)->MobileSheetRP274(channel.name,{links=null}) {
+        if(streams.isEmpty()) MobileNoteRP276(tr("Sin fuentes disponibles","No sources available"),Modifier.padding(horizontal=20.dp))
+        streams.forEach {stream->MobileSheetRowRP274(listOf(stream.name,stream.title).filter {it.isNotBlank()}.distinct().joinToString(" · "),"play") {links=null;play(channel,stream,emptyList())}}
     }}
     var recordingFilter by rememberSaveable(league,category?.id,category?.genre) {mutableStateOf("all")}
     val recording=remember(league,category,games) {MobileLatestRP139.recordingMode(league,category,games)}
     val recordingKeys=remember(games,category) {games.associate {it.id to MobileLatestRP139.recordingGroup(it,category)}}
     val recordingGroups=remember(recordingKeys) {recordingKeys.values.distinct()}
     val shown=remember(games,recording,recordingFilter,recordingKeys) {if(recording && recordingFilter!="all") games.filter {recordingKeys[it.id]==recordingFilter} else games}
-    LazyVerticalGrid(GridCells.Adaptive(160.dp),Modifier.fillMaxSize(),contentPadding=PaddingValues(16.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-        item(span={GridItemSpan(maxLineSpan)},key="sport-controls") {
-        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-        if(categories.size>1) LazyRow(contentPadding=PaddingValues(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {items(categories,key={it.id+it.genre}) {cat->MobileButtonRP133(cat.genre ?: cat.name,selected=cat==category) {skip=0;games=emptyList();category=cat}}}
-        if(busy) Text(tr("Cargando eventos…","Loading events…"),color=MobileTintRP133,modifier=Modifier.padding(horizontal=16.dp))
-        if(message.isNotBlank()) Text(message,color=Muted,modifier=Modifier.padding(horizontal=16.dp))
-        if(recording) {
-            Text(tr("Grabaciones por deporte","Recordings by sport"),color=Muted,fontSize=13.sp)
-            LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                items(listOf("all")+recordingGroups,key={it}) {sport->MobileButtonRP133(when(sport) {
-                    "all"->tr("Todos","All");"basketball"->"NBA";"baseball"->tr("Béisbol","Baseball");"football"->"NFL";"soccer"->tr("Fútbol","Soccer");"f1"->"F1 / MotoGP";"combat"->tr("Combate","Combat");"tennis"->tr("Tenis","Tennis");"hockey"->"Hockey";else->tr("Otros","Other")
-                },selected=recordingFilter==sport) {recordingFilter=sport}}
+    Column(Modifier.fillMaxSize()) {
+        if(categories.size>1) MobileTabsRP277(categories.map {cat->cat.id+"\n"+cat.genre to (cat.genre ?: cat.name)}.distinctBy {it.first},category?.let {it.id+"\n"+it.genre}.orEmpty(),side,small=true) {key->
+            categories.firstOrNull {it.id+"\n"+it.genre==key}?.takeIf {it!=category}?.let {skip=0;games=emptyList();category=it}
+        }
+        if(recording) MobileTabsRP277((listOf("all")+recordingGroups).distinct().map {sport->sport to when(sport) {
+            "all"->tr("Todas las grabaciones","All recordings");"basketball"->"NBA";"baseball"->tr("Béisbol","Baseball");"football"->"NFL";"soccer"->tr("Fútbol","Soccer");"f1"->"F1 / MotoGP";"combat"->tr("Combate","Combat");"tennis"->tr("Tenis","Tennis");"hockey"->"Hockey";else->tr("Otros","Other")
+        }},recordingFilter,side,small=true) {recordingFilter=it}
+        LazyVerticalGrid(GridCells.Adaptive(152.dp),Modifier.weight(1f),contentPadding=PaddingValues(start=side,end=side,top=8.dp,bottom=bottom),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+            if(busy) item(span={GridItemSpan(maxLineSpan)}) {MobileNoteRP276(tr("Cargando eventos…","Loading events…"))}
+            if(message.isNotBlank()) item(span={GridItemSpan(maxLineSpan)}) {MobileNoteRP276(message)}
+            gridItems(shown,key={it.id}) {game->
+                MobileEventCardRP277(game,MotoGpCalendarRP138.matches(game.name+" "+category?.name.orEmpty()+" "+category?.genre.orEmpty()),resolving==game.id,{state.launch {
+                    if(resolving==null) {resolving=game.id;try {
+                        val streams=repo.streams(manifest,game);require(streams.isNotEmpty()) {tr("Sin fuentes disponibles","No sources available")};play(game,streams.first(),streams)
+                    } finally {resolving=null}}
+                }}) {state.launch {links=game to repo.streams(manifest,game)}}
             }
+            if(more && !busy) item(span={GridItemSpan(maxLineSpan)}) {MobilePillRP274(tr("Cargar más juegos","Load more games"),Modifier.fillMaxWidth(),"plus",primary=false) {skip=nextSkip}}
+            if(!busy && message.isBlank() && shown.isEmpty()) item(span={GridItemSpan(maxLineSpan)}) {MobileNoteRP276(tr("La fuente aún no ha publicado eventos.","No events published by this source yet."))}
         }
-        }
-        }
-            gridItems(shown,key={it.id}) {game->Column(Modifier.mobileGlassRP133().combinedClickable(onClick={state.launch {
-                if(!resolving) {resolving=true;try {
-                    val streams=repo.streams(manifest,game);require(streams.isNotEmpty()) {tr("Sin fuentes disponibles","No sources available")};play(game,streams.first(),streams)
-                } finally {resolving=false}}
-            }},onLongClick={state.launch {links=game to repo.streams(manifest,game)}})) {
-                Box(Modifier.fillMaxWidth().aspectRatio(16f/9f)) {
-                    AsyncImage(game.poster,game.name,Modifier.fillMaxSize().clip(RoundedCornerShape(topStart=16.dp,topEnd=16.dp)),contentScale=ContentScale.Crop)
-                    if(MotoGpCalendarRP138.matches(game.name+" "+category?.name.orEmpty()+" "+category?.genre.orEmpty())) EventLogoRP120(CalendarSourcesRP120.logo("MOTOGP"),"MotoGP",Modifier.align(Alignment.TopStart).padding(6.dp).size(32.dp))
-                }
-                Text(game.name,color=Color.White,fontSize=14.sp,fontWeight=FontWeight.Bold,maxLines=3,modifier=Modifier.padding(10.dp))
-                Text(SportsBrowsePolicyRP121.startLabel(game.startsAtRP121),color=Muted,fontSize=11.sp,modifier=Modifier.padding(horizontal=10.dp,vertical=6.dp))
-            }}
-            if(more && !busy) item(span={GridItemSpan(maxLineSpan)}) {MobileButtonRP133(tr("Cargar más juegos","Load more games"),"plus",Modifier.fillMaxWidth()) {skip=nextSkip}}
-            if(!busy && shown.isEmpty()) item(span={GridItemSpan(maxLineSpan)}) {Text(tr("La fuente aún no ha publicado eventos.","No events published by this source yet."),color=Muted)}
     }
 }
 
 @Composable
-private fun MobileLidomRP133(state:AppState,select:((PlayerRequest)->Unit)?) {
+private fun MobileLidomRP133(state:AppState,select:((PlayerRequest)->Unit)?,side:Dp,bottom:Dp) {
     val context=LocalContext.current
     val repo=remember(state.localExtrasScope()) {LidomRepository(context,state.localExtrasScope())}
     var day by rememberSaveable {mutableStateOf(LocalDate.now().toString())}
-    var games by remember {mutableStateOf<List<LidomGame>>(emptyList())}
+    var games by remember(day) {mutableStateOf<List<LidomGame>>(emptyList())}
+    var busy by remember(day) {mutableStateOf(true)}
+    var failed by remember(day) {mutableStateOf(false)}
     var team by remember {mutableStateOf<String?>(null)}
-    LaunchedEffect(day) {try {games=repo.games(day)} catch(e:CancellationException) {throw e} catch(e:Exception) {state.error=e.message}}
+    LaunchedEffect(day) {try {games=repo.games(day)} catch(e:CancellationException) {throw e} catch(e:Exception) {failed=true;state.error=e.message} finally {busy=false}}
+    val scores=rememberLidomScoresRP277(day)
     team?.let {id->LidomMultiViewPickerRP9(state,id,select={req->team=null;if(select!=null) select(req) else state.openLivePlayer(req)},close={team=null})}
-    LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        item {Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
-            MobileIconButtonRP133("back",tr("Día anterior","Previous day")) {day=LocalDate.parse(day).minusDays(1).toString()}
-            Text(day,color=Color.White,modifier=Modifier.weight(1f))
-            MobileIconButtonRP133("chevron",tr("Día siguiente","Next day")) {day=LocalDate.parse(day).plusDays(1).toString()}
-        }}
-        items(games,key={it.id}) {game->Column(Modifier.fillMaxWidth().mobileGlassRP133().padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            Text(game.time+" · "+game.status,color=Muted,fontSize=12.sp)
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceEvenly) {
-                AsyncImage(game.away.logo,game.away.name,Modifier.size(48.dp).clickable {team=game.away.id})
-                Text("vs",color=Color.White)
-                AsyncImage(game.home.logo,game.home.name,Modifier.size(48.dp).clickable {team=game.home.id})
+    MobileLidomDayRP277(LocalDate.parse(day),state.interfaceLanguage=="es",games,scores,repo.teams,busy,failed,side,bottom,{day=it.toString()}) {team=it.id}
+}
+
+@Composable
+internal fun MobileLidomDayRP277(day:LocalDate,spanish:Boolean,games:List<LidomGame>,scores:List<LiveScoreRP11>,teams:List<LidomTeam>,busy:Boolean,failed:Boolean,side:Dp,bottom:Dp,choose:(LocalDate)->Unit,watch:(LidomTeam)->Unit) {
+    val byId=remember(scores) {scores.associateBy {it.id}}
+    LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(bottom=bottom)) {
+        item("days") {MobileDayStripRP277(day,spanish,side,choose)}
+        if(busy) item("busy") {MobileNoteRP276(tr("Cargando juegos…","Loading games…"),Modifier.padding(horizontal=side,vertical=12.dp))}
+        else if(games.isEmpty()) item("empty") {MobileNoteRP276(if(failed) tr("No se pudieron cargar los juegos. Prueba otra vez en un momento.","Games could not load. Try again in a moment.") else tr("No hay juegos este día.","No games this day."),Modifier.padding(horizontal=side,vertical=12.dp))}
+        items(games.sortedBy {when(byId[it.id.toString()]?.state) {"live"->0;"final"->2;else->1}},key={it.id}) {game->
+            val score=byId[game.id.toString()];val live=score?.state=="live"
+            Column {
+                MobileGameFaceRP277(game.away,game.home,if(live) 88.dp else 70.dp,if(live) .62f else .42f,Modifier.padding(top=if(live) 10.dp else 4.dp),pick=watch) {
+                    MobileGameMiddleRP277(score,game.status,game.time,live)
+                }
+                Box(Modifier.fillMaxWidth().padding(start=side,end=side,bottom=18.dp),contentAlignment=Alignment.Center) {
+                    if(live) MobilePillRP274(tr("Ver el juego","Watch the game"),Modifier.widthIn(max=560.dp).fillMaxWidth(),"play") {watch(game.home)}
+                    else MobilePillRP274(tr("Elegir transmisión","Choose broadcast"),primary=false) {watch(game.home)}
+                }
+                MobileLineRP277(Modifier.padding(horizontal=side))
             }
-            Text(game.away.name+" vs "+game.home.name,color=Color.White,fontSize=14.sp)
-            MobileButtonRP133(tr("Elegir transmisión","Choose broadcast"),"play",Modifier.fillMaxWidth()) {team=game.home.id}
-        }}
-        item {Text(tr("Canales de equipos","Team channels"),color=Color.White,fontSize=19.sp,fontWeight=FontWeight.Bold)}
-        items(repo.teams,key={it.id}) {t->MobileButtonRP133(t.name,"play",Modifier.fillMaxWidth()) {team=t.id}}
+        }
+        item("channels") {MobileLiveHeadingRP277(tr("Canales de equipos","Team channels"),side,26.dp)}
+        items(teams.chunked(3),key={row->"teams:"+row.first().id}) {row->
+            Row(Modifier.fillMaxWidth().padding(horizontal=side-4.dp)) {
+                row.forEach {club->
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable(onClickLabel=tr("Ver transmisiones","See broadcasts"),role=Role.Button) {watch(club)}.padding(vertical=12.dp,horizontal=4.dp),
+                        horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                        MobileTeamLogoRP277(club.logo,club.name,62.dp)
+                        Text(club.short,color=MobileLookRP274.ink,fontSize=14.sp,fontWeight=FontWeight.Medium,maxLines=1,overflow=TextOverflow.Ellipsis)
+                    }
+                }
+                repeat(3-row.size) {Spacer(Modifier.weight(1f))}
+            }
+        }
     }
 }
 
 @Composable
-private fun MobileLeagueDataRP133(league:String,tab:String) {
+private fun MobileLeagueDataRP133(league:String,tab:String,side:Dp,bottom:Dp) {
     val context=LocalContext.current.applicationContext
     var groups by remember(league,tab) {mutableStateOf<List<StandingGroupRP120>>(emptyList())}
     var leaders by remember(league,tab) {mutableStateOf<List<SportsLeadersRP121>>(emptyList())}
     var players by remember(league,tab) {mutableStateOf<List<SportsPersonRP121>>(emptyList())}
-    var busy by remember {mutableStateOf(true)}
-    var message by remember {mutableStateOf("")}
+    var busy by remember(league,tab) {mutableStateOf(true)}
+    var message by remember(league,tab) {mutableStateOf("")}
     LaunchedEffect(league,tab) {
         busy=true
         try {when(tab) {
@@ -266,30 +301,25 @@ private fun MobileLeagueDataRP133(league:String,tab:String) {
         }} catch(e:CancellationException) {throw e} catch(e:Exception) {message=e.message.orEmpty()}
         finally {busy=false}
     }
-    LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-        if(busy) item {Text(tr("Cargando…","Loading…"),color=MobileTintRP133)}
-        if(message.isNotEmpty()) item {Text(message,color=Muted)}
-        groups.forEach {group->
-            item {Text(group.title,color=Color.White,fontWeight=FontWeight.Bold,fontSize=19.sp)}
-            item {Row(Modifier.fillMaxWidth()) {Text(tr("Equipo","Team"),color=Muted,fontSize=11.sp,modifier=Modifier.weight(2f));group.columns.forEach {Text(it,color=Muted,fontSize=11.sp,modifier=Modifier.weight(.6f))}}}
-            items(group.rows,key={group.title+it.id}) {row->Row(Modifier.fillMaxWidth().mobileGlassRP133().padding(10.dp),verticalAlignment=Alignment.CenterVertically) {
-                Row(Modifier.weight(2f),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {Text(row.rank,color=Muted,fontSize=12.sp);AsyncImage(row.logo,row.name,Modifier.size(28.dp));Text(row.name,color=Color.White,fontSize=12.sp,maxLines=2,modifier=Modifier.weight(1f))}
-                row.values.forEach {Text(it,color=Color.White,fontSize=12.sp,modifier=Modifier.weight(.6f))}
-            }}
-        }
-        leaders.forEach {leader->
-            item {Text(leader.title,color=Color.White,fontSize=19.sp,fontWeight=FontWeight.Bold)}
-            items(leader.rows,key={leader.key+it.person.id}) {row->MobileSportPersonRP133(row.person,row.value)}
-        }
-        items(players,key={it.id}) {person->MobileSportPersonRP133(person,person.position)}
-    }
+    MobileLeagueListRP277(groups,leaders,players,busy,message,side,bottom)
 }
 
 @Composable
-private fun MobileSportPersonRP133(person:SportsPersonRP121,value:String) {
-    Row(Modifier.fillMaxWidth().mobileGlassRP133().padding(10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-        AsyncImage(person.photo.ifBlank {person.logo},person.name,Modifier.size(42.dp).clip(RoundedCornerShape(21.dp)),contentScale=ContentScale.Crop)
-        Column(Modifier.weight(1f)) {Text(person.name,color=Color.White,fontSize=14.sp);Text(person.team,color=Muted,fontSize=11.sp)}
-        Text(value,color=Color.White,fontWeight=FontWeight.Bold,fontSize=17.sp)
+internal fun MobileLeagueListRP277(groups:List<StandingGroupRP120>,leaders:List<SportsLeadersRP121>,players:List<SportsPersonRP121>,busy:Boolean,message:String,side:Dp,bottom:Dp) {
+    LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(bottom=bottom)) {
+        if(busy) item {MobileNoteRP276(tr("Cargando…","Loading…"),Modifier.padding(horizontal=side))}
+        if(message.isNotEmpty()) item {MobileNoteRP276(message,Modifier.padding(horizontal=side))}
+        else if(!busy && groups.isEmpty() && leaders.isEmpty() && players.isEmpty()) item {MobileNoteRP276(tr("Aún no hay datos de esta temporada.","No data for this season yet."),Modifier.padding(horizontal=side))}
+        groups.forEach {group->
+            val sizes=MobileLiveFormatRP277.columns(group)
+            item {MobileLiveHeadingRP277(group.title,side)}
+            item {MobileStandingHeadRP277(group.columns,sizes,side)}
+            items(group.rows,key={group.title+it.id}) {row->MobileStandingRowRP277(row,sizes,side)}
+        }
+        leaders.forEach {leader->
+            item {MobileLiveHeadingRP277(leader.title,side)}
+            items(leader.rows,key={leader.key+it.person.id}) {row->MobileSportPersonRP277(row.person,row.value,row.rank,side)}
+        }
+        items(players,key={it.id}) {person->MobileSportPersonRP277(person,person.position,"",side)}
     }
 }

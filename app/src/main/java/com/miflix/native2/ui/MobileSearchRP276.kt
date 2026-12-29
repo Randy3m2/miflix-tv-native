@@ -175,9 +175,8 @@ internal fun MobileMenuLabelRP276(label:String,click:()->Unit) {
 }
 
 @Composable
-private fun MobileSearchFieldRP276(value:String,change:(String)->Unit,modifier:Modifier,voice:()->Unit) {
+internal fun MobileSearchFieldRP276(value:String,change:(String)->Unit,modifier:Modifier,label:String=tr("Títulos, actores o directores","Titles, actors or directors"),voice:(()->Unit)?) {
     val focus=LocalFocusManager.current
-    val label=tr("Títulos, actores o directores","Titles, actors or directors")
     Row(modifier.fillMaxWidth().heightIn(min=50.dp).clip(CircleShape).background(Color.White.copy(alpha=.11f)).border(1.dp,MobileLookRP274.line,CircleShape).padding(start=17.dp,end=4.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
         MobileGlyphRP274("search",tint=Color.White.copy(alpha=.8f),size=20.dp)
@@ -189,6 +188,6 @@ private fun MobileSearchFieldRP276(value:String,change:(String)->Unit,modifier:M
                 field()
             }})
         if(value.isNotEmpty()) MobileGlyphButtonRP274("close",tr("Borrar búsqueda","Clear search")) {change("")}
-        MobileGlyphButtonRP274("mic",tr("Buscar con voz","Voice search"),click=voice)
+        if(voice!=null) MobileGlyphButtonRP274("mic",tr("Buscar con voz","Voice search"),click=voice)
     }
 }

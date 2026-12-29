@@ -42,6 +42,8 @@ internal fun MobileAppRP133(state:AppState,destination:Screen) {
         else if(destination==Screen.DETAILS) MobileDetailsRP133(state)
         else if(destination==Screen.SEARCH) MobileSearchRP133(state) {remoteRP167=true}
         else if(destination==Screen.MY_LIST || destination==Screen.DOWNLOADS) MobileLibraryRP276(state,destination,collectionsRP276,{collectionsRP276=it}) {remoteRP167=true}
+        else if(destination==Screen.LIVE_TV || destination==Screen.LIDOM) MobileLiveRP133(state,initial=if(destination==Screen.LIDOM) "LIDOM" else "TV",
+            back=if(destination==Screen.LIDOM) ({state.screen=Screen.HOME}) else null) {remoteRP167=true}
         else Column(Modifier.fillMaxSize().safeDrawingPadding().padding(bottom=if(dockRP274) MobileLookRP274.dockSpace else 0.dp)) {
             if(chromeRP274) {
                 MobileTopBarRP274(state,back=if(destination in primary) null else ({state.screen=when(destination) {Screen.PLATFORM_DETAIL->state.platformReturnScreen;Screen.GENRE_DETAIL->genreReturnRP276(state);else->Screen.HOME}})) {remoteRP167=true}
@@ -49,8 +51,7 @@ internal fun MobileAppRP133(state:AppState,destination:Screen) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when(destination) {
                     Screen.CALENDAR->MobileCalendarRP133(state)
-                    Screen.HOME,Screen.DETAILS,Screen.SEARCH,Screen.MY_LIST,Screen.DOWNLOADS->Unit // Drawn edge to edge above.
-                    Screen.LIVE_TV,Screen.LIDOM->MobileLiveRP133(state,initial=if(destination==Screen.LIDOM) "LIDOM" else "TV")
+                    Screen.HOME,Screen.DETAILS,Screen.SEARCH,Screen.MY_LIST,Screen.DOWNLOADS,Screen.LIVE_TV,Screen.LIDOM->Unit // Drawn edge to edge above.
                     Screen.FRIENDS,Screen.WATCH_PARTY->MobileFriendsRP133(state)
                     Screen.SETTINGS->MobileSettingsRP133(state)
                     Screen.PROFILES->MobileProfilesRP133(state)
@@ -71,7 +72,7 @@ internal fun MobileAppRP133(state:AppState,destination:Screen) {
             }
         }
         if(dockRP274) {
-            if(destination in listOf(Screen.HOME,Screen.DETAILS,Screen.SEARCH,Screen.MY_LIST,Screen.DOWNLOADS)) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(96.dp).background(Brush.verticalGradient(listOf(Color.Transparent,Color.Black.copy(alpha=.85f)))))
+            if(destination in listOf(Screen.HOME,Screen.DETAILS,Screen.SEARCH,Screen.MY_LIST,Screen.DOWNLOADS,Screen.LIVE_TV,Screen.LIDOM)) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(96.dp).background(Brush.verticalGradient(listOf(Color.Transparent,Color.Black.copy(alpha=.85f)))))
             MobileDockRP274(MobileDockPolicyRP274.screens(state.kidsMode,state.easyModeRP79),MobileDockPolicyRP274.active(destination,state.detailsReturnScreen),
                 Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom+WindowInsetsSides.Horizontal)).padding(bottom=10.dp)) {screen->
                 if(screen==Screen.HOME) state.mobileHomeEntryRP162++

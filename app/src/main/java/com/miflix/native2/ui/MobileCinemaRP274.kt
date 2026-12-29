@@ -107,6 +107,7 @@ private val mobileGlyphsRP274=mapOf(
     "trailer" to "M4 5.5H20V18.5H4ZM10.5 9.5L14.5 12L10.5 14.5Z",
     "tune" to "M4 7H13M17 7H20M4 17H7M11 17H20M15 9.5A2.5 2.5 0 1 0 15 4.5A2.5 2.5 0 0 0 15 9.5ZM9 19.5A2.5 2.5 0 1 0 9 14.5A2.5 2.5 0 0 0 9 19.5Z",
     "mic" to "M12 3.5A2.75 2.75 0 0 1 14.75 6.25V11.25A2.75 2.75 0 0 1 9.25 11.25V6.25A2.75 2.75 0 0 1 12 3.5ZM6 11V11.5A6 6 0 0 0 18 11.5V11M12 17.5V20.5",
+    "heart" to "M12 20C12 20 3.5 15.2 3.5 9.2A4.6 4.6 0 0 1 12 6.7A4.6 4.6 0 0 1 20.5 9.2C20.5 15.2 12 20 12 20Z",
     "clock" to "M20.5 12A8.5 8.5 0 1 1 3.5 12A8.5 8.5 0 0 1 20.5 12ZM12 7V12L15.5 14",
     "refresh" to "M19.5 10A8 8 0 0 0 5.2 7.5L4 9M4 4.5V9H8.5M4.5 14A8 8 0 0 0 18.8 16.5L20 15M20 19.5V15H15.5",
     "calendar" to "M4 6H20V20H4ZM4 10.5H20M8.5 3.5V7.5M15.5 3.5V7.5",
@@ -134,11 +135,11 @@ internal fun MobileGlyphRP274(name:String,modifier:Modifier=Modifier,tint:Color=
 
 /** Bare 44 dp icon target; [glass] adds the round surface used beside the main action. */
 @Composable
-internal fun MobileGlyphButtonRP274(icon:String,label:String,modifier:Modifier=Modifier,glass:Boolean=false,click:()->Unit) {
+internal fun MobileGlyphButtonRP274(icon:String,label:String,modifier:Modifier=Modifier,glass:Boolean=false,filled:Boolean=false,click:()->Unit) {
     Box(modifier.size(if(glass) 50.dp else 44.dp).clip(CircleShape)
         .then(if(glass) Modifier.background(MobileLookRP274.glass).border(1.dp,Color.White.copy(alpha=.08f),CircleShape) else Modifier)
         .clickable(onClickLabel=label,role=Role.Button,onClick=click).semantics {contentDescription=label},
-        contentAlignment=Alignment.Center) {MobileGlyphRP274(icon)}
+        contentAlignment=Alignment.Center) {MobileGlyphRP274(icon,filled=filled)}
 }
 
 @Composable

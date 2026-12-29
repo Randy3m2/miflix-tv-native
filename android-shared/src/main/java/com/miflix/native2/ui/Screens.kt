@@ -1357,118 +1357,88 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                     }
                     if(category=="system" && !state.kidsMode) item(key="easy-rp79") {
                         SettingsSectionCard {
-                            Text(tr("Modo fácil","Easy mode"),color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold)
-                            Text(tr("Solo Inicio, Buscar, Mi lista, TV en vivo y MLB. Texto grande, reproductor básico y sin Amigos ni Sala en segundo plano. Para salir, mantén pulsado BruniO durante 15 segundos y suelta, o toca el logo y espera la cuenta regresiva.",
-                                "Only Home, Search, My List, Live TV and MLB. Large text, basic playback and no background Friends or Party. Hold BruniO for 15 seconds, then release, or tap the logo and wait for the countdown to exit."),color=Muted,fontSize=16.sp)
-                            FocusButton(tr("Español verificado en Modo fácil: ","Verified Spanish in Easy mode: ")+if(state.easySpanishOnlyRP83) tr("Activado","ON") else tr("Desactivado","OFF")) {state.saveEasySpanishOnlyRP83(!state.easySpanishOnlyRP83)}
-                            Text(tr("Películas y series: rechaza pistas sin idioma verificable; no garantiza que la fuente esté etiquetada correctamente. No aplica a canales ni MLB.","Movies and series: rejects tracks without verifiable language; source labels can still be incorrect. Does not apply to channels or MLB."),color=Muted,fontSize=16.sp)
-                            FocusButton(tr("Activar para este perfil","Enable for this profile")) {state.launch {state.setEasyModeRP79(true)}}
+                            SettingsHeadingRC103(tr("Modo fácil","Easy mode"),
+                                tr("Navegación simplificada, letras grandes y reproductor básico.","Simplified navigation, larger text and a basic player."))
+                            SettingsTileRC103(tr("Español verificado","Verified Spanish"),
+                                tr("Películas y series: rechaza pistas sin idioma verificable; no aplica a canales ni MLB. Las etiquetas de la fuente pueden ser incorrectas.",
+                                    "Movies and series reject tracks without verifiable language; not applicable to channels or MLB. Source labels may be incorrect."),
+                                "audio",checked=state.easySpanishOnlyRP83) {state.saveEasySpanishOnlyRP83(!state.easySpanishOnlyRP83)}
+                            SettingsTileRC103(tr("Activar para este perfil","Enable for this profile"),
+                                tr("Solo Inicio, Buscar, Mi lista, TV en vivo y MLB. Para salir, mantén pulsado BruniO 15 segundos y suelta.",
+                                    "Only Home, Search, My List, Live TV and MLB. To exit, hold BruniO for 15 seconds then release."),"home") {state.launch {state.setEasyModeRP79(true)}}
                         }
                     }
                     if(category=="system" && state.session!=null) item(key="settings-backup-rp83") {
                         SettingsSectionCard {
-                            Text(tr("Respaldo de ajustes","Settings backup"),color=Color.White,fontSize=24.sp)
-                            Text(state.settingsBackupStatusRP83.ifBlank {tr("Se guarda por cuenta y perfil al cambiar ajustes.","Saved per account and profile when settings change.")},color=Muted,fontSize=17.sp)
-                            FocusButton(tr("Guardar ajustes ahora","Save settings now")) {state.launch {state.saveSettingsNowRP83()}}
-                            FocusButton(tr("Restaurar ajustes de la cuenta","Restore account settings")) {state.launch {state.restoreSettingsRP83(discardLocal=true)}}
-                            Text(tr("Restaura la copia guardada en tu cuenta sobre los ajustes locales. La clave TorBox, los enlaces temporales y el historial de búsqueda permanecen locales.","Restore replaces local settings with the saved account copy. TorBox keys, temporary stream links and search history stay local."),color=Muted,fontSize=15.sp)
+                            SettingsHeadingRC103(tr("Respaldo de ajustes","Settings backup"),
+                                state.settingsBackupStatusRP83.ifBlank {tr("Se guarda por cuenta y perfil al cambiar ajustes.","Saved per account and profile when settings change.")})
+                            SettingsTileRC103(tr("Guardar ajustes ahora","Save settings now"),tr("Guarda una copia de los ajustes actuales en tu cuenta.","Save a copy of current settings to your account."),"backup") {state.launch {state.saveSettingsNowRP83()}}
+                            SettingsTileRC103(tr("Restaurar ajustes de la cuenta","Restore account settings"),
+                                tr("Reemplaza ajustes locales con tu copia. La clave TorBox, enlaces temporales e historial de búsqueda permanecen locales.",
+                                    "Replace local settings with your saved copy. TorBox key, temporary links and search history stay local."),"refresh") {state.launch {state.restoreSettingsRP83(discardLocal=true)}}
                         }
                     }
                     if(category=="system") item(key="setting-0") {
-                        SettingsSectionCard(onFocused={ visualHelp=null;helpTitle=tr("Acerca de BruniO","About BruniO");helpDescription=tr("Consulta el tiempo de uso, la versión instalada y las actualizaciones.","Usage on this device, installed version and updates.");helpIndex=0 }) {
-                Text(tr("Acerca de BruniO","About BruniO"),color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold)
-
-                Text("BruniO ${BuildConfig.VERSION_NAME} · ${tr("Compilación","Build")} ${BuildConfig.VERSION_NAME.substringAfterLast("-rp")}", color = Muted, fontSize = 14.sp, lineHeight=17.sp)
-
-                FocusButton(tr("Novedades y detalles","Changelog / Details")) {state.changelogOpen=true}
-
-                FocusButton("${tr("Tiempo de uso", "Usage time")} · $usageLabel") {
-                    usageMs=com.miflix.native2.data.AppUsageTracker.totalMs(context)
-                    showUsage=true
-                }
-
+                        SettingsSectionCard {
+                            SettingsHeadingRC103(tr("Acerca de BruniO","About BruniO"),"BruniO ${BuildConfig.VERSION_NAME} · ${tr("Compilación","Build")} ${BuildConfig.VERSION_NAME.substringAfterLast("-rp")}")
+                            SettingsTileRC103(tr("Novedades y detalles","Changelog / Details"),tr("Consulta los cambios de esta versión y anteriores.","See changes in this and previous releases."),"info") {state.changelogOpen=true}
+                            SettingsTileRC103(tr("Tiempo de uso","Usage time"),usageLabel+" · "+tr("Total de este dispositivo.","Total on this device."),"sleep") {
+                                usageMs=com.miflix.native2.data.AppUsageTracker.totalMs(context);showUsage=true
+                            }
                         }
                     }
                     if(category=="language") item(key="setting-1") {
-                        SettingsSectionCard(onFocused={ visualHelp=null;helpTitle=tr("Idioma de la aplicación","App language");helpDescription=tr("Elige el idioma de los menús y la información del catálogo.","Choose English or Spanish for menus and catalog information.");helpIndex=1 }) {
-                Text(tr("Idioma de la app","App language"),color=Color.White,fontSize=22.sp, lineHeight=26.sp)
-
-                FlowRow(horizontalArrangement=Arrangement.spacedBy(14.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-                    FocusButton("Español (Latinoamérica)",primary=state.interfaceLanguage=="es") { state.launch { state.setInterfaceLanguage("es") } }
-                    FocusButton(tr("Inglés","English"),primary=state.interfaceLanguage=="en") { state.launch { state.setInterfaceLanguage("en") } }
-                    FocusButton(tr("Francés","Français"),primary=state.interfaceLanguage=="fr") { state.launch { state.setInterfaceLanguage("fr") } }
-                    FocusButton(tr("Coreano","한국어"),primary=state.interfaceLanguage=="ko") { state.launch { state.setInterfaceLanguage("ko") } }
-                }
-
+                        SettingsSectionCard {
+                            val explanation=tr("Elige el idioma de los menús y del catálogo.","Choose the menu and catalog language.")
+                            SettingsHeadingRC103(tr("Idioma de la app","App language"),explanation)
+                            SettingsChoiceGridRP278(listOf("es" to "Español (Latinoamérica)","en" to tr("Inglés","English"),"fr" to "Français","ko" to "한국어"),
+                                state.interfaceLanguage,explanation,"language",columns=2) {code ->state.launch {state.setInterfaceLanguage(code)}}
                         }
                     }
                     if(category=="account") item(key="setting-2") {
-                        SettingsSectionCard(onFocused={ visualHelp=null;helpTitle=tr("Cuenta y sincronización","Account & Sync");helpDescription=tr("Administra tu cuenta, los dispositivos vinculados y los favoritos compartidos.","Manage your account, device pairing and shared favorites.");helpIndex=2 }) {
-                if (state.session == null) {
-                    Text(tr("Cuenta y sincronización","Account & Sync"), color = Color.White, fontSize = 22.sp, lineHeight=26.sp, fontWeight = FontWeight.Bold)
-
-                    Text(tr("Usa tu correo y contraseña o escanea el QR seguro con tu celular.","Use email/password or scan the secure pairing QR with your phone."), color = Muted, fontSize = 14.sp, lineHeight=17.sp, modifier = Modifier.fillMaxWidth())
-
-                    NativeTextField(email, { email = it }, tr("Correo","Email"), modifier = Modifier.fillMaxWidth())
-
-                    NativeTextField(password, { password = it }, tr("Contraseña","Password"), true, Modifier.fillMaxWidth())
-
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
-                        FocusButton(tr("Iniciar sesión","Sign In"), primary = true) { state.launch { state.login(email.trim(), password) } }
-                        FocusButton(tr("Pasaporte BruniO · QR","BruniO Passport · QR")) { state.openPairing(passport=true) }
-                    }
-                } else {
-                    Text(tr("Cuenta y sincronización","Account & Sync"), color = Color.White, fontSize = 22.sp, lineHeight=26.sp, fontWeight = FontWeight.Bold)
-
-                    Text("${tr("Sesión de","Signed in as")} ${state.session?.email}", color = Color(0xFFE4E4E6), fontSize = 16.sp, lineHeight=19.sp)
-
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
-                        FocusButton(tr("Sincronizar","Sync Now"), primary = true) { state.launch { state.syncFromCloud(); state.pushCloud(); if (state.tmdb.token.isNotBlank()) state.loadHome() } }
-                        FocusButton(tr("Pasaporte BruniO · QR","BruniO Passport · QR")) { state.openPairing(passport=true) }
-                        FocusButton(tr("Vincular / Complementos","Pair / Add Add-on")) { state.openPairing(passport=false) }
-                        FocusButton(tr("Cerrar sesión","Sign Out")) { state.signOut() }
-                    }
-                }
-
-                FlowRow(horizontalArrangement=Arrangement.spacedBy(18.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
-                    FocusButton(tr("Amigos / Apodo / Frases","Friends / Nickname / Phrases")) { state.screen=Screen.FRIENDS }
-                    FocusButton("Trakt") { state.screen=Screen.TRAKT }
-                }
-
+                        SettingsSectionCard {
+                            SettingsHeadingRC103(tr("Cuenta y sincronización","Account & Sync"),
+                                tr("Administra tu cuenta, dispositivos vinculados y favoritos compartidos.","Manage your account, linked devices and shared favorites."))
+                            if(state.session==null) {
+                                NativeTextField(email,{email=it},tr("Correo","Email"),modifier=Modifier.fillMaxWidth())
+                                NativeTextField(password,{password=it},tr("Contraseña","Password"),true,Modifier.fillMaxWidth())
+                                SettingsTileRC103(tr("Iniciar sesión","Sign In"),tr("Accede con tu correo y contraseña.","Sign in with your email and password."),"account") {state.launch {state.login(email.trim(),password)}}
+                            } else {
+                                SettingsInfoRP278(tr("Sesión activa","Signed in"),state.session?.email.orEmpty(),"account")
+                                SettingsTileRC103(tr("Sincronizar","Sync Now"),tr("Actualiza favoritos, perfiles y ajustes de la cuenta.","Refresh favorites, profiles and account settings."),"refresh") {state.launch {state.syncFromCloud();state.pushCloud();if(state.tmdb.token.isNotBlank()) state.loadHome()}}
+                            }
+                            SettingsTileRC103(tr("Pasaporte BruniO · QR","BruniO Passport · QR"),tr("Vincula tu cuenta desde el celular con un QR seguro.","Link your account from your phone with a secure QR."),"qr") {state.openPairing(passport=true)}
+                            if(state.session!=null) {
+                                SettingsTileRC103(tr("Vincular / Complementos","Pair / Add Add-on"),tr("Conecta un dispositivo o agrega fuentes con QR.","Connect a device or add providers using QR."),"links") {state.openPairing(passport=false)}
+                                SettingsTileRC103(tr("Cerrar sesión","Sign Out"),tr("Desconecta tu cuenta de esta TV.","Sign out of your account on this TV."),"logout") {state.signOut()}
+                            }
+                            SettingsTileRC103(tr("Amigos / Apodo / Frases","Friends / Nickname / Phrases"),tr("Administra tu perfil social y tus amigos.","Manage your social profile and friends."),"friends") {state.screen=Screen.FRIENDS}
+                            SettingsTileRC103("Trakt",tr("Administra tu conexión y listas de Trakt.","Manage your Trakt connection and lists."),"lists") {state.screen=Screen.TRAKT}
                         }
                     }
                     if(category=="language") item(key="setting-3") {
-                        SettingsSectionCard(onFocused={ visualHelp=null;helpTitle=tr("Idioma del audio","Audio language");helpDescription=tr("Idioma principal y secundario de reproducción. El secundario se guarda por perfil y se intenta si no está el principal.","Primary and secondary playback language. The secondary language is saved per profile and tried when the primary is unavailable.");helpIndex=3 }) {
-                Text(tr("Preferencias de reproducción","Playback preferences"),color=Color.White,fontSize=22.sp, lineHeight=26.sp)
-                Text(tr("Auriculares: ajuste estéreo automático al conectarlos a la TV. La sincronización depende también de la TV y los auriculares.","Headphones: automatic stereo adjustment when connected to the TV. Sync also depends on your TV and headphones."),color=Muted,fontSize=14.sp)
-                Text("Audio: ${playbackLanguageRP264(state.audioLanguage)}",color=Muted)
-                if(com.miflix.native2.data.StreamLanguagePriority.prefersSpanish(state.audioLanguage)) {
-                    Text(tr("Enlaces: español latino y de España primero; después el idioma secundario seleccionado.",
-                        "Links: Latin American and Spain Spanish first, then the selected secondary language."),color=Muted,fontSize=14.sp)
-                    Text(tr("Con BruniO Native activado en Fuentes, también buscamos por el título original y en español, priorizando latino.","With BruniO Native enabled in Sources, we also search original and Spanish titles, prioritizing Latino releases."),color=Muted,fontSize=14.sp)
-                }
-                FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-                    listOf("" to tr("Automático","Auto"), "es" to "Español", "en" to tr("Inglés","English"), "pt" to tr("Portugués","Português"), "fr" to tr("Francés","Français"), "ko" to tr("Coreano","Korean · 한국어")).forEach { (code,label) ->
-                        FocusButton(label,primary=state.audioLanguage==code) { state.savePlaybackPreferences(code,state.subtitleLanguage,state.autoplayNext) }
-                    }
-                }
+                        SettingsSectionCard {
+                            val explanation=tr("Idioma principal de reproducción; se guarda por perfil.","Primary playback language; saved per profile.")
+                            SettingsHeadingRC103(tr("Idioma del audio","Audio language"),explanation)
+                            SettingsChoiceGridRP278(listOf("" to tr("Automático","Auto"),"es" to "Español","en" to tr("Inglés","English"),"pt" to "Português","fr" to "Français","ko" to "한국어"),
+                                state.audioLanguage,explanation,"audio") {code ->state.savePlaybackPreferences(code,state.subtitleLanguage,state.autoplayNext)}
+                            SettingsInfoRP278(tr("Auriculares","Headphones"),tr("Ajuste estéreo automático al conectarlos. La sincronización también depende del TV y los auriculares.",
+                                "Automatic stereo adjustment when connected. Sync also depends on the TV and headphones."),"audio")
+                            if(com.miflix.native2.data.StreamLanguagePriority.prefersSpanish(state.audioLanguage)) SettingsInfoRP278(tr("Prioridad en español","Spanish priority"),
+                                tr("Español latino y de España primero, luego el idioma secundario. El motor nativo también prioriza búsquedas latinas.",
+                                    "Latin American and Spain Spanish first, then the secondary language. The native engine also prioritizes Latino searches."),"language")
                         }
                     }
                     if(category=="language") item(key="secondary-audio-rp138") {
                         SettingsSectionCard {
-                Text(tr("Idioma secundario · este perfil","Secondary language · this profile"),color=Color.White,fontSize=18.sp)
-                Text(tr("Si el principal no está disponible, intenta este idioma automáticamente. No cambia el idioma de la interfaz.","If the primary language is unavailable, automatically try this language. Does not change the interface language."),color=Muted,fontSize=14.sp)
-                FlowRow(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-                    listOf("" to tr("Desactivado","Off"),"es" to "Español", "en" to tr("Inglés","English"), "pt" to tr("Portugués","Português"), "fr" to tr("Francés","Français"), "ko" to tr("Coreano","Korean · 한국어")).filter {it.first.isBlank() || it.first!=state.audioLanguage}.forEach {(code,label) ->
-                        FocusButton(label,primary=state.secondaryAudioLanguageRP62==code) {state.saveSecondaryAudioRP62(code)}
-                    }
-                }
-
+                            val explanation=tr("Se intenta si no está disponible el idioma principal. No cambia la interfaz.","Tried when the primary language is unavailable. Does not change the interface.")
+                            SettingsHeadingRC103(tr("Idioma secundario","Secondary language"),explanation)
+                            SettingsChoiceGridRP278(listOf("" to tr("Desactivado","Off"),"es" to "Español","en" to tr("Inglés","English"),"pt" to "Português","fr" to "Français","ko" to "한국어").filter {it.first.isBlank() || it.first!=state.audioLanguage},
+                                state.secondaryAudioLanguageRP62,explanation,"audio") {state.saveSecondaryAudioRP62(it)}
                         }
                     }
                     if(category in listOf("account","appearance") && !state.kidsMode) item(key="taste-personalization") {SettingsSectionCard {
-                        Text(tr("Tu universo, tus gustos","Your world. Your taste."),color=Color.White,fontSize=23.sp,fontWeight=FontWeight.Bold)
-                        Text(tr("Elige películas, series, novelas y actores. Tu selección es independiente para este perfil.","Choose movies, series, telenovelas and actors. Your selection belongs to this profile."),color=Muted)
+                        SettingsHeadingRC103(tr("Tu universo, tus gustos","Your world. Your taste."),tr("Elige películas, series, novelas y actores. Tu selección es independiente para este perfil.","Choose movies, series, telenovelas and actors. Your selection belongs to this profile."))
                         SettingsTileRC103(tr("Elegir o editar mis gustos","Choose or edit my tastes"),tr("Elige carátulas, actores y géneros para orientar tus recomendaciones.","Choose posters, actors and genres to shape your recommendations."),"taste") {showTasteEditor=true}
                         SettingsTileRC103(tr("Personalización y aprendizaje local","Personalization and local learning"),tr("Usa tus gustos y lo que ves para personalizar las recomendaciones de este perfil.","Use your tastes and viewing to personalize this profile's recommendations."),"taste",checked=state.tasteProfile.enabled(state.localExtrasScope())) {val owner=state.localExtrasScope();state.tasteProfile.enable(owner,!state.tasteProfile.enabled(owner))}
                         SettingsTileRC103(tr("Selección inicial de gustos","Initial taste setup"),tr("Ofrece la selección opcional de gustos al entrar a un perfil sin configurar.","Offer optional taste selection when entering a profile without taste setup."),"taste",checked=state.tasteSetupPromptEnabled) {state.saveTasteSetupPrompt(!state.tasteSetupPromptEnabled)}
@@ -1529,149 +1499,98 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                         SettingsTileRC103(tr("Mi universo de cine","My cinema hub"),tr("Explora tus estadísticas de reproducción en esta TV.","Explore your viewing statistics on this TV."),"stats") {showCinemaHub=true}
                     }
                     if(category=="playback") item(key="setting-4") {
-                        SettingsSectionCard(onFocused={ visualHelp=null;helpTitle=tr("Límite de tamaño de los enlaces","Playback link size limit");helpDescription=tr("Elige el tamaño máximo del archivo. Se ocultan los tamaños desconocidos, excepto en Addon Latam, Nuve+, Deepflix y Mandanguita TV.","Choose a maximum file size. Unknown sizes are hidden except Addon Latam, Nuve+, Deepflix and Mandanguita TV.");helpIndex=4 }) {
-                var customLimit by remember(state.streamSizeLimitGb) { mutableStateOf(if(state.streamSizeLimitGb>0) state.streamSizeLimitGb.toString() else "") }
-                Text(tr("Límite de tamaño de enlaces","Playback link size limit"),color=Color.White,fontSize=22.sp,lineHeight=26.sp)
-                Text(if(state.streamSizeLimitGb==0.0) tr("Sin límite","Unlimited") else "${tr("Máximo","Maximum")}: ${state.streamSizeLimitGb} GB",color=Muted)
-
-                FlowRow(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                    listOf(0.0,5.0,10.0,20.0,40.0,80.0).forEach { limit ->
-                        FocusButton(if(limit==0.0) tr("Sin límite","Unlimited") else "${limit.toInt()} GB",primary=state.streamSizeLimitGb==limit) { state.saveStreamSizeLimit(limit) }
-                    }
-                }
-
-                FlowRow(horizontalArrangement=Arrangement.spacedBy(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                    NativeTextField(customLimit,{ customLimit=it },tr("Límite personalizado en GB","Custom limit in GB"),modifier=Modifier.width(300.dp))
-                    FocusButton(tr("Aplicar límite","Apply limit")) {
-                        val number=customLimit.trim().replace(',','.').toDoubleOrNull()
-                        if(number==null || !number.isFinite() || number !in 0.0..500.0) state.error=tr("Escribe un número entre 0 y 500 GB.","Enter a number from 0 to 500 GB.")
-                        else state.saveStreamSizeLimit(number)
-                    }
-                }
-
-                Text(tr("Con un límite activo se ocultan enlaces sin tamaño conocido, excepto Addon Latam y Nuve+. Si informan tamaño, se respeta el límite.","An active cap hides unknown-size links except Addon Latam and Nuve+. Known sizes always respect the cap."),color=Muted,fontSize=14.sp,lineHeight=18.sp)
-
+                        SettingsSectionCard {
+                            var customLimit by remember(state.streamSizeLimitGb) {mutableStateOf(if(state.streamSizeLimitGb>0) state.streamSizeLimitGb.toString() else "")}
+                            val explanation=tr("Elige el tamaño máximo de los archivos de reproducción.","Choose the maximum playback file size.")
+                            SettingsHeadingRC103(tr("Límite de tamaño de enlaces","Playback link size limit"),explanation)
+                            SettingsChoiceGridRP278(listOf(0.0,5.0,10.0,20.0,40.0,80.0).map {it to if(it==0.0) tr("Sin límite","Unlimited") else "${it.toInt()} GB"},
+                                state.streamSizeLimitGb,explanation,"storage") {state.saveStreamSizeLimit(it)}
+                            NativeTextField(customLimit,{customLimit=it},tr("Límite personalizado en GB","Custom limit in GB"),modifier=Modifier.fillMaxWidth())
+                            SettingsTileRC103(tr("Aplicar límite","Apply limit"),tr("Introduce un valor personalizado entre 0 y 500 GB.","Enter a custom value between 0 and 500 GB."),"storage") {
+                                val number=customLimit.trim().replace(',','.').toDoubleOrNull()
+                                if(number==null || !number.isFinite() || number !in 0.0..500.0) state.error=tr("Escribe un número entre 0 y 500 GB.","Enter a number from 0 to 500 GB.")
+                                else state.saveStreamSizeLimit(number)
+                            }
+                            SettingsInfoRP278(tr("Tamaños desconocidos","Unknown sizes"),tr("Se ocultan con un límite activo salvo Addon Latam, Nuve+, Deepflix y Mandanguita TV. Los tamaños conocidos respetan el límite.",
+                                "Hidden with an active cap except Addon Latam, Nuve+, Deepflix and Mandanguita TV. Known sizes respect the cap."),"info")
                         }
                     }
                     if(category=="language") item(key="setting-5") {
-                        SettingsSectionCard(onFocused={ visualHelp=null;helpTitle=tr("Subtítulos","Subtitles");helpDescription=tr("Elige el idioma de los subtítulos que se usará durante la reproducción.","Choose the subtitle language used for playback.");helpIndex=5 }) {
-                Text("${tr("Subtítulos","Subtitles")}: ${playbackLanguageRP264(state.subtitleLanguage)}",color=Muted)
-                FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-                    listOf("off" to tr("Desactivado","Off"), "es" to "Español", "en" to tr("Inglés","English"), "pt" to tr("Portugués","Português"), "fr" to tr("Francés","Français"), "ko" to tr("Coreano","Korean · 한국어")).forEach { (code,label) ->
-                        FocusButton(label,primary=state.subtitleLanguage==code) { state.savePlaybackPreferences(state.audioLanguage,code,state.autoplayNext) }
-                    }
-                }
-
+                        SettingsSectionCard {
+                            val explanation=tr("Elige el idioma de subtítulos para la reproducción.","Choose the subtitle language for playback.")
+                            SettingsHeadingRC103(tr("Subtítulos","Subtitles"),explanation)
+                            SettingsChoiceGridRP278(listOf("off" to tr("Desactivado","Off"),"es" to "Español","en" to tr("Inglés","English"),"pt" to "Português","fr" to "Français","ko" to "한국어"),
+                                state.subtitleLanguage,explanation,"language") {code->state.savePlaybackPreferences(state.audioLanguage,code,state.autoplayNext)}
                         }
                     }
                     if(category=="appearance") item(key="simple-home") {
                         SettingsSectionCard {
-                            Text(tr("Inicio sencillo","Simple Home"),color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold)
-                            Text(tr("Letras más grandes, títulos visibles y menos filas. Se guarda para este perfil.","Larger text, visible titles and fewer rows. Saved for this profile."),color=Muted)
-                            FocusButton(tr("Modo sencillo","Simple mode")+": "+if(state.simpleHome) tr("Activado","ON") else tr("Desactivado","OFF")) {state.saveSimpleHome(!state.simpleHome)}
+                            SettingsHeadingRC103(tr("Inicio sencillo","Simple Home"),tr("Personaliza la densidad y la legibilidad del inicio.","Customize Home density and readability."))
+                            SettingsTileRC103(tr("Modo sencillo","Simple mode"),tr("Letras más grandes, títulos visibles y menos filas. Se guarda para este perfil.","Larger text, visible titles and fewer rows. Saved for this profile."),"home",checked=state.simpleHome) {state.saveSimpleHome(!state.simpleHome)}
                         }
                     }
                     if(category=="appearance") item(key="focus-theme") {
-                        SettingsSectionCard(onFocused={
-                            visualHelp=null;helpTitle=tr("Estudio de temas","Theme Studio");helpDescription=tr("Temas con símbolos propios y decoración discreta.","Themes with their own symbols and restrained decoration.");helpIndex=-1
-                        }) {
-                            Text(tr("Estudio de temas","Theme Studio"),color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold)
-                            Text(ThemeStudioRP173.presets.firstOrNull {it.id==ThemeRuntimeRP177.id}?.title ?: "BruniO",color=Accent)
-                            FocusButton(tr("Explorar temas","Browse themes")) {showThemeStudioRP182=true}
-                            FocusButton(tr("Personalizar color del selector","Customize focus color")) {showAccentRP182=true}
+                        SettingsSectionCard {
+                            SettingsHeadingRC103(tr("Estudio de temas","Theme Studio"),tr("Personaliza los colores y la decoración de BruniO.","Customize BruniO colors and artwork."))
+                            val currentTheme=ThemeStudioRP173.presets.firstOrNull {it.id==ThemeRuntimeRP177.id}?.title ?: "BruniO"
+                            SettingsTileRC103(tr("Explorar temas","Browse themes"),tr("Tema actual: ","Current theme: ")+currentTheme,"palette") {showThemeStudioRP182=true}
+                            SettingsTileRC103(tr("Personalizar color del selector","Customize focus color"),tr("Elige el acento visual en las áreas compatibles.","Choose the visual accent in supported areas."),"palette") {showAccentRP182=true}
                         }
                     }
                     if(category=="account") item(key="remember-profile") {
-                        SettingsSectionCard {
-                            FocusButton(tr("Recordar último perfil","Remember last profile")+": "+if(state.rememberLastProfile) tr("Activado","ON") else tr("Desactivado","OFF")) {state.setRememberProfile(!state.rememberLastProfile)}
-                        }
+                        SettingsTileRC103(tr("Recordar último perfil","Remember last profile"),
+                            tr("Abre directamente el último perfil utilizado.","Open the last used profile directly."),"account",checked=state.rememberLastProfile) {state.setRememberProfile(!state.rememberLastProfile)}
                     }
                     if(category=="appearance") item(key="setting-6") {
-                        SettingsSectionCard(onFocused={ visualHelp=null;helpTitle=tr("Estilo de los subtítulos","Subtitle style");helpDescription=tr("Ajusta el color y tamaño de los subtítulos y comprueba cómo se verán.","Set subtitle color and size. Preview the result before you play.");helpIndex=6 }) {
-                Text(tr("Estilo de subtítulos","Subtitle style"),color=Color.White,fontSize=22.sp,lineHeight=26.sp,fontWeight=FontWeight.Bold)
-
-                Text(tr("Sin fondo negro. El contorno mantiene el texto legible.","No black background. An outline keeps text readable."),color=Muted)
-
-                Text(tr("Color","Color"),color=Muted)
-                FlowRow(horizontalArrangement=Arrangement.spacedBy(14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                    listOf(android.graphics.Color.WHITE to tr("Blanco","White"),android.graphics.Color.YELLOW to tr("Amarillo","Yellow"),android.graphics.Color.CYAN to tr("Cian","Cyan"),0xFFFFDAB9.toInt() to tr("Crema","Cream"),0xFF90EE90.toInt() to tr("Verde","Green")).forEach { (color,name) ->
-                        FocusButton(name,primary=state.subtitleColor==color) { state.saveSubtitleStyle(color,state.subtitleScale) }
-                    }
-                }
-
-                Text(tr("Tamaño","Size"),color=Muted)
-                FlowRow(horizontalArrangement=Arrangement.spacedBy(14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                    listOf(0.8f to tr("Pequeño","Small"),1f to tr("Normal","Normal"),1.2f to tr("Grande","Large"),1.4f to tr("Muy grande","Extra large")).forEach { (scale,name) ->
-                        FocusButton(name,primary=state.subtitleScale==scale) { state.saveSubtitleStyle(state.subtitleColor,scale) }
-                    }
-                }
-
-                Text(tr("Así se verán tus subtítulos","Your subtitles will look like this"),color=Color(state.subtitleColor),fontSize=(24*state.subtitleScale).sp,lineHeight=(30*state.subtitleScale).sp)
-
-                FocusButton(tr("Restaurar estilo","Reset style")) { state.saveSubtitleStyle(android.graphics.Color.WHITE,1f) }
-
+                        SettingsSectionCard {
+                            SettingsHeadingRC103(tr("Estilo de subtítulos","Subtitle style"),
+                                tr("Ajusta el color y el tamaño. El contorno mantiene el texto legible sin fondo negro.","Adjust color and size. An outline keeps text readable without a black background."))
+                            Text(tr("Color","Color"),color=Muted,fontSize=13.sp)
+                            SettingsChoiceGridRP278(listOf(android.graphics.Color.WHITE to tr("Blanco","White"),android.graphics.Color.YELLOW to tr("Amarillo","Yellow"),android.graphics.Color.CYAN to tr("Cian","Cyan"),0xFFFFDAB9.toInt() to tr("Crema","Cream"),0xFF90EE90.toInt() to tr("Verde","Green")),
+                                state.subtitleColor,tr("Color de los subtítulos.","Subtitle color."),"palette") {state.saveSubtitleStyle(it,state.subtitleScale)}
+                            Text(tr("Tamaño","Size"),color=Muted,fontSize=13.sp)
+                            SettingsChoiceGridRP278(listOf(.8f to tr("Pequeño","Small"),1f to tr("Normal","Normal"),1.2f to tr("Grande","Large"),1.4f to tr("Muy grande","Extra large")),
+                                state.subtitleScale,tr("Tamaño de los subtítulos.","Subtitle size."),"language",columns=2) {state.saveSubtitleStyle(state.subtitleColor,it)}
+                            Box(Modifier.fillMaxWidth().background(Color.Black,RoundedCornerShape(16.dp)).padding(18.dp),contentAlignment=Alignment.Center) {
+                                Text(tr("Así se verán tus subtítulos","Your subtitles will look like this"),color=Color(state.subtitleColor),
+                                    fontSize=(24*state.subtitleScale).sp,lineHeight=(30*state.subtitleScale).sp)
+                            }
+                            SettingsTileRC103(tr("Restaurar estilo","Reset style"),tr("Vuelve a blanco y tamaño normal.","Restore white and normal size."),"refresh") {state.saveSubtitleStyle(android.graphics.Color.WHITE,1f)}
                         }
                     }
                     if(category=="playback") item(key="setting-7") {
-                        SettingsSectionCard(onFocused={ visualHelp=null;helpTitle=tr("Reproducción automática del siguiente episodio","Autoplay next episode");helpDescription=tr("Reproduce automáticamente el siguiente episodio al terminar el actual.","Continue automatically when the current episode finishes.");helpIndex=7 }) {
-                FocusButton("${tr("Siguiente episodio automático","Autoplay next episode")}: ${if(state.autoplayNext) tr("Activado","ON") else tr("Desactivado","OFF")}") { state.savePlaybackPreferences(state.audioLanguage,state.subtitleLanguage,!state.autoplayNext) }
-
-                        }
+                        SettingsTileRC103(tr("Siguiente episodio automático","Autoplay next episode"),tr("Continúa automáticamente cuando termine el episodio actual.","Continue automatically when the current episode ends."),"play",checked=state.autoplayNext) {state.savePlaybackPreferences(state.audioLanguage,state.subtitleLanguage,!state.autoplayNext)}
                     }
                     if(category=="playback") item(key="setting-prefetch-rp90") {
-                        SettingsSectionCard(onFocused={
-                            visualHelp=null;helpTitle=tr("Precargar enlaces","Preload sources")
-                            helpDescription=tr("Busca una fuente al abrir la sinopsis. El video empieza al pulsar Reproducir. Disponible en modo normal y se guarda por perfil.","Finds a source when you open the synopsis. Video starts when you press Play. Available in normal mode and saved per profile.")
-                            helpIndex=-1
-                        }) {
-                            Text(tr("Inicio más rápido","Faster playback start"),color=Color.White,fontSize=22.sp)
-                            FocusButton(tr("Buscar enlace al abrir detalles","Find source in details")+": "+if(state.sourcePrefetchEnabledRP90) tr("Activado","ON") else tr("Desactivado","OFF"),modifier=Modifier.fillMaxWidth()) {
-                                state.saveSourcePrefetchRP90(!state.sourcePrefetchEnabledRP90)
-                            }
-                            Text(tr("Adelanta la búsqueda del enlace mientras lees la sinopsis.","Finds a source while you read the synopsis."),color=Muted,fontSize=14.sp)
-                        }
+                        SettingsTileRC103(tr("Buscar enlace al abrir detalles","Find source in details"),tr("Adelanta la búsqueda mientras lees la sinopsis. El video empieza al pulsar Reproducir; se guarda por perfil.","Find a source while reading the synopsis. Video starts when you select Play; saved per profile."),"links",checked=state.sourcePrefetchEnabledRP90) {state.saveSourcePrefetchRP90(!state.sourcePrefetchEnabledRP90)}
                     }
                     if(category=="sources") item(key="setting-8") {
-                        SettingsSectionCard(onFocused={visualHelp=null;helpTitle=tr("Complementos","Add-ons");helpDescription=tr("Instala y administra tus fuentes de reproducción, logos, límites y prioridades.","Install and manage playback providers, artwork, limits and priorities.");helpIndex=8}) {
-                            Text(tr("Complementos","Add-ons"),color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold)
-                            Text(tr("Tus fuentes, en un solo lugar.","Your providers, all in one place."),color=Muted,fontSize=15.sp)
+                        SettingsSectionCard {
+                            SettingsHeadingRC103(tr("Complementos","Add-ons"),tr("Instala y administra tus fuentes en un solo lugar.","Install and manage playback providers in one place."))
                             SettingsTileRC103(tr("Administrar complementos","Manage add-ons"),tr("Tarjetas con logos, agregar manifest.json, límites de enlaces, orden y eliminación.","Artwork cards, manifest.json installation, link limits, priority and removal."),"links") {showAddonManagerRP126=true}
-                            SettingsTileRC103(tr("Fijar marcador en vivo","PIN Live score"),tr("NBA, MLB y LIDOM en una píldora movible.","NBA, MLB and LIDOM in a movable pill."),"lists") {state.showLiveScoresRP11=true}
+                            SettingsTileRC103(tr("Fijar marcador en vivo","PIN Live score"),tr("NBA, MLB y LIDOM en una píldora movible.","NBA, MLB and LIDOM in a movable pill."),"stats") {state.showLiveScoresRP11=true}
                         }
                     }
                     if(category=="sources") item(key="setting-9") {
-                        SettingsSectionCard(onFocused={ visualHelp=null;helpTitle=tr("Fuentes nativas","Native Sources");helpDescription=tr("Configura las fuentes nativas disponibles para tu cuenta.","Configure the native sources available for your account.");helpIndex=9 }) {
-                NativeSourcesSettings(state)
-                FocusButton("LIDOM · "+tr("Configurar fuentes","Source settings")) {state.lidomConfigure=true;state.screen=Screen.LIDOM}
-
+                        SettingsSectionCard {
+                            NativeSourcesSettings(state)
+                            SettingsTileRC103(tr("Configurar fuentes de LIDOM","LIDOM source settings"),tr("Administra los canales y las fuentes de LIDOM.","Manage LIDOM channels and sources."),"tv") {state.lidomConfigure=true;state.screen=Screen.LIDOM}
                         }
                     }
                     if(category=="system") item(key="setting-10") {
-                        SettingsSectionCard(onFocused={ visualHelp=null;helpTitle=tr("Almacenamiento","Storage");helpDescription=tr("Elimina las imágenes temporales sin modificar tu cuenta ni tus favoritos.","Clear temporary artwork without changing your account or favorites.");helpIndex=10 }) {
-                Text(tr("Almacenamiento","Storage"),color=Color.White,fontSize=22.sp,lineHeight=26.sp)
-
-                Text(tr("Limpia las imágenes temporales. Conserva tu cuenta, perfiles, favoritos y ajustes.",
-                    "Clear temporary images. Keep your account, profiles, favorites and settings."),color=Muted,fontSize=14.sp,lineHeight=18.sp)
-
-                FocusButton(if(state.clearingCache) tr("Limpiando…","Clearing…") else tr("Eliminar caché","Clear cache")) {
-                    if(!state.clearingCache) state.launch { state.socialAction { state.clearCache() } }
-                }
-                if(state.cacheCleared) {
-
-                    Text(tr("Caché eliminada. Las imágenes se descargarán cuando las necesites.",
-                        "Cache cleared. Images will download again when needed."),color=Color(0xFFB6DDC0),fontSize=14.sp,lineHeight=18.sp)
-                }
-
+                        SettingsSectionCard {
+                            SettingsHeadingRC103(tr("Almacenamiento","Storage"),tr("Administra los datos temporales de esta TV.","Manage temporary data on this TV."))
+                            SettingsTileRC103(if(state.clearingCache) tr("Limpiando…","Clearing…") else tr("Eliminar caché","Clear cache"),
+                                tr("Elimina imágenes temporales. Conserva cuenta, perfiles, favoritos y ajustes.","Clear temporary artwork. Keep account, profiles, favorites and settings."),"storage") {
+                                if(!state.clearingCache) state.launch {state.socialAction {state.clearCache()}}
+                            }
+                            if(state.cacheCleared) SettingsInfoRP278(tr("Caché eliminada","Cache cleared"),tr("Las imágenes se descargarán cuando las necesites.","Images will download again when needed."),"info")
                         }
                     }
                     if(category=="system") item(key="setting-11") {
-                        SettingsSectionCard(onFocused={ visualHelp=null;helpTitle=tr("Actualizaciones","Updates");helpDescription=tr("Busca una versión nueva de BruniO.","Check for a newer BruniO version.");helpIndex=11 }) {
-                Text(tr("Actualizaciones","Updates"),color=Color.White,fontSize=22.sp)
-
-                Text("BruniO ${BuildConfig.VERSION_NAME}",color=Muted)
-
-                FocusButton(tr("Buscar actualizaciones","Check for Updates")) { showUpdates=true }
-
+                        SettingsSectionCard {
+                            SettingsHeadingRC103(tr("Actualizaciones","Updates"),"BruniO ${BuildConfig.VERSION_NAME}")
+                            SettingsTileRC103(tr("Buscar actualizaciones","Check for Updates"),tr("Comprueba si hay una versión nueva de BruniO para TV.","Check for a newer BruniO TV release."),"refresh") {showUpdates=true}
                         }
                     }
             }

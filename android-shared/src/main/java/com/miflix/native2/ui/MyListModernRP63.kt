@@ -11,6 +11,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.input.InputMode
+import kotlinx.coroutines.delay
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import com.miflix.native2.model.MediaSummary
@@ -92,17 +100,55 @@ internal fun ModernMyListScreenRP63(state:AppState,onBack:()->Unit) {
     val seriesMore=page.moreSeries || pending.any {it.startsWith("tmdb:series:")}
     val movieMore=page.moreMovies || pending.any {it.startsWith("tmdb:movie:")}
     val grid=rememberLazyGridState()
-    LaunchedEffect(owner,order,filterSignature) {grid.scrollToItem(0)}
+    // A fresh grid is already at its top. Only reset on an actual sort/filter change,
+    // so focus restoration and initial carousel entry cannot race scrollToItem(0).
+    val scrollKey="$order:$filterSignature"
+    var previousScrollKey by rememberSaveable(owner) {mutableStateOf(scrollKey)}
+    LaunchedEffect(owner,scrollKey) {
+        if(previousScrollKey!=scrollKey) {
+            previousScrollKey=scrollKey
+            grid.scrollToItem(0)
+        }
+    }
     BrowseReturnScope("mylist:$owner:$order") {
-        AppShell(state,Screen.MY_LIST,{state.screen=it}) {
+        val returnFocus=LocalHomeReturnFocus.current
+        val freshEntry=remember(owner) {!gridMode && returnFocus?.pending==null}
+        var entryPending by remember(owner) {mutableStateOf(freshEntry)}
+        var entryTimedOut by remember(owner) {mutableStateOf(false)}
+        val seriesFocus=remember(owner) {FocusRequester()}
+        val moviesFocus=remember(owner) {FocusRequester()}
+        val fallbackFocus=remember(owner) {FocusRequester()}
+        val input=LocalInputModeManager.current
+        val pendingSeries=requested.any {it.startsWith("tmdb:series:") && it !in cached}
+        val target=myListEntryTargetRP278(rows.first.isNotEmpty(),rows.second.isNotEmpty(),pendingSeries,entryTimedOut)
+        LaunchedEffect(owner,entryPending) {
+            if(entryPending) {delay(6500L);entryTimedOut=true}
+        }
+        LaunchedEffect(owner,entryPending,target) {
+            if(entryPending && target==MyListEntryTargetRP278.FALLBACK) {
+                input.requestInputMode(InputMode.Keyboard)
+                repeat(6) {
+                    withFrameNanos {}
+                    if(runCatching {fallbackFocus.requestFocus()}.getOrDefault(false)) {
+                        entryPending=false;return@LaunchedEffect
+                    }
+                }
+            }
+        }
+        // If the remote is already being used, late metadata must never steal focus.
+        Box(Modifier.fillMaxSize().onPreviewKeyEvent {
+            if(it.type==KeyEventType.KeyDown) entryPending=false
+            false
+        }) {
+        AppShell(state,Screen.MY_LIST,{entryPending=false;state.screen=it},claimHeaderFocus=!freshEntry) {
             Column(Modifier.fillMaxSize().padding(top=6.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                 Row(Modifier.fillMaxWidth().padding(horizontal=34.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
                     Column(Modifier.weight(1f)) {
                         Text(tr("Mi lista","My List"),color=Color.White,fontSize=29.sp,fontWeight=FontWeight.Bold)
                         Text(state.activeProfile.name+" · ${visible.size} / ${ids.size} "+tr("títulos","titles"),color=Muted,fontSize=12.sp)
                     }
-                    MyListAction("Trakt",onClick={state.launch {state.traktImport();state.refreshFavoritesRP164()}})
-                    if(state.localExtras.enabled("filters")) MyListAction(tr("Filtros","Filters"),onClick={filters=true})
+                    MyListAction("Trakt",onClick={entryPending=false;state.launch {state.traktImport();state.refreshFavoritesRP164()}})
+                    if(state.localExtras.enabled("filters")) MyListAction(tr("Filtros","Filters"),onClick={entryPending=false;filters=true})
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal=34.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     listOf(
@@ -110,8 +156,8 @@ internal fun ModernMyListScreenRP63(state:AppState,onBack:()->Unit) {
                         "oldest" to tr("Más antiguos","Oldest added"),
                         "alphabetical" to "A–Z"
                     ).forEach { (id,label) ->
-                        MyListAction(label,order==id) {
-                            order=id
+                        MyListAction(label,order==id,modifier=if(id=="last_added") Modifier.focusRequester(fallbackFocus) else Modifier) {
+                            entryPending=false;order=id
                         }
                     }
                 }
@@ -126,11 +172,15 @@ internal fun ModernMyListScreenRP63(state:AppState,onBack:()->Unit) {
                             if(rows.first.isNotEmpty()) item(key="mylist-series",span={GridItemSpan(maxLineSpan)}) {
                                 ContentCarouselRow(state,"mylist:$owner:$order:series",tr("Series","Series"),rows.first,
                                     artHeight=carouselHeight,progressFor={state.progress[it.cloudId]?.percent},onLongClick={state.titleActions(it)},
+                                    entryFocus=seriesFocus,requestInitialFocus=entryPending && target==MyListEntryTargetRP278.SERIES,
+                                    onFocused={if(target==MyListEntryTargetRP278.SERIES) entryPending=false},
                                     loadMore=nextSeries.takeIf { seriesMore },loadingMore=state.myListLoading,keepLoadCardUntilRight=true) {item -> state.launch {state.open(item)}}
                             }
                             if(rows.second.isNotEmpty()) item(key="mylist-movies",span={GridItemSpan(maxLineSpan)}) {
                                 ContentCarouselRow(state,"mylist:$owner:$order:movies",tr("Películas","Movies"),rows.second,
                                     artHeight=carouselHeight,progressFor={state.progress[it.cloudId]?.percent},onLongClick={state.titleActions(it)},
+                                    entryFocus=moviesFocus,requestInitialFocus=entryPending && target==MyListEntryTargetRP278.MOVIES,
+                                    onFocused={if(target==MyListEntryTargetRP278.MOVIES) entryPending=false},
                                     loadMore=nextMovies.takeIf { movieMore },loadingMore=state.myListLoading,keepLoadCardUntilRight=true) {item -> state.launch {state.open(item)}}
                             }
                         } else {
@@ -171,10 +221,21 @@ internal fun ModernMyListScreenRP63(state:AppState,onBack:()->Unit) {
             }
         }
     }
+    }
 }
 
+internal enum class MyListEntryTargetRP278 { SERIES,MOVIES,WAIT,FALLBACK }
+internal fun myListEntryTargetRP278(hasSeries:Boolean,hasMovies:Boolean,waitingForSeries:Boolean,timedOut:Boolean):MyListEntryTargetRP278 =
+    when {
+        hasSeries -> MyListEntryTargetRP278.SERIES
+        waitingForSeries && !timedOut -> MyListEntryTargetRP278.WAIT
+        hasMovies -> MyListEntryTargetRP278.MOVIES
+        timedOut -> MyListEntryTargetRP278.FALLBACK
+        else -> MyListEntryTargetRP278.WAIT
+    }
+
 @Composable
-private fun MyListAction(label: String, selected: Boolean=false, onClick: () -> Unit) {
+private fun MyListAction(label: String, selected: Boolean=false, modifier:Modifier=Modifier, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val modern=modernTvActionRP277()
     val shape=if(modern) TvActionStyleRP277.shape else RoundedCornerShape(9.dp)
@@ -183,7 +244,7 @@ private fun MyListAction(label: String, selected: Boolean=false, onClick: () -> 
         selected -> Color(0xFF353535)
         else -> Color(0xFF202020)
     }
-    Box(Modifier.height(34.dp).widthIn(min=54.dp)
+    Box(modifier.height(34.dp).widthIn(min=54.dp)
         .onFocusChanged { focused=it.isFocused }.tvClick(onClick).clickable(onClick=onClick)
         .clip(shape).background(fill)
         .border(1.dp,if(modern) TvActionStyleRP277.edge(focused,selected) else Color.White.copy(alpha=if(selected || focused) .55f else .16f),shape)

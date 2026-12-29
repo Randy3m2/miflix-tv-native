@@ -132,7 +132,7 @@ private fun MobileSeekRP133(position:Long,duration:Long,interact:()->Unit,seek:(
 internal fun MobileTracksRP133(menu:String,player:Player,tracks:Tracks,speed:Float,onSpeed:(Float)->Unit,
     external:List<SubtitleChoice>,loading:Boolean,onExternal:(SubtitleChoice)->Unit,spanishOnly:Boolean,
     series:Boolean,party:Boolean,onEpisodes:()->Unit,onParty:()->Unit,onTiming:()->Unit,
-    onAutoSyncRP206:()->Unit,autoSyncBusyRP206:Boolean,autoSyncStatusRP206:String,close:()->Unit) {
+    onAutoSyncRP206:()->Unit,autoSyncBusyRP206:Boolean,autoSyncStatusRP206:String,mandanguitaAudio:Boolean,close:()->Unit) {
     var tab by remember {mutableStateOf(if(menu=="subtitles") "subtitles" else if(menu=="audio") "audio" else "content")}
     MobileSheetRP133(tr("Audio y subtítulos","Audio & subtitles"),close) {
         LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -165,7 +165,7 @@ internal fun MobileTracksRP133(menu:String,player:Player,tracks:Tracks,speed:Flo
                 tracks.groups.filter {it.type==type}.forEach {group->
                     for(index in 0 until group.length) {
                         val format=group.getTrackFormat(index)
-                        if(type==C.TRACK_TYPE_AUDIO && spanishOnly && SpanishAudioRP83.rank(format.language,format.label)<0) continue
+                        if(type==C.TRACK_TYPE_AUDIO && spanishOnly && (if(mandanguitaAudio) com.miflix.native2.data.MandanguitaLanguage.trackRank(format.language,format.label) else SpanishAudioRP83.rank(format.language,format.label))<0) continue
                         item {
                             val label=listOfNotNull(format.label,format.language,if(format.channelCount>0) "${format.channelCount} ch" else null).distinct().joinToString(" · ").ifBlank {tr("Pista ","Track ")+(index+1)}
                             MobileButtonRP133(label,modifier=Modifier.fillMaxWidth(),selected=group.isTrackSelected(index),enabled=group.isTrackSupported(index,true)) {

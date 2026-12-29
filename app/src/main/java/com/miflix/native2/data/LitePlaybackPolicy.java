@@ -8,14 +8,15 @@ public final class LitePlaybackPolicy {
     public static final int MAX_SOURCES=5;
     public static final int BUFFER_BYTES=16*1024*1024;
     public static int audioRank(String language,String label,boolean defaultTrack) {
-        int spanish=SpanishAudioRP83.rank(language,label);
+        int spanish=MandanguitaLanguage.trackRank(language,label);
         if(spanish>=0) return spanish;
         String code=language==null ? "" : language.trim().toLowerCase(Locale.ROOT);
-        String name=label==null ? "" : label.toLowerCase(Locale.ROOT);
-        if(!(code.isEmpty() || code.equals("und") || code.equals("unknown") || code.equals("mul"))) return -1;
-        if(name.matches(".*\\b(english|ingl[eé]s|eng|french|franc[eé]s|portugu[eê]s|portuguese|japanese|japon[eé]s)\\b.*")) return -1;
+        if(!MandanguitaLanguage.ambiguous(code)) return -1;
+        if(MandanguitaLanguage.foreignLabel(label)) return -1;
         return defaultTrack ? 3 : 4;
     }
+    /** Never guess between several completely unidentified audio tracks. */
+    public static boolean acceptUnknownTrack(int candidateCount) { return candidateCount==1; }
     public static String subtitle(String requested) {return "off".equals(requested) ? "off" : "es";}
     public static int qualityRank(int height) {
         if(height==1080) return 0;

@@ -80,6 +80,8 @@ import androidx.media3.ui.PlayerView
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.miflix.native2.BuildConfig
+import com.miflix.native2.data.MandanguitaTracks
+import com.miflix.native2.data.StreamLanguagePriority
 import com.miflix.native2.data.LiveChannel
 import com.miflix.native2.data.PartyFramesRP265
 import com.miflix.native2.data.PartyGuestClockRP265
@@ -1780,6 +1782,7 @@ internal fun playbackSetupRP92(context:android.content.Context,prefs:PlaybackPre
     val lowMemory=com.miflix.native2.data.LiteEdition.enabled || (tvVod && context.getSystemService(android.app.ActivityManager::class.java)
         ?.let {it.isLowRamDevice || it.memoryClass<=128}!=false)
     val strictSpanish=prefs.strictSpanish
+    val mandanguita=MandanguitaTracks.trusted(request.stream) && !request.live
     val saved=prefs.rawTracks.takeIf {it.isNotBlank()}?.let {raw ->runCatching {org.json.JSONObject(raw).optJSONObject("tracks:${request.item.cloudId}")}.getOrNull()}
     timing.delayMs=if(prefs.easy) 0L else saved?.optLong("delay",0L) ?: 0L
     val text=com.miflix.native2.data.EasySubtitleRP87.seriesLanguage(prefs.easy,prefs.subtitle,saved?.optString("text"),saved?.optBoolean("textOff") ?: (prefs.subtitle=="off"))
@@ -1799,16 +1802,16 @@ internal fun playbackSetupRP92(context:android.content.Context,prefs:PlaybackPre
     val media=MediaItem.Builder().setUri(request.stream.url)
     if(request.liveMime.isNotBlank()) media.setMimeType(request.liveMime)
     if(request.stream.subtitles.isNotEmpty()) media.setSubtitleConfigurations(request.stream.subtitles
-        .filter { !com.miflix.native2.data.LiteEdition.enabled || com.miflix.native2.data.SpanishAudioRP83.rank(it.lang,it.label)>=0 }
+        .filter { !com.miflix.native2.data.LiteEdition.enabled || MandanguitaTracks.rank(request.stream,it.lang,it.label)>=0 }
         .sortedBy {if(normalizeMediaLanguage(it.lang)==text) 0 else 1}.take(if(com.miflix.native2.data.LiteEdition.enabled) 2 else 60).map {sub ->
             MediaItem.SubtitleConfiguration.Builder(Uri.parse(sub.url)).apply {
-                if(sub.lang.isNotBlank()) setLanguage(normalizeMediaLanguage(sub.lang))
+                if(sub.lang.isNotBlank()) setLanguage(normalizeMediaLanguage(MandanguitaTracks.language(request.stream,sub.lang)))
                 setLabel(sub.label.ifBlank {sub.lang.ifBlank {prefs.subtitleLabel}})
                 setMimeType(subtitleMime(sub.url))
             }.build()
         })
     fun audioCodes(code:String):List<String> = if(com.miflix.native2.data.StreamLanguagePriority.prefersSpanish(code))
-        listOf("es-419","es-MX","es-AR","es-CO","es-DO","es-CL","es-PE","es-VE","es-EC","es-ES","es")
+        listOf("es-419","es-MX","es-AR","es-CO","es-DO","es-CL","es-PE","es-VE","es-EC") + (if(mandanguita) listOf("la","lat","es-LA","es-LATAM","latam","latino","esp") else emptyList()) + listOf("es-ES","es","spa")
         else if(com.miflix.native2.data.StreamLanguagePriority.prefersKorean(code)) listOf("ko-KR","ko")
         else if(com.miflix.native2.data.StreamLanguagePriority.languageMatches(code,"fr")) listOf("fr-FR","fr-CA","fr")
         else listOf(code).filter {it.isNotBlank()}
@@ -1860,6 +1863,8 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
     val statsVideoFocusRP95=remember {FocusRequester()}
     LaunchedEffect(mini,state.easyModeRP79,statsAllowedRP95) {if(mini || state.easyModeRP79 || !statsAllowedRP95) statsOpenRP95=false}
     val strictSpanishRP83=state.easyModeRP79 && state.easySpanishOnlyRP83 && !request.live
+    val trustedMandanguita=MandanguitaTracks.trusted(request.stream) && !request.live
+    val silentFamilyPlayback=com.miflix.native2.data.LiteEdition.enabled || (state.easyModeRP79 && trustedMandanguita)
     val playerTrackScopeRP89=state.localExtrasScope()+if(state.easyModeRP79) ":easy" else ""
     val savedSeriesTracks=remember(request.playbackId,playerTrackScopeRP89) {state.localExtras.trackChoice(playerTrackScopeRP89,request.item)}
     val initialSubtitleDelayRP89=if(state.easyModeRP79) 0L else savedSeriesTracks?.optLong("delay",0L) ?: 0L
@@ -1964,11 +1969,11 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
     }
     val player=startup.getOrNull()
     if(player==null) {
-        if(com.miflix.native2.data.LiteEdition.enabled) {
+        if(silentFamilyPlayback) {
             BackHandler(onBack=onClose)
             LaunchedEffect(request.playbackId) {
                 state.finishPlaybackLoading(request.playbackId)
-                val advanced=if(request.live) false else state.tryNextPlaybackSource(request,request.resumeMs,true)
+                val advanced=if(request.live) false else try {state.tryNextPlaybackSource(request,request.resumeMs,true)} catch(e:kotlinx.coroutines.CancellationException) {throw e} catch(_:Exception) {false}
                 if(!advanced && state.playerRequest?.playbackId==request.playbackId) onClose()
             }
             Box(Modifier.fillMaxSize().background(Color.Black))
@@ -2284,7 +2289,8 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         .filter {it.type==C.TRACK_TYPE_TEXT}.flatMap {group ->
             (0 until group.length).filter {group.isTrackSupported(it)}.mapNotNull {index ->
                 val format=group.getTrackFormat(index)
-                val rank=com.miflix.native2.data.EasyPlaybackRP89.subtitleRank(format.language,format.label,(format.selectionFlags and C.SELECTION_FLAG_FORCED)!=0)
+                val forced=(format.selectionFlags and C.SELECTION_FLAG_FORCED)!=0
+                val rank=if(trustedMandanguita) MandanguitaTracks.rank(request.stream,format.language,format.label).let {if(it<0) -1 else it+(if(forced) 10 else 0)} else com.miflix.native2.data.EasyPlaybackRP89.subtitleRank(format.language,format.label,forced)
                 if(rank<0) null else Triple(group,index,rank)
             }
         }.minByOrNull {it.third}?.let {it.first to it.second}
@@ -2338,11 +2344,11 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
     fun advanceSourceOrShow(message: String) {
         if(advancingSource || state.playerRequest?.playbackId!=request.playbackId || state.sourceSelection!=null) return
         advancingSource=true
-        val position=if(firstFrame) player.currentPosition.coerceAtLeast(0) else player.currentPosition.coerceAtLeast(request.resumeMs)
-        val playing=player.playWhenReady
+        val position=if(strictSpanishRP83 && !spanishVerifiedRP83) request.resumeMs else if(firstFrame) player.currentPosition.coerceAtLeast(0) else player.currentPosition.coerceAtLeast(request.resumeMs)
+        val playing=if(silentFamilyPlayback && strictSpanishRP83 && !spanishVerifiedRP83) request.sourceFallbackPlaying ?: true else player.playWhenReady
         state.launch {
             try {
-                val advanced=state.tryNextPlaybackSource(request,position,playing)
+                val advanced=try {state.tryNextPlaybackSource(request,position,playing)} catch(e:kotlinx.coroutines.CancellationException) {throw e} catch(_:Exception) {false}
                 if(!advanced && state.playerRequest?.playbackId==request.playbackId) {if(strictSpanishRP83) player.pause();playbackError=message}
             } finally {advancingSource=false}
         }
@@ -2369,7 +2375,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                 playbackError==null && !advancingSource && state.sourceSelection==null
             // Also inspect errors emitted before the listener was attached.
             val failure=player.playerError
-            if(eligible && failure!=null && com.miflix.native2.player.SourceFallbackBudget.sourceFailure(failure.errorCode)) {
+            if(eligible && failure!=null && (silentFamilyPlayback || com.miflix.native2.player.SourceFallbackBudget.sourceFailure(failure.errorCode))) {
                 advanceSourceOrShow(playerFailureDetails(failure))
             } else if(watchdog.shouldAdvance(android.os.SystemClock.elapsedRealtime(),firstFrame,
                     player.playbackState==Player.STATE_BUFFERING,eligible)) {
@@ -2448,6 +2454,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             failed={failure->if(state.playerRequest?.playbackId==request.playbackId) playbackError=playerFailureDetails(failure as androidx.media3.common.PlaybackException)})
         var triedLiveHls=false
         var restoredSeriesAudio=false
+        var mandanguitaAudioDefaultApplied=false
         val listener = object : Player.Listener {
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 if(state.playerRequest?.playbackId!=request.playbackId) return
@@ -2482,7 +2489,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                     return
                 }
                 if(com.miflix.native2.data.LiteEdition.enabled && request.live && request.liveProvider!="sports") {recoverLiteLive();return}
-                if(!request.live && com.miflix.native2.player.SourceFallbackBudget.sourceFailure(error.errorCode)) {
+                if(!request.live && (silentFamilyPlayback || com.miflix.native2.player.SourceFallbackBudget.sourceFailure(error.errorCode))) {
                     advanceSourceOrShow(playerFailureDetails(error))
                 } else playbackError=playerFailureDetails(error)
             }
@@ -2494,13 +2501,15 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                     if(audioGroups.isNotEmpty()) {
                         val candidates=audioGroups.flatMap {group -> (0 until group.length).filter {group.isTrackSupported(it)}.mapNotNull {index ->
                             val format=group.getTrackFormat(index)
-                            val rank=if(com.miflix.native2.data.LiteEdition.enabled) com.miflix.native2.data.LitePlaybackPolicy.audioRank(
+                            val rank=if(trustedMandanguita) com.miflix.native2.data.LitePlaybackPolicy.audioRank(
                                 format.language,format.label,(format.selectionFlags and C.SELECTION_FLAG_DEFAULT)!=0)
                                 else com.miflix.native2.data.SpanishAudioRP83.rank(format.language,format.label)
                             if(rank<0) null else Triple(group,index,rank)
                         }}
-                        val selectedSpanish=candidates.firstOrNull {it.first.isTrackSelected(it.second)}
-                        val best=if(!com.miflix.native2.data.LiteEdition.enabled && spanishVerifiedRP83 && selectedSpanish!=null) selectedSpanish else candidates.minByOrNull {it.third}
+                        // Bilingual files can contain untagged English: don't guess among several unknown tracks.
+                        val usable=if(trustedMandanguita && candidates.none {it.third<3} && !com.miflix.native2.data.LitePlaybackPolicy.acceptUnknownTrack(candidates.size)) emptyList() else candidates
+                        val selectedSpanish=usable.firstOrNull {it.first.isTrackSelected(it.second)}
+                        val best=if(!trustedMandanguita && spanishVerifiedRP83 && selectedSpanish!=null) selectedSpanish else usable.minByOrNull {it.third}
                         if(best==null) {
                             spanishVerifiedRP83=false;player.volume=0f
                             advanceSourceOrShow(tr("No se pudo verificar audio español en esta fuente. Probando otra…","Spanish audio could not be verified for this source. Trying another…"))
@@ -2512,7 +2521,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                             player.trackSelectionParameters=player.trackSelectionParameters.buildUpon()
                                 .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO,false)
                                 .setOverrideForType(androidx.media3.common.TrackSelectionOverride(group.mediaTrackGroup,index)).build()
-                        } else {if(!spanishVerifiedRP83 && firstFrame) state.rememberSuccessfulPlaybackRP16(request);spanishVerifiedRP83=true;player.volume=1f}
+                        } else {if(!spanishVerifiedRP83 && firstFrame) {state.rememberSuccessfulPlaybackRP16(request);if(silentFamilyPlayback) state.finishPlaybackLoading(request.playbackId)};spanishVerifiedRP83=true;player.volume=1f}
                     } else {spanishVerifiedRP83=false;player.volume=0f}
                 }
                 if(!strictSpanishRP83 && !restoredSeriesAudio && savedSeriesTracks!=null && value.groups.any {it.type==C.TRACK_TYPE_AUDIO}) {
@@ -2525,9 +2534,23 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                         match?.let {(g,i) ->player.trackSelectionParameters=player.trackSelectionParameters.buildUpon().setOverrideForType(androidx.media3.common.TrackSelectionOverride(g.mediaTrackGroup,i)).build()}
                     }
                 }
+                if(!strictSpanishRP83 && trustedMandanguita && !mandanguitaAudioDefaultApplied &&
+                    StreamLanguagePriority.prefersSpanish(state.audioLanguage) &&
+                    savedSeriesTracks?.optString("audio").isNullOrBlank() && savedSeriesTracks?.optString("audioLabel").isNullOrBlank()) {
+                    val audioGroups=value.groups.filter {it.type==C.TRACK_TYPE_AUDIO}
+                    if(audioGroups.isNotEmpty()) {
+                        mandanguitaAudioDefaultApplied=true
+                        val best=audioGroups.flatMap {g -> (0 until g.length).filter {g.isTrackSupported(it)}.mapNotNull {i ->
+                            val f=g.getTrackFormat(i);val rank=MandanguitaTracks.rank(request.stream,f.language,f.label)
+                            if(rank<0) null else Triple(g,i,rank)
+                        }}.minByOrNull {it.third}
+                        best?.let {(g,i,_) -> if(!g.isTrackSelected(i)) player.trackSelectionParameters=player.trackSelectionParameters.buildUpon()
+                            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO,false).setOverrideForType(androidx.media3.common.TrackSelectionOverride(g.mediaTrackGroup,i)).build()}
+                    }
+                }
                 // Reject a falsely labelled English release only when every supported
                 // audio track has an explicit language and none is English.
-                if(!request.live && state.watchParty==null &&
+                if(!strictSpanishRP83 && !request.live && state.watchParty==null &&
                     com.miflix.native2.data.StreamLanguagePriority.prefersEnglish(savedSeriesTracks?.optString("audio")?.takeIf {it.isNotBlank()} ?: state.audioLanguage) &&
                     com.miflix.native2.data.StreamOrdering.hasEnglishAudio(request.stream)) {
                     val languages=value.groups.filter {it.type==C.TRACK_TYPE_AUDIO}.flatMap {group ->
@@ -2567,7 +2590,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             }
 
             override fun onIsPlayingChanged(value:Boolean) {retry404RP144.onPlaying(value)}
-            override fun onRenderedFirstFrame() {if(state.playerRequest?.playbackId!=request.playbackId) return;if(!com.miflix.native2.data.LiteEdition.enabled && !firstFrame && state.localExtrasScope()==assistantOwnerRP158) com.miflix.native2.data.AssistantLocalRP158.recordWatch(context,assistantOwnerRP158,request.item,request.season,request.episode,request.playbackId);if(!firstFrame && (!strictSpanishRP83 || spanishVerifiedRP83)) state.rememberSuccessfulPlaybackRP16(request);state.recordSuccessfulLiveChannel(request);if(!firstFrame) LiveHubPlaybackRP41.remember(context,state,request);state.socialPlaybackStarted(request,player.currentPosition,player.duration);if(!firstFrame) state.markLidomSourceWorking(request);firstFrame=true;state.finishPlaybackLoading(request.playbackId)}
+            override fun onRenderedFirstFrame() {if(state.playerRequest?.playbackId!=request.playbackId) return;if(!com.miflix.native2.data.LiteEdition.enabled && !firstFrame && state.localExtrasScope()==assistantOwnerRP158) com.miflix.native2.data.AssistantLocalRP158.recordWatch(context,assistantOwnerRP158,request.item,request.season,request.episode,request.playbackId);if(!firstFrame && (!strictSpanishRP83 || spanishVerifiedRP83)) state.rememberSuccessfulPlaybackRP16(request);state.recordSuccessfulLiveChannel(request);if(!firstFrame) LiveHubPlaybackRP41.remember(context,state,request);state.socialPlaybackStarted(request,player.currentPosition,player.duration);if(!firstFrame) state.markLidomSourceWorking(request);firstFrame=true;if(!silentFamilyPlayback || !strictSpanishRP83 || spanishVerifiedRP83) state.finishPlaybackLoading(request.playbackId)}
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if(state.playerRequest?.playbackId!=request.playbackId) return
                 if(playbackState==Player.STATE_READY) state.socialPlaybackReady(request,player.currentPosition,player.duration)
@@ -2585,6 +2608,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         player.addListener(listener)
         paused = !player.playWhenReady
         tracks = player.currentTracks
+        if(tracks.groups.isNotEmpty()) listener.onTracksChanged(tracks)
         updateScreenAwake()
         val leaseRP87=state.playerReleaseRP87.bind {replacing ->
             try {
@@ -2909,9 +2933,9 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                 else if(statsOpenRP95 && !mini) Modifier.fillMaxHeight().fillMaxWidth(.64f).align(Alignment.CenterStart)
                 else if(maximized) Modifier.fillMaxSize() else Modifier.fillMaxSize().padding(horizontal=40.dp,vertical=24.dp)
         ) }
-        if(sportsRecoveringRP137) Text(tr("Probando otro enlace…","Trying another link…"),color=Color.White,modifier=Modifier.align(Alignment.TopStart).padding(24.dp).background(Color(0xDD171717),RoundedCornerShape(14.dp)).padding(16.dp))
+        if(sportsRecoveringRP137 && !com.miflix.native2.data.LiteEdition.enabled) Text(tr("Probando otro enlace…","Trying another link…"),color=Color.White,modifier=Modifier.align(Alignment.TopStart).padding(24.dp).background(Color(0xDD171717),RoundedCornerShape(14.dp)).padding(16.dp))
         if(!firstFrame && !hadPlaybackError && playbackError==null && state.playbackLoading==null) PlaybackArtwork(state,request)
-        if(liveRetryAttemptRP144!=null) Text(tr("Reconectando canal","Reconnecting channel")+" · ${liveRetryAttemptRP144}/4",color=Color.White,modifier=Modifier.align(Alignment.TopStart).padding(24.dp).background(Color.Black.copy(alpha=.7f),RoundedCornerShape(12.dp)).padding(14.dp))
+        if(liveRetryAttemptRP144!=null && !com.miflix.native2.data.LiteEdition.enabled) Text(tr("Reconectando canal","Reconnecting channel")+" · ${liveRetryAttemptRP144}/4",color=Color.White,modifier=Modifier.align(Alignment.TopStart).padding(24.dp).background(Color.Black.copy(alpha=.7f),RoundedCornerShape(12.dp)).padding(14.dp))
         if(!state.easyModeRP79) ContentWarningOverlayRP31(state,request,firstFrame,visible=!mini && state.appForeground && playerMenu==null && !showEpisodes && !showPartyActions,
             modifier=Modifier.align(Alignment.TopStart).padding(start=28.dp,top=24.dp))
         if(mini) {
@@ -2926,7 +2950,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                 FocusButton(tr("Cerrar","Close"),horizontalPadding=14.dp) { parkCurrentPlayback();state.miniPlayer=false;state.playerRequest=null }
             }
         } else if(firstFrame || hadPlaybackError || playbackError!=null) {
-        if(com.miflix.native2.data.LiteEdition.enabled && (playbackError!=null || sportsExhaustedRP137)) {
+        if(silentFamilyPlayback && (playbackError!=null || sportsExhaustedRP137)) {
             LaunchedEffect(request.playbackId,playbackError,sportsExhaustedRP137) {
                 state.finishPlaybackLoading(request.playbackId)
                 if(state.playerRequest?.playbackId==request.playbackId) onClose()
@@ -2975,7 +2999,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             if(state.easyModeRP79 && !com.miflix.native2.data.EasyModePolicyRP79.allowsPlayerMenu(playerMenu)) playerMenu=null
         }
         if(playerMenu in listOf("content","speed","audio","subtitles")) PlayerOptionsDialog(playerMenu!!, player, tracks, speed,
-            onSpeed={ speed=it; player.setPlaybackSpeed(it) },spanishOnlyRP83=strictSpanishRP83,
+            onSpeed={ speed=it; player.setPlaybackSpeed(it) },spanishOnlyRP83=strictSpanishRP83,mandanguitaAudio=trustedMandanguita,
             externalSubtitles=externalSubtitles.filter { extra -> request.stream.subtitles.none { it.url==extra.url } }, subtitleLoading=subtitleLoading,
             onExternalSubtitle={ selected ->
                 player.currentMediaItem?.let { media ->

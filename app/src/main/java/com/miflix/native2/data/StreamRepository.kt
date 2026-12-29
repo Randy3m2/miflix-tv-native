@@ -232,12 +232,12 @@ class StreamRepository internal constructor(initialManifestUrl:String,
                 else -> emptyList()
             }
             val audioLanguages = (languageValues(s.opt("audioLanguages")) + languageValues(s.opt("languages")) +
-                languageValues(s.opt("audioLanguage")) + languageValues(hints?.opt("audioLanguages"))).distinct()
+                languageValues(s.opt("audioLanguage")) + languageValues(hints?.opt("audioLanguages"))).map {if(manifest==BundledAddonsRP12.mandanguita) MandanguitaLanguage.canonical(it) else it}.distinct()
             val subs = s.optJSONArray("subtitles")?.let { sa ->
                 (0 until sa.length()).mapNotNull { si ->
                     val sub = sa.optJSONObject(si) ?: return@mapNotNull null
                     val su = sub.optString("url").takeIf { it.startsWith("http") } ?: return@mapNotNull null
-                    SubtitleChoice(su, normalizeLang(sub.optString("lang")), sub.optString("label"), source = addonName)
+                    SubtitleChoice(su, normalizeLang(if(manifest==BundledAddonsRP12.mandanguita) MandanguitaLanguage.canonical(sub.optString("lang")) else sub.optString("lang")), sub.optString("label"), source = addonName)
                 }
             } ?: emptyList()
             val proxy=hints?.optJSONObject("proxyHeaders")?.optJSONObject("request")

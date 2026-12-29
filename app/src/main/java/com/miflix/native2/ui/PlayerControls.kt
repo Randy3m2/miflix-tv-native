@@ -263,9 +263,9 @@ private fun PlayerSeekBar(position: Long, duration: Long, enabled: Boolean, seek
 
 @Composable
 internal fun PlayerOptionsDialog(menu: String, player: Player, tracks: Tracks, speed: Float,
-    onSpeed: (Float) -> Unit, externalSubtitles: List<SubtitleChoice>, subtitleLoading: Boolean, onExternalSubtitle: (SubtitleChoice) -> Unit, series: Boolean, party: Boolean, onEpisodes: () -> Unit, onParty: () -> Unit, onTiming: () -> Unit, onAutoSyncRP206: () -> Unit, autoSyncBusyRP206:Boolean=false, autoSyncStatusRP206:String="", spanishOnlyRP83:Boolean=false, onClose: () -> Unit) {
+    onSpeed: (Float) -> Unit, externalSubtitles: List<SubtitleChoice>, subtitleLoading: Boolean, onExternalSubtitle: (SubtitleChoice) -> Unit, series: Boolean, party: Boolean, onEpisodes: () -> Unit, onParty: () -> Unit, onTiming: () -> Unit, onAutoSyncRP206: () -> Unit, autoSyncBusyRP206:Boolean=false, autoSyncStatusRP206:String="", spanishOnlyRP83:Boolean=false, mandanguitaAudio:Boolean=false, onClose: () -> Unit) {
     if(LocalMobileBrunioRP133.current) {
-        MobileTracksRP133(menu,player,tracks,speed,onSpeed,externalSubtitles,subtitleLoading,onExternalSubtitle,spanishOnlyRP83,series,party,onEpisodes,onParty,onTiming,onAutoSyncRP206,autoSyncBusyRP206,autoSyncStatusRP206,onClose)
+        MobileTracksRP133(menu,player,tracks,speed,onSpeed,externalSubtitles,subtitleLoading,onExternalSubtitle,spanishOnlyRP83,series,party,onEpisodes,onParty,onTiming,onAutoSyncRP206,autoSyncBusyRP206,autoSyncStatusRP206,mandanguitaAudio,onClose)
         return
     }
     var audioStatus by remember(player,menu) { mutableStateOf("") }
@@ -299,7 +299,7 @@ internal fun PlayerOptionsDialog(menu: String, player: Player, tracks: Tracks, s
                         val type=if(menu=="audio") C.TRACK_TYPE_AUDIO else C.TRACK_TYPE_TEXT
                         item { FocusButton(if(type==C.TRACK_TYPE_TEXT) tr("Desactivados","Off") else tr("Automático","Automatic"),modifier=Modifier.focusRequester(first)) {
                             val auto=player.trackSelectionParameters.buildUpon().clearOverridesOfType(type).setTrackTypeDisabled(type,type==C.TRACK_TYPE_TEXT)
-                            if(type==C.TRACK_TYPE_AUDIO && spanishOnlyRP83) auto.setPreferredAudioLanguages("es-419","es-MX","es-ES","es")
+                            if(type==C.TRACK_TYPE_AUDIO && spanishOnlyRP83) auto.setPreferredAudioLanguages(*(if(mandanguitaAudio) arrayOf("es-419","la","lat","es-LA","es-MX","es-ES","es","spa") else arrayOf("es-419","es-MX","es-ES","es")))
                             player.trackSelectionParameters=auto.build();onClose()
                         } }
                         if(type==C.TRACK_TYPE_TEXT) item { FocusButton(tr("Sincronizar subtítulos","Subtitle timing")) { onTiming() } }
@@ -316,7 +316,7 @@ internal fun PlayerOptionsDialog(menu: String, player: Player, tracks: Tracks, s
                         tracks.groups.filter { it.type==type }.forEach { group ->
                             for(index in 0 until group.length) {
                                 val format=group.getTrackFormat(index)
-                                if(type==C.TRACK_TYPE_AUDIO && spanishOnlyRP83 && com.miflix.native2.data.SpanishAudioRP83.rank(format.language,format.label)<0) continue
+                                if(type==C.TRACK_TYPE_AUDIO && spanishOnlyRP83 && (if(mandanguitaAudio) com.miflix.native2.data.MandanguitaLanguage.trackRank(format.language,format.label) else com.miflix.native2.data.SpanishAudioRP83.rank(format.language,format.label))<0) continue
                                 count++
                                 val supported=group.isTrackSupported(index,true)
                                 val limited=supported && !group.isTrackSupported(index)

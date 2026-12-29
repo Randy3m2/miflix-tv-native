@@ -41,7 +41,7 @@ internal fun PlaybackLoadingCover(load: PlaybackLoading,onCancel: (() -> Unit)?=
     if(onCancel!=null) {
         BackHandler {
             val now=SystemClock.elapsedRealtime()
-            if(LoadingBackPolicyRP16.exits(backAtRP16,now)) {backAtRP16=-1L;onCancel()} else backAtRP16=now
+            if(com.miflix.native2.data.LiteEdition.enabled || LoadingBackPolicyRP16.exits(backAtRP16,now)) {backAtRP16=-1L;onCancel()} else backAtRP16=now
         }
         LaunchedEffect(Unit) {withFrameNanos {};runCatching {focus.requestFocus()} }
     }
@@ -56,7 +56,7 @@ internal fun PlaybackLoadingCover(load: PlaybackLoading,onCancel: (() -> Unit)?=
             if(load.season>0) Text("S${load.season} · E${load.episode}",color=Color(0xFFDDDDDD),fontSize=16.sp)
             Text(tr("Preparando reproducción…","Preparing playback…"),color=Color.White,fontSize=15.sp)
         }
-        val loadingMessageRP16=if(backAtRP16>=0) tr("Presiona Atrás otra vez para volver a los detalles","Press Back again to return to details") else load.message
+        val loadingMessageRP16=if(com.miflix.native2.data.LiteEdition.enabled) "" else if(backAtRP16>=0) tr("Presiona Atrás otra vez para volver a los detalles","Press Back again to return to details") else load.message
         if(loadingMessageRP16.isNotBlank()) Text(loadingMessageRP16,color=Color.White,fontSize=16.sp,
             modifier=Modifier.align(Alignment.BottomCenter).padding(32.dp)
                 .background(Color.Black.copy(alpha=.82f),androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).padding(horizontal=22.dp,vertical=14.dp))

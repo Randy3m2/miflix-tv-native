@@ -4246,27 +4246,29 @@ class AppState(context: Context) {
                         ?: throw java.io.IOException("Source preparation timed out")
                 }
             } catch(e: CancellationException) {throw e} catch(e: Exception) {
-                if(!autoplayNextLink) throw e
+                if(!autoplayNextLink && !familyFallback(rows.first())) throw e
                 val next=budget.nextIndex()
                 if(next<0) throw e
                 index=next
-                playbackLoading=playbackLoading?.copy(message=sourceRetryMessage(index,rows.size))
+                playbackLoading=playbackLoading?.copy(message=sourceRetryMessage(index,rows.size,familyFallback(rows.first())))
             }
         }
     }
-    private fun sourceRetryMessage(index: Int,count: Int): String =
-        tr("El enlace falló. Probando el siguiente…","Source failed. Trying the next link…")+" (${index+1}/${count})"
+    private fun familyFallback(stream:StreamChoice):Boolean =
+        LiteEdition.enabled || (easyModeRP79 && MandanguitaTracks.matches(stream))
+    private fun sourceRetryMessage(index: Int,count: Int,silent:Boolean=false): String =
+        if(silent || LiteEdition.enabled) "" else tr("El enlace falló. Probando el siguiente…","Source failed. Trying the next link…")+" (${index+1}/${count})"
     /** Reuses the already loaded list; no add-on search or Supabase read is made here. */
     suspend fun tryNextPlaybackSource(req: PlayerRequest,position: Long,playing: Boolean): Boolean {
         if(playerRequest?.playbackId!=req.playbackId || req.live) return false
         nativeSources.forgetResolvedLink(req.stream.url)
         if(req.sourceMemoryKeyRP16.isNotBlank()) lastSourceRP16.remove(req.sourceMemoryKeyRP16)
-        if(!autoplayNextLink || !appForeground || screen!=Screen.PLAYER || watchParty!=null) return false
+        if(!(autoplayNextLink || familyFallback(req.stream)) || !appForeground || screen!=Screen.PLAYER || watchParty!=null) return false
         val remembered=rememberedStartRP16?.takeIf {it.playbackId==req.playbackId}
         if(remembered!=null && sourceFallback==null) {
             rememberedStartRP16=null
             fun stillValid()=playerRequest?.playbackId==req.playbackId && session?.userId==remembered.owner &&
-                activeProfile.id==remembered.profile && playbackWork.generation==remembered.generation && autoplayNextLink && watchParty==null
+                activeProfile.id==remembered.profile && playbackWork.generation==remembered.generation && (autoplayNextLink || familyFallback(req.stream)) && watchParty==null
             if(!stillValid()) return false
             val fresh=try {
                 val key=playbackCacheKey(req.item,remembered.imdb,req.season,req.episode)
@@ -4275,14 +4277,15 @@ class AppState(context: Context) {
                 resolvePlaybackSources(req.item,remembered.imdb,req.season,req.episode)
             } catch(e:CancellationException) {throw e} catch(_:Exception) {return false}
             if(!stillValid()) return false
-            val candidates=StreamOrdering.fallbackCandidates(fresh,audioLanguage,providerOrder=sourceProviderOrderRP2(),secondaryAudio=secondaryAudioLanguageRP62,nativeSizeAscending=nativeSizeAscendingRP77,nativeSpanishOnly=nativeSpanishOnlyRP77).filter {it.url!=req.stream.url}
+            val ranked=StreamOrdering.fallbackCandidates(fresh,audioLanguage,providerOrder=sourceProviderOrderRP2(),secondaryAudio=secondaryAudioLanguageRP62,nativeSizeAscending=nativeSizeAscendingRP77,nativeSpanishOnly=nativeSpanishOnlyRP77).filter {it.url!=req.stream.url}
+            val candidates=if(familyFallback(req.stream)) (fresh.filter {MandanguitaTracks.matches(it)}+(if(autoplayNextLink) ranked else emptyList())).distinctBy {it.url}.filter {it.url!=req.stream.url} else ranked
             val rows=listOf(req.stream)+candidates
             if(rows.size<2) return false
             sourceFallback=SourceFallbackPlan(remembered.owner,remembered.profile,remembered.generation,rows,
                 com.miflix.native2.player.SourceFallbackBudget(rows.size,com.miflix.native2.data.StreamLanguagePriority.prefersSpanish(audioLanguage)),req.playbackId)
         }
         val plan=sourceFallback ?: return false
-        fun valid()=autoplayNextLink && sourceFallback===plan && plan.playbackId==req.playbackId && playerRequest?.playbackId==req.playbackId &&
+        fun valid()=(autoplayNextLink || familyFallback(plan.rows.first())) && sourceFallback===plan && plan.playbackId==req.playbackId && playerRequest?.playbackId==req.playbackId &&
             session?.userId==plan.owner && activeProfile.id==plan.profile && playbackWork.generation==plan.generation &&
             screen==Screen.PLAYER && appForeground && watchParty==null && !req.live
         if(!valid() || plan.busy) return false
@@ -4296,7 +4299,7 @@ class AppState(context: Context) {
                 if(index<0) {sourceFallback=null;return false}
                 val candidate=plan.rows[index]
                 beginPlaybackLoading(req.item,req.season,req.episode)
-                playbackLoading=playbackLoading?.copy(message=sourceRetryMessage(index,plan.rows.size))
+                playbackLoading=playbackLoading?.copy(message=sourceRetryMessage(index,plan.rows.size,familyFallback(plan.rows.first())))
                 val resolved=try {
                     if(candidate.nativeSource==null) candidate else withTimeoutOrNull(15_000) {
                         nativeSources.materialize(candidate,nativeStore.token(plan.owner),::valid)
@@ -4414,9 +4417,14 @@ class AppState(context: Context) {
                 ?: throw IllegalStateException(if(streamRepo.hasTorrentOnlyResults())
                     tr("Estos complementos solo devolvieron torrents. Se necesitan enlaces directos HTTP/HTTPS.","These add-ons only returned torrents. Direct HTTP/HTTPS links are required.")
                     else tr("No se encontraron enlaces reproducibles","No playable sources found"))
-            val automaticFallback=autoplayNextLink && watchParty==null
+            val automaticFallback=(autoplayNextLink || familyFallback(chosen)) && watchParty==null
             val retryRows=if(automaticFallback) {
-                val candidates=StreamOrdering.fallbackCandidates(streams,audioLanguage,bandwidth,seconds,sourceProviderOrderRP2(),secondaryAudioLanguageRP62,nativeSizeAscendingRP77,nativeSpanishOnlyRP77).filter {it.url!=chosen.url && it.url!=preparedRP91?.originalUrl}
+                val ranked=StreamOrdering.fallbackCandidates(streams,audioLanguage,bandwidth,seconds,sourceProviderOrderRP2(),secondaryAudioLanguageRP62,nativeSizeAscendingRP77,nativeSpanishOnlyRP77)
+                val candidates=(when {
+                    LiteEdition.enabled -> streams.sortedBy {LitePlaybackPolicy.qualityRank(StreamOrdering.quality(it))}
+                    familyFallback(chosen) -> streams.filter {MandanguitaTracks.matches(it)}+(if(autoplayNextLink) ranked else emptyList())
+                    else -> ranked
+                }).filter {it.url!=chosen.url && it.url!=preparedRP91?.originalUrl}
                 val ordered=(listOf(chosen)+candidates).distinctBy {it.url}
                 if(LiteEdition.enabled) ordered.take(LitePlaybackPolicy.MAX_SOURCES) else if(com.miflix.native2.data.StreamLanguagePriority.prefersSpanish(audioLanguage)) ordered else ordered.take(com.miflix.native2.player.SourceFallbackBudget.MAX_ATTEMPTS)
             } else listOf(chosen)
@@ -4438,7 +4446,7 @@ class AppState(context: Context) {
             val req=playerRequest
             if(automaticFallback && req!=null && retryRows.size>1) sourceFallback=SourceFallbackPlan(playbackOwner,playbackProfile,ticket.generation,
                 retryRows,budget,req.playbackId)
-        }.onFailure { if(it is CancellationException) throw it; if(valid()) {playbackLoading=null;error=it.message} }
+        }.onFailure { if(it is CancellationException) throw it; if(valid()) {playbackLoading=null;if(!LiteEdition.enabled && !easyModeRP79) error=it.message} }
         if(valid()) busyMessage=null
     }
 

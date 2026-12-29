@@ -31,7 +31,26 @@ jobs:
         with:
           gradle-version: '8.13'
       - name: Test and build independent preview
-        run: gradle :mobile:testDebugUnitTest :mobile:assembleDebug --stacktrace
+        run: |
+          LOG="$RUNNER_TEMP/mobile-build.log"
+          set +e
+          gradle :mobile:testDebugUnitTest :mobile:assembleDebug --console=plain > "$LOG" 2>&1
+          result=$?
+          set -e
+          if [ "$result" -ne 0 ]; then
+            grep -E '^e:|^FAILURE:|^\* What went wrong:|^> Task .*FAILED|^Caused by:|^> ' "$LOG" | tail -100 || true
+            tail -60 "$LOG"
+            { echo '### Mobile build failure'; echo '```'; grep -E '^e:|^FAILURE:|^\* What went wrong:|^> Task .*FAILED|^> ' "$LOG" | tail -80 || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          else
+            tail -15 "$LOG"
+          fi
+          exit "$result"
+      - name: Upload diagnostic log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mobile-build-diagnostics
+          path: ${{ runner.temp }}/mobile-build.log
       - name: Upload preview APK
         uses: actions/upload-artifact@v4
         with:

@@ -1783,15 +1783,21 @@ internal fun playbackSetupRP92(context:android.content.Context,prefs:PlaybackPre
     val saved=prefs.rawTracks.takeIf {it.isNotBlank()}?.let {raw ->runCatching {org.json.JSONObject(raw).optJSONObject("tracks:${request.item.cloudId}")}.getOrNull()}
     timing.delayMs=if(prefs.easy) 0L else saved?.optLong("delay",0L) ?: 0L
     val text=com.miflix.native2.data.EasySubtitleRP87.seriesLanguage(prefs.easy,prefs.subtitle,saved?.optString("text"),saved?.optBoolean("textOff") ?: (prefs.subtitle=="off"))
+    val tvCompatibilityRP274=com.miflix.native2.player.TvTorrentioCompatibilityRP274.enabled(
+        tvVod,request.stream.name,request.stream.addonName,request.stream.sourceAddonHost)
     val renderers=if(request.live) androidx.media3.exoplayer.DefaultRenderersFactory(context).setEnableDecoderFallback(true)
-        else com.miflix.native2.player.TimedTextRenderers(context,timing).setEnableDecoderFallback(true)
+        else com.miflix.native2.player.TimedTextRenderers(context,timing,tvCompatibilityRP274).setEnableDecoderFallback(true)
+    // READY without playback progress can originate in a device codec/audio-clock stall.
+    // Use the synchronous MediaCodec path for the affected TV add-on only; keep the
+    // real stuck-player detector enabled so genuine failures still surface.
+    if(tvCompatibilityRP274) renderers.forceDisableMediaCodecAsynchronousQueueing()
     val http=DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setDefaultRequestProperties(request.stream.requestHeaders)
     val builder=ExoPlayer.Builder(context,renderers)
         // Construction may run on a worker, but PlayerView and all player API calls stay on Main.
         .setLooper(android.os.Looper.getMainLooper())
         .setHandleAudioBecomingNoisy(true)
         .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context,http)))
-        .setLoadControl(if(tvVod) tvVodLoadControl(lowMemory) else androidx.media3.exoplayer.DefaultLoadControl.Builder()
+        .setLoadControl(if(tvVod) tvVodLoadControl(lowMemory,tvCompatibilityRP274) else androidx.media3.exoplayer.DefaultLoadControl.Builder()
             .setBufferDurationsMs(15000,50000,1000,1500).setTargetBufferBytes(48*1024*1024)
             .setPrioritizeTimeOverSizeThresholds(false).build())
     if(!request.live) builder.setAudioAttributes(androidx.media3.common.AudioAttributes.Builder()
@@ -2024,6 +2030,12 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
     }
     fun launchSubtitleAutoSyncRP206() {
         if(autoSyncBusyRP206) return
+        if(com.miflix.native2.player.TvTorrentioCompatibilityRP274.enabled(
+            !mobileRP133 && !request.live,request.stream.name,request.stream.addonName,request.stream.sourceAddonHost)) {
+            autoSyncStatusRP206=tr("La compatibilidad de audio de Torrentio TB usa sincronización manual de subtítulos.",
+                "Torrentio TB compatibility audio uses manual subtitle timing.")
+            return
+        }
         if(request.live || player.playbackParameters.speed!=1f || !player.isPlaying) {
             autoSyncStatusRP206=tr("Sincronización automática requiere un video reproduciéndose a velocidad normal.",
                 "Autosync requires playback at normal speed.")

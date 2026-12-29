@@ -50,7 +50,6 @@ internal fun MobileSettingsRP133(state:AppState) {
     var sheet by remember {mutableStateOf<String?>(null)}
     var email by remember {mutableStateOf("")}
     var password by remember {mutableStateOf("")}
-    var key by remember {mutableStateOf("")}
     var update by remember {mutableStateOf(false)}
     val langs=listOf("es" to "Español latino","en" to "English","ko" to "한국어 · Korean","pt" to "Português","fr" to "Français")
     fun language(code:String)=langs.firstOrNull {it.first==code}?.second ?: tr("Automático","Auto")
@@ -100,12 +99,7 @@ internal fun MobileSettingsRP133(state:AppState) {
             }
         }
     }
-    if(sheet=="torbox") MobileSheetRP133("BruniO + TorBox",{sheet=null;key=""}) {
-        Text(tr("La clave se guarda con tu configuración existente. No la compartas.","Your key uses the existing secure settings flow. Do not share it."),color=Muted,fontSize=13.sp)
-        MobileFieldRP133(key,{key=it},"API key",password=true)
-        MobileButtonRP133(tr("Guardar y activar","Save and enable"),"check",Modifier.fillMaxWidth(),enabled=key.isNotBlank()) {val value=key;key="";sheet=null;state.launch {state.saveNativeSourceKey(value,true,false)}}
-        MobileButtonRP133(if(state.nativeSourceEnabled) tr("Desactivar","Disable") else tr("Activar","Enable"),modifier=Modifier.fillMaxWidth()) {state.toggleNativeSources()}
-    }
+    if(sheet=="torbox") MobileTorBoxSettings(state) {sheet=null}
     LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
         item {Row(Modifier.fillMaxWidth().mobileGlassRP133().clickable {state.screen=Screen.PROFILES}.padding(15.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
             ProfileAvatar(state.activeProfile,Modifier.size(52.dp))

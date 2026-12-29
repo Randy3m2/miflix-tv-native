@@ -189,18 +189,20 @@ internal fun MobileTracksRP133(menu:String,player:Player,tracks:Tracks,speed:Flo
 internal fun MobileSourcesRP133(state:AppState,selection:SourceSelection) {
     val context=LocalContext.current
     val owner=state.localExtrasScope()
-    var addon by remember(selection) {mutableStateOf("")}
+    var addon by remember(selection.item.cloudId,selection.season,selection.episode,selection.workSequence) {mutableStateOf("")}
     val addons=remember(selection) {((if(selection.item.type!="tv") state.orderedSourceAddonsRP2().map {it.name} else emptyList())+selection.streams.map {mobileAddonRP140(it)}).distinct()}
     val visible=remember(selection,addon) {selection.streams.filter {addon.isBlank() || mobileAddonRP140(it)==addon}}
-    MobileSheetRP133(tr("Cambiar fuente","Change source"),{state.sourceSelection=null}) {
+    MobileSheetRP133(tr("Cambiar fuente","Change source"),{state.closeSourcePicker()}) {
         Text(selection.item.title,color=Color.White,fontSize=17.sp,fontWeight=FontWeight.Bold)
         LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             item {MobileButtonRP133(tr("Todos","All"),selected=addon.isBlank()) {addon=""}}
             items(addons) {name->MobileButtonRP133(name,selected=addon==name) {addon=name}}
         }
-        Text(tr("Selecciona un add-on y luego un enlace","Choose an add-on, then a link"),color=Muted,fontSize=12.sp)
+        Text(if(selection.loading) tr("Buscando más fuentes… puedes reproducir las disponibles.","Finding more sources… you can play available results.") else if(selection.incomplete) tr("Algunas fuentes no respondieron.","Some sources did not respond.") else tr("Selecciona un add-on y luego un enlace","Choose an add-on, then a link"),color=Muted,fontSize=12.sp)
+        if(!selection.loading && selection.incomplete && selection.item.type in listOf("movie","series"))
+            MobileButtonRP133(tr("Actualizar enlaces","Refresh links"),"refresh",Modifier.fillMaxWidth()) {state.launch {state.refreshPlaybackLinks(selection)}}
         LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            if(visible.isEmpty()) item {Text(tr("Este add-on no devolvió enlaces para este contenido.","This add-on returned no sources for this title."),color=Muted,modifier=Modifier.padding(12.dp))}
+            if(visible.isEmpty() && !selection.loading) item {Text(tr("Este add-on no devolvió enlaces para este contenido.","This add-on returned no sources for this title."),color=Muted,modifier=Modifier.padding(12.dp))}
             itemsIndexed(visible,key={index,it->index.toString()+it.url}) {_,stream->
                 Column(Modifier.fillMaxWidth().mobileGlassRP133().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Text(stream.name,color=Color.White,fontWeight=FontWeight.Bold)

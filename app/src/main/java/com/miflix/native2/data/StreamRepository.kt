@@ -102,6 +102,21 @@ class StreamRepository internal constructor(initialManifestUrl:String,
         }.awaitAll().flatten()
     }
 
+    /** Mobile uses one bounded attempt per provider and publishes successful rows immediately. */
+    internal suspend fun resolveForMobile(
+        lookup:TvSourceLookup, imdbId:String, type:String, season:Int, episode:Int,
+        movieYear:String?, maxBytes:Long, movieTitle:String?
+    ):List<StreamChoice> = coroutineScope {
+        val manifests=manifestUrls.toList()
+        check(manifests.isNotEmpty()) { "No stream add-on is configured" }
+        manifests.mapIndexed { index,manifest -> async {
+            val key=SourcePickerGroupingRP259.installedKey(AddonPriorityRP2.id(manifest))
+            lookup.provider(key,timeouts=listOf(8_000)) {timeout->
+                readBatch(manifest,index,imdbId,type,season,episode,movieYear,maxBytes,movieTitle,timeout,checkManifest=true,requireStreams=true)
+            }
+        }}.awaitAll().flatten()
+    }
+
     private suspend fun readBatch(
         manifest: String, index: Int, imdbId: String, type: String, season: Int, episode: Int,
         movieYear: String?, maxBytes: Long, movieTitle: String?, timeout: Int,

@@ -17,11 +17,12 @@ import java.util.Locale
 data class NativeSource(val hash: String,val fileName: String,val fileSize: Long)
 
 /** Native search → cached-file verification → selected file resolution. No Stremio manifest needed. */
-class NativeSourceRepository(private val transport: suspend (String,String,Map<String,String>,String?,String) -> String =
+class NativeSourceRepository(private val cacheResolvedLinks:Boolean=false,private val transport: suspend (String,String,Map<String,String>,String?,String) -> String =
     { url,service,headers,body,contentType -> SourceHttp.text(url,service,headers,body,contentType) }) {
     private val base="https://api.torbox.app/v1/api"
     private val lock=Mutex()
     private val playbackLock=Mutex()
+    private val resolvedLinks=MobileTorBoxLinkCache()
     private data class SearchPage(val at: Long,val hits: List<JSONObject>)
     private val pages=java.util.concurrent.ConcurrentHashMap<String,SearchPage>()
     private var lastQuery=""
@@ -42,7 +43,8 @@ class NativeSourceRepository(private val transport: suspend (String,String,Map<S
         return json
     }
     suspend fun validate(token: String) { require(token.isNotBlank());api("user/me",token) }
-    fun invalidate() { pages.clear();lastQuery="";lastOwner="";lastResults=emptyList();lastAt=0 }
+    fun invalidate() { pages.clear();lastQuery="";lastOwner="";lastResults=emptyList();lastAt=0;resolvedLinks.clear() }
+    fun forgetResolvedLink(url:String) {if(cacheResolvedLinks) resolvedLinks.forget(url)}
     private fun files(value: JSONObject): List<JSONObject> {
         val a=value.optJSONArray("files") ?: return emptyList()
         return (0 until a.length()).mapNotNull { a.optJSONObject(it) }
@@ -105,13 +107,20 @@ class NativeSourceRepository(private val transport: suspend (String,String,Map<S
     suspend fun materialize(stream: StreamChoice,token: String,stillValid: () -> Boolean): StreamChoice = playbackLock.withLock {
         val source=stream.nativeSource ?: return@withLock stream
         currentCoroutineContext().ensureActive();check(stillValid()) { "Playback changed" }
+        val generation=resolvedLinks.generation()
+        val linkKey=if(cacheResolvedLinks) resolvedLinks.key(token,source) else null
+        linkKey?.let {key->resolvedLinks.get(key)?.let {link->
+            check(stillValid()) { "Playback changed" }
+            return@withLock stream.copy(url=link,nativeSource=null,sourceUrl=stream.sourceUrl.ifBlank {stream.url})
+        }}
         // Recheck availability immediately before registering only the selected cached torrent.
         val cached=api("torrents/checkcached?hash=${source.hash}&format=object&list_files=true",token).optJSONObject("data")
         val data=cached?.optJSONObject(source.hash) ?: cached?.optJSONObject(source.hash.uppercase(Locale.ROOT))
         check(data!=null && files(data).any { fileName(it)==source.fileName && it.optLong("size")==source.fileSize }) { "TorBox · cached file no longer available" }
         check(stillValid()) { "Playback changed" }
         val boundary="BruniO${java.util.UUID.randomUUID()}"
-        val fields=mapOf("magnet" to "magnet:?xt=urn:btih:${source.hash}","seed" to "3","allow_zip" to "false")
+        val fields=mapOf("magnet" to "magnet:?xt=urn:btih:${source.hash}","seed" to "3","allow_zip" to "false") +
+            if(cacheResolvedLinks) mapOf("add_only_if_cached" to "true") else emptyMap()
         val body=fields.entries.joinToString("") { (k,v) -> "--$boundary\r\nContent-Disposition: form-data; name=\"$k\"\r\n\r\n$v\r\n" }+"--$boundary--\r\n"
         val created=api("torrents/createtorrent",token,body,"multipart/form-data; boundary=$boundary").optJSONObject("data")
         val id=created?.optLong("torrent_id",-1) ?: -1
@@ -126,6 +135,7 @@ class NativeSourceRepository(private val transport: suspend (String,String,Map<S
         val link=api("torrents/requestdl?token=${enc(token)}&torrent_id=$id&file_id=$fileId&redirect=false",token).optString("data")
         check(link.startsWith("https://")) { "TorBox · invalid playback link" }
         check(stillValid()) { "Playback changed" }
+        if(linkKey!=null) resolvedLinks.put(linkKey,link,generation)
         stream.copy(url=link,nativeSource=null,sourceUrl=stream.sourceUrl.ifBlank {stream.url})
     }
 }

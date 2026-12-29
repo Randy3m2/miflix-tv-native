@@ -12,7 +12,7 @@ import java.util.concurrent.atomic.AtomicReference
 internal object SourceHttp {
     private val workers=Executors.newFixedThreadPool(3) { task -> Thread(task,"BruniO-source").apply { isDaemon=true } }
     suspend fun text(url: String, service: String, headers: Map<String,String> = emptyMap(),
-                     body: String? = null, contentType: String = "application/json", limit: Int = 6_000_000): String = suspendCancellableCoroutine { continuation ->
+                     body: String? = null, contentType: String = "application/json", limit: Int = 6_000_000, readError400:Boolean=false): String = suspendCancellableCoroutine { continuation ->
         val connection=AtomicReference<HttpURLConnection?>()
         val pending=AtomicReference<Future<*>?>()
         continuation.invokeOnCancellation { connection.get()?.disconnect();pending.get()?.cancel(true) }
@@ -31,9 +31,10 @@ internal object SourceHttp {
                     current.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
                 }
                 val status=current.responseCode
-                check(status in 200..299) { "$service · HTTP $status" }
+                check(status in 200..299 || (readError400 && status==400)) { "$service · HTTP $status" }
                 val bytes=java.io.ByteArrayOutputStream()
-                current.inputStream.use { input ->
+                val response=if(status==400) current.errorStream ?: error("$service · HTTP 400") else current.inputStream
+                response.use { input ->
                     val buffer=ByteArray(8192)
                     while(true) {
                         if(!continuation.isActive) throw CancellationException()

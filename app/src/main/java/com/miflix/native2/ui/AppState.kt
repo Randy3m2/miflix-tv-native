@@ -1338,7 +1338,36 @@ class AppState(context: Context) {
     val tmdb = TmdbRepository(BuildConfig.MIFLIX_TMDB_TOKEN).also { it.language=AppLanguagesRP148.locale(interfaceLanguage) }
     val streamRepo = StreamRepository("")
     private val nativeStore=NativeSourceStore(context)
-    private val nativeSources=NativeSourceRepository()
+    private val nativeSources=NativeSourceRepository(cacheResolvedLinks=BuildConfig.APPLICATION_ID.startsWith("com.brunio.mobile"))
+    private val mobileTorBoxAccount by lazy {MobileTorBoxAccount()}
+    private fun validMobileTorBox(owner:String)=BuildConfig.APPLICATION_ID.startsWith("com.brunio.mobile") &&
+        !kidsMode && !easyModeRP79 && session?.userId==owner
+    internal suspend fun startMobileTorBoxAuthorization(owner:String):MobileTorBoxAccount.DeviceCode {
+        require(validMobileTorBox(owner))
+        return mobileTorBoxAccount.start().also {check(validMobileTorBox(owner))}
+    }
+    internal suspend fun pollMobileTorBoxAuthorization(owner:String,device:MobileTorBoxAccount.DeviceCode):Boolean? {
+        if(!validMobileTorBox(owner)) return false
+        return when(val answer=mobileTorBoxAccount.poll(device)) {
+            MobileTorBoxAccount.Poll.Pending -> null
+            MobileTorBoxAccount.Poll.Expired,MobileTorBoxAccount.Poll.Failed -> false
+            is MobileTorBoxAccount.Poll.Authorized -> {
+                if(!validMobileTorBox(owner)) false else {saveNativeSourceKey(answer.token,true,false);validMobileTorBox(owner) && nativeSourceConfigured}
+            }
+        }
+    }
+    internal suspend fun mobileTorBoxLibrary(owner:String,kind:MobileTorBoxAccount.Kind,offset:Int):MobileTorBoxAccount.Page {
+        require(validMobileTorBox(owner))
+        val token=nativeStore.token(owner);require(token.isNotBlank())
+        return mobileTorBoxAccount.listFiles(token,kind,offset).also {
+            check(validMobileTorBox(owner) && token==nativeStore.token(owner))
+        }
+    }
+    internal suspend fun mobileTorBoxFileUrl(owner:String,file:MobileTorBoxAccount.CloudFile):String {
+        require(validMobileTorBox(owner))
+        val token=nativeStore.token(owner);require(token.isNotBlank())
+        return mobileTorBoxAccount.playbackUrl(token,file).also {check(validMobileTorBox(owner) && token==nativeStore.token(owner))}
+    }
     private var nativeRevision by mutableStateOf(0)
     var nativeSourceStatus by mutableStateOf("")
     var nativeSourceSaving by mutableStateOf(false)
@@ -1410,6 +1439,7 @@ class AppState(context: Context) {
     private class SourceLookup {
         val tv = TvSourceLookup()
         lateinit var result:Deferred<SourceLookupResultRP258<StreamChoice>>
+        var mobileWaiters=0
     }
     private val sourceLookups=linkedMapOf<PlaybackCacheKey,SourceLookup>()
 
@@ -1645,7 +1675,7 @@ class AppState(context: Context) {
     private suspend fun resolveCachedSourcesRP90(item: MediaSummary,imdb: String,season: Int,episode: Int,
         onBatch:(suspend (List<StreamChoice>)->Unit)?=null,onOutcome:((SourceLookupResultRP258<StreamChoice>)->Unit)?=null):List<StreamChoice> {
         val key=playbackCacheKey(item,imdb,season,episode)
-        if(appContext.packageName=="com.brunio.mobile" || easyModeRP79) return playbackCacheMutex.withLock {
+        if(easyModeRP79) return playbackCacheMutex.withLock {
             playbackLinkCache.get(key)?.let {return@withLock sortPlaybackRowsRP92(it.rows)}
             val streams=fetchPlaybackSources(item,imdb,season,episode)
             if(streams.isNotEmpty() && key==playbackCacheKey(item,imdb,season,episode)) playbackLinkCache.put(key,SourceLookupResultRP258(streams, complete=true))
@@ -1655,11 +1685,13 @@ class AppState(context: Context) {
             onOutcome?.invoke(it)
             return sortPlaybackRowsRP92(it.rows)
         }
+        val mobile=BuildConfig.APPLICATION_ID.startsWith("com.brunio.mobile")
         val lookup=sourceLookups.getOrPut(key) {
             val session=SourceLookup()
             session.result=appScope.async(start=kotlinx.coroutines.CoroutineStart.LAZY) {
                 try {
                     val outcome = session.tv.run(
+                        deadlineMs=if(mobile) 12_000L else SourceLookupResultRP258.TV_DEADLINE_MS,
                         fetch = { fetchPlaybackSources(item, imdb, season, episode, session.tv) },
                         rank = { sortPlaybackRowsRP92(it) }
                     )
@@ -1672,19 +1704,24 @@ class AppState(context: Context) {
             }
             session
         }
+        if(mobile) lookup.mobileWaiters++
         lookup.result.start()
         suspend fun outcomeRows():List<StreamChoice> {
             val outcome=lookup.result.await()
             onOutcome?.invoke(outcome)
             return outcome.rows
         }
-        if(onBatch==null) return outcomeRows()
-        return coroutineScope {
-            val updates=launch {lookup.tv.batches.collect {if(it.isNotEmpty()) onBatch(it)}}
-            try {
-                outcomeRows()
-            } finally {
-                updates.cancel()
+        try {
+            if(onBatch==null) return outcomeRows()
+            return coroutineScope {
+                val updates=launch {lookup.tv.batches.collect {if(it.isNotEmpty()) onBatch(it)}}
+                try {outcomeRows()} finally {updates.cancel()}
+            }
+        } finally {
+            if(mobile) lookup.mobileWaiters--
+            if(mobile && lookup.mobileWaiters==0 && !lookup.result.isCompleted && sourceLookups[key]===lookup) {
+                sourceLookups.remove(key)
+                lookup.result.cancel()
             }
         }
     }
@@ -1719,7 +1756,9 @@ class AppState(context: Context) {
             easyStreamsRP79.resolve(imdb,item.type,season,episode,item.year,streamSizeBytes,item.title,audioLanguage),
             audioLanguage,secondaryAudio=secondaryAudioLanguageRP62)
         suspend fun addons() = if (tv != null) {
-            streamRepo.resolveForTv(tv, imdb, item.type, season, episode, item.year, streamSizeBytes, item.title)
+            if(BuildConfig.APPLICATION_ID.startsWith("com.brunio.mobile"))
+                streamRepo.resolveForMobile(tv,imdb,item.type,season,episode,item.year,streamSizeBytes,item.title)
+            else streamRepo.resolveForTv(tv, imdb, item.type, season, episode, item.year, streamSizeBytes, item.title)
         } else {
             streamRepo.resolve(imdb, item.type, season, episode, item.year, streamSizeBytes, item.title, audioLanguage)
         }
@@ -3811,7 +3850,7 @@ class AppState(context: Context) {
         val ticket=playbackWork.begin(); val owner=session?.userId; val profile=activeProfile.id
         fun valid()=playbackWork.current(ticket) && session?.userId==owner && activeProfile.id==profile
         fun current()=sourceSelection?.takeIf {it.workGeneration==ticket.generation && it.workSequence==ticket.sequence && valid()}
-        val progressive=appContext.packageName!="com.brunio.mobile" && !easyModeRP79
+        val progressive=!easyModeRP79
         val initial=SourceSelection(item,imdb,season,episode,emptyList(),resumeMs,ticket.generation,ticket.sequence,loading=true)
         // Only the bounded shared cache may reuse completed lookups. A partial result
         // remains visible in this picker but must not suppress a later provider retry.
@@ -4152,6 +4191,7 @@ class AppState(context: Context) {
     /** Reuses the already loaded list; no add-on search or Supabase read is made here. */
     suspend fun tryNextPlaybackSource(req: PlayerRequest,position: Long,playing: Boolean): Boolean {
         if(playerRequest?.playbackId!=req.playbackId || req.live) return false
+        nativeSources.forgetResolvedLink(req.stream.url)
         if(req.sourceMemoryKeyRP16.isNotBlank()) lastSourceRP16.remove(req.sourceMemoryKeyRP16)
         if(!autoplayNextLink || !appForeground || screen!=Screen.PLAYER || watchParty!=null) return false
         val remembered=rememberedStartRP16?.takeIf {it.playbackId==req.playbackId}
@@ -4913,6 +4953,7 @@ class AppState(context: Context) {
         profileSocialSession()?.let { presenceEvents.queue(it,"","",0,0,null,System.currentTimeMillis()) }
         cancelSourceLookups()
         playbackLinkCache.clear()
+        if(BuildConfig.APPLICATION_ID.startsWith("com.brunio.mobile")) nativeSources.invalidate()
         closeAvatarUpload()
         detachParty()
         clearAccountManifests(); sourceSelection=null; playerRequest=null

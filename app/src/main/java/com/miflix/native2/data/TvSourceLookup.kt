@@ -67,18 +67,18 @@ internal class TvSourceLookup {
         return batch.rows
     }
 
-    suspend fun provider(key: String, read: suspend (Int) -> ProviderBatch): List<StreamChoice> {
-        for (attempt in 1..2) {
+    suspend fun provider(key: String, timeouts:List<Int> = listOf(15_000,20_000), read: suspend (Int) -> ProviderBatch): List<StreamChoice> {
+        for (attempt in 1..timeouts.size) {
             begin(key, attempt)
             try {
-                val batch = read(if (attempt == 1) 15_000 else 20_000)
+                val batch = read(timeouts[attempt-1])
                 currentCoroutineContext().ensureActive()
                 return accept(key, batch, attempt)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 val report = SourceProviderReport.failure(e).copy(attempts = attempt)
-                if (attempt == 2 || !report.retryable) {
+                if (attempt == timeouts.size || !report.retryable) {
                     failed(key, report)
                     return emptyList()
                 }

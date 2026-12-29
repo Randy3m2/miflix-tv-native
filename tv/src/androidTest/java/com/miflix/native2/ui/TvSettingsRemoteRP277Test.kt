@@ -26,7 +26,23 @@ class TvSettingsRemoteRP277Test {
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(key)
         device.waitForIdle()
     }
-    private fun focus(tag:String)=device.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.RequestFocus)
+    private fun focus(tag:String) {
+        // The isolated harness does not include AppShell, which normally leaves
+        // touch mode when the TV header claims remote focus.
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        device.waitForIdle()
+        device.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.RequestFocus)
+        device.waitForIdle()
+        checkFocus(tag)
+    }
+    private fun checkFocus(tag:String) {
+        try {device.onNodeWithTag(tag).assertIsFocused()}
+        catch(error:AssertionError) {
+            val touch=device.runOnIdle {device.activity.window.decorView.isInTouchMode}
+            val active=device.onAllNodes(isFocused()).fetchSemanticsNodes().joinToString {it.config.toString()}
+            throw AssertionError("Touch mode=$touch, focused nodes: $active\n${error.message}",error)
+        }
+    }
 
     @Test fun categoryRailAndLongFormTraverseWithoutFocusJumps() {
         device.setContent {
@@ -40,25 +56,28 @@ class TvSettingsRemoteRP277Test {
         }
         focus("settings-category-account")
         press(KeyEvent.KEYCODE_DPAD_DOWN)
-        device.onNodeWithTag("settings-category-playback").assertIsFocused()
+        checkFocus("settings-category-playback")
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        device.onNodeWithTag("option-playback-0").assertIsFocused()
+        checkFocus("option-playback-0")
         for(index in 1..12) {
             press(KeyEvent.KEYCODE_DPAD_DOWN)
-            device.onNodeWithTag("option-playback-$index").assertIsFocused().assertIsDisplayed()
+            checkFocus("option-playback-$index")
+            device.onNodeWithTag("option-playback-$index").assertIsDisplayed()
         }
         press(KeyEvent.KEYCODE_DPAD_DOWN)
-        device.onNodeWithTag("option-playback-12").assertIsFocused()
+        checkFocus("option-playback-12")
         for(index in 11 downTo 0) {
             press(KeyEvent.KEYCODE_DPAD_UP)
-            device.onNodeWithTag("option-playback-$index").assertIsFocused().assertIsDisplayed()
+            checkFocus("option-playback-$index")
+            device.onNodeWithTag("option-playback-$index").assertIsDisplayed()
         }
         press(KeyEvent.KEYCODE_DPAD_LEFT)
-        device.onNodeWithTag("settings-category-playback").assertIsFocused()
+        checkFocus("settings-category-playback")
         press(KeyEvent.KEYCODE_DPAD_DOWN)
-        device.onNodeWithTag("settings-category-language").assertIsFocused()
+        checkFocus("settings-category-language")
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        device.onNodeWithTag("option-language-0").assertIsFocused().assertIsDisplayed()
+        checkFocus("option-language-0")
+        device.onNodeWithTag("option-language-0").assertIsDisplayed()
     }
 
     @Test fun whiteFocusUsesSameGeometryAndPlayerScopeIsExcluded() {
@@ -79,13 +98,13 @@ class TvSettingsRemoteRP277Test {
         device.runOnIdle {assertTrue(normal);assertFalse(mobile);assertFalse(header);assertFalse(player)}
         focus("primary")
         val first=device.onNodeWithTag("primary")
-        first.assertIsFocused()
+        checkFocus("primary")
         val before=first.fetchSemanticsNode().boundsInRoot.size
         val bitmap=first.captureToImage().toPixelMap()
         val pixel=bitmap[bitmap.width/5,bitmap.height/2]
         assertTrue("Focused fill must be near white: $pixel",pixel.red>.85f && pixel.green>.85f && pixel.blue>.85f)
         press(KeyEvent.KEYCODE_DPAD_DOWN)
-        device.onNodeWithTag("secondary").assertIsFocused()
+        checkFocus("secondary")
         assertEquals(before,first.fetchSemanticsNode().boundsInRoot.size)
     }
 }

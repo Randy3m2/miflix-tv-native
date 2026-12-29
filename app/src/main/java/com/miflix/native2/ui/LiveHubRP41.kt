@@ -213,6 +213,9 @@ private fun HubSportsRP41(state:AppState,section:String,modifier:Modifier,dayRP1
         SportsBrowsePolicyRP121.visibleDay(it.channel.name,it.channel.description+" "+it.channel.startsAtRP121,dayRP121,java.time.LocalDate.now().toString(),continuous=it.provider!="sports")
     }}
     val displayedRP42=if(recordingModeRP97 && recordingFilterRP97!="all") datedRP121.filter {recordingKeysRP97[it.key]==recordingFilterRP97} else datedRP121
+    val matchupLeague=when(section) {"basketball"->"NBA";"baseball"->"MLB";else->""}
+    val matchupChannels=remember(displayedRP42) {displayedRP42.filter {it.provider=="sports"}.map {it.channel}}
+    val matchups=rememberSportsMatchups(matchupLeague,matchupChannels,state.appForeground)
     LaunchedEffect(selected,loading,recordingGroupsRP97) {
         if(!loading && recordingGroupsRP97.isNotEmpty() && recordingFilterRP97!="all" && recordingFilterRP97 !in recordingGroupsRP97) recordingFilterRP97="all"
     }
@@ -355,7 +358,7 @@ private fun HubSportsRP41(state:AppState,section:String,modifier:Modifier,dayRP1
         if(message.isNotBlank()) {Text(noticeRP264(message),color=Muted);FocusButton(tr("Reintentar","Retry")) {retry++}}
         }
         }
-            items(displayedRP42,key={it.key}) {event ->HubEventCardRP41(event.channel.name,event.channel.poster,when {event.provider=="nauta"->if(f1ChannelRP42(event.channel.name)) tr("TV en vivo · F1","Live TV · F1") else tr("TV en vivo · DAZN","Live TV · DAZN");event.provider in IptvRepository.sources->"IPTV · "+IptvRepository.sources[event.provider]?.first.orEmpty();else->listOf(SportsBrowsePolicyRP121.startLabel(event.channel.startsAtRP121),event.channel.description).filter {it.isNotBlank()}.joinToString(" · ")},sportLogoRP138=if(MotoGpCalendarRP138.matches(event.channel.name+" "+event.category.name+" "+event.category.genre.orEmpty())) CalendarSourcesRP120.logo("MOTOGP") else "",onHoldRP48={tune(event,manual=true)}) {tune(event)}}
+            items(displayedRP42,key={it.key}) {event ->HubEventCardRP41((if(event.provider=="sports") matchups[event.channel.id]?.title else null) ?: event.channel.name,event.channel.poster,when {event.provider=="nauta"->if(f1ChannelRP42(event.channel.name)) tr("TV en vivo · F1","Live TV · F1") else tr("TV en vivo · DAZN","Live TV · DAZN");event.provider in IptvRepository.sources->"IPTV · "+IptvRepository.sources[event.provider]?.first.orEmpty();else->listOf(SportsBrowsePolicyRP121.startLabel(event.channel.startsAtRP121),event.channel.description).filter {it.isNotBlank()}.joinToString(" · ")},sportLogoRP138=if(MotoGpCalendarRP138.matches(event.channel.name+" "+event.category.name+" "+event.category.genre.orEmpty())) CalendarSourcesRP120.logo("MOTOGP") else "",matchup=if(event.provider=="sports") matchups[event.channel.id] else null,onHoldRP48={tune(event,manual=true)}) {tune(event)}}
             if(!loading && displayedRP42.isEmpty() && customRowsRP48.isEmpty() && message.isBlank()) item(span={GridItemSpan(maxLineSpan)}) {Text(tr("No hay eventos publicados ahora.","No events published right now."),color=Muted)}
             if(more && !loading) item(span={GridItemSpan(maxLineSpan)}) {FocusButton(tr("Cargar más","Load more")) {
                 val c=selected
@@ -385,7 +388,7 @@ private fun HubSportsRP41(state:AppState,section:String,modifier:Modifier,dayRP1
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-internal fun HubEventCardRP41(title:String,poster:String?,subtitle:String,onHoldRP48:(()->Unit)?=null,logoRP50:Boolean=false,sportLogoRP138:String="",cardHeightRP188:androidx.compose.ui.unit.Dp=194.dp,stableGridFocus: Boolean=false,click:()->Unit) {
+internal fun HubEventCardRP41(title:String,poster:String?,subtitle:String,onHoldRP48:(()->Unit)?=null,logoRP50:Boolean=false,sportLogoRP138:String="",cardHeightRP188:androidx.compose.ui.unit.Dp=194.dp,stableGridFocus: Boolean=false,matchup:SportsMatchup?=null,click:()->Unit) {
     var logoFailedRP50 by remember(poster) {mutableStateOf(false)}
     var focused by remember(title) {mutableStateOf(false)}
     val focusScaleRP193 by animateFloatAsState(if(focused && !stableGridFocus) 1.014f else 1f,tween(115),label="liveCardScaleRP193")
@@ -402,9 +405,10 @@ internal fun HubEventCardRP41(title:String,poster:String?,subtitle:String,onHold
         .border(if(focused) 2.dp else 1.dp,focusStrokeRP193,RoundedCornerShape(13.dp))
         .onFocusChanged {focused=it.isFocused}.tvPlaybackClick(click,onHoldRP48 ?: click).clickable(onClick=click)) {
         Box(Modifier.fillMaxWidth().weight(1f).background(Brush.verticalGradient(listOf(if(logoRP50) Color(0xFF171717) else Color(0xFF17283C),Color.Black))),contentAlignment=Alignment.Center) {
-            if(!poster.isNullOrBlank() && !logoFailedRP50) AsyncImage(poster,null,Modifier.fillMaxSize().padding(if(logoRP50) 22.dp else 0.dp),contentScale=if(logoRP50) ContentScale.Fit else ContentScale.Crop,onError={logoFailedRP50=true})
+            if(matchup!=null) MatchupArtwork(matchup,Modifier.fillMaxSize())
+            else if(!poster.isNullOrBlank() && !logoFailedRP50) AsyncImage(poster,null,Modifier.fillMaxSize().padding(if(logoRP50) 22.dp else 0.dp),contentScale=if(logoRP50) ContentScale.Fit else ContentScale.Crop,onError={logoFailedRP50=true})
             else Text(title,color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(14.dp),maxLines=2)
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color(0x80000000)))))
+            if(matchup==null) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color(0x80000000)))))
             if(sportLogoRP138.isNotBlank()) EventLogoRP120(sportLogoRP138,"MotoGP",Modifier.align(Alignment.TopStart).padding(8.dp).size(58.dp))
         }
         Text(title,color=Color.White,fontSize=14.sp,lineHeight=18.sp,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(horizontal=12.dp,vertical=6.dp).then(if(logoRP50) Modifier.heightIn(min=36.dp) else Modifier))

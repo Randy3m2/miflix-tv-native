@@ -186,6 +186,7 @@ private fun MobileSportGamesRP133(state:AppState,league:String,select:((PlayerRe
     val recordingKeys=remember(games,category) {games.associate {it.id to MobileLatestRP139.recordingGroup(it,category)}}
     val recordingGroups=remember(recordingKeys) {recordingKeys.values.distinct()}
     val shown=remember(games,recording,recordingFilter,recordingKeys) {if(recording && recordingFilter!="all") games.filter {recordingKeys[it.id]==recordingFilter} else games}
+    val matchups=rememberSportsMatchups(league,shown,state.appForeground)
     LazyVerticalGrid(GridCells.Adaptive(160.dp),Modifier.fillMaxSize(),contentPadding=PaddingValues(16.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
         item(span={GridItemSpan(maxLineSpan)},key="sport-controls") {
         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -202,17 +203,18 @@ private fun MobileSportGamesRP133(state:AppState,league:String,select:((PlayerRe
         }
         }
         }
-            gridItems(shown,key={it.id}) {game->Column(Modifier.mobileGlassRP133().combinedClickable(onClick={state.launch {
+            gridItems(shown,key={it.id}) {game->val matchup=matchups[game.id];Column(Modifier.mobileGlassRP133().combinedClickable(onClick={state.launch {
                 if(!resolving) {resolving=true;try {
                     val streams=repo.streams(manifest,game);require(streams.isNotEmpty()) {tr("Sin fuentes disponibles","No sources available")};play(game,streams.first(),streams)
                 } finally {resolving=false}}
             }},onLongClick={state.launch {links=game to repo.streams(manifest,game)}})) {
                 Box(Modifier.fillMaxWidth().aspectRatio(16f/9f)) {
-                    AsyncImage(game.poster,game.name,Modifier.fillMaxSize().clip(RoundedCornerShape(topStart=16.dp,topEnd=16.dp)),contentScale=ContentScale.Crop)
+                    if(matchup!=null) MatchupArtwork(matchup,Modifier.fillMaxSize())
+                    else AsyncImage(game.poster,game.name,Modifier.fillMaxSize().clip(RoundedCornerShape(topStart=16.dp,topEnd=16.dp)),contentScale=ContentScale.Crop)
                     if(MotoGpCalendarRP138.matches(game.name+" "+category?.name.orEmpty()+" "+category?.genre.orEmpty())) EventLogoRP120(CalendarSourcesRP120.logo("MOTOGP"),"MotoGP",Modifier.align(Alignment.TopStart).padding(6.dp).size(32.dp))
                 }
-                Text(game.name,color=Color.White,fontSize=14.sp,fontWeight=FontWeight.Bold,maxLines=3,modifier=Modifier.padding(10.dp))
-                Text(SportsBrowsePolicyRP121.startLabel(game.startsAtRP121),color=Muted,fontSize=11.sp,modifier=Modifier.padding(horizontal=10.dp,vertical=6.dp))
+                Text(matchup?.title ?: game.name,color=Color.White,fontSize=14.sp,fontWeight=FontWeight.Bold,maxLines=3,modifier=Modifier.padding(10.dp))
+                Text(SportsBrowsePolicyRP121.startLabel(matchup?.startsAt ?: game.startsAtRP121),color=Muted,fontSize=11.sp,modifier=Modifier.padding(horizontal=10.dp,vertical=6.dp))
             }}
             if(more && !busy) item(span={GridItemSpan(maxLineSpan)}) {MobileButtonRP133(tr("Cargar más juegos","Load more games"),"plus",Modifier.fillMaxWidth()) {skip=nextSkip}}
             if(!busy && shown.isEmpty()) item(span={GridItemSpan(maxLineSpan)}) {Text(tr("La fuente aún no ha publicado eventos.","No events published by this source yet."),color=Muted)}

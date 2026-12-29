@@ -79,27 +79,31 @@ internal fun MobilePlayerControlsRP133(request:PlayerRequest,paused:Boolean,posi
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val room=maxWidth/LocalDensity.current.fontScale
         val low=maxHeight<330.dp
+        val tablet=mobileTabletRP280()
+        // Icons keep their own room inside the touch target, so the edge sits a little outside the page margin.
+        val edge=mobileMarginRP280()-12.dp
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha=.72f),.26f to Color.Black.copy(alpha=.3f),.6f to Color.Black.copy(alpha=.3f),1f to Color.Black.copy(alpha=.84f))))
-        Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(start=8.dp,end=12.dp,top=6.dp),verticalAlignment=Alignment.CenterVertically) {
+        Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(start=if(tablet) edge else 8.dp,end=if(tablet) edge else 12.dp,top=if(tablet) 18.dp else 6.dp),verticalAlignment=Alignment.CenterVertically) {
             MobileGlyphButtonRP274("back",tr("Volver","Back")) {action(onClose)}
             Column(Modifier.weight(1f).padding(horizontal=6.dp)) {
-                Text(request.item.title,color=Color.White,fontSize=17.sp,lineHeight=21.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.02).em,maxLines=1,overflow=TextOverflow.Ellipsis)
+                Text(request.item.title,color=Color.White,fontSize=if(tablet) 22.sp else 17.sp,lineHeight=if(tablet) 27.sp else 21.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.02).em,maxLines=1,overflow=TextOverflow.Ellipsis)
                 val code=MobilePlayerFormatRP279.code(request)
-                if(code.isNotBlank()) Text(code,color=MobileLookRP274.soft,fontSize=13.sp,lineHeight=17.sp,maxLines=1)
+                if(code.isNotBlank()) Text(code,color=MobileLookRP274.soft,fontSize=if(tablet) 15.sp else 13.sp,lineHeight=if(tablet) 20.sp else 17.sp,maxLines=1)
             }
             MobileGlyphButtonRP274("cast",tr("Transmitir","Cast")) {action {roku=true}}
             MobileGlyphButtonRP274("more",tr("Más opciones","More options")) {action {more=true}}
         }
-        Row(Modifier.align(Alignment.Center).padding(bottom=if(low) 14.dp else 0.dp),horizontalArrangement=Arrangement.spacedBy(if(maxWidth>=560.dp) 52.dp else 26.dp),verticalAlignment=Alignment.CenterVertically) {
-            if(seekable) MobileTransportRP279("rewind",tr("Retroceder 10 segundos","Back 10 seconds"),42.dp,60.dp,"10") {action {onSeek((position-10_000).coerceAtLeast(0))}}
-            MobileTransportRP279(if(paused) "play" else "pause",tr("Reproducir / pausar","Play / pause"),50.dp,78.dp,filled=true) {action(onPlay)}
-            if(seekable) MobileTransportRP279("forward",tr("Adelantar 10 segundos","Forward 10 seconds"),42.dp,60.dp,"10") {action {onSeek((position+10_000).coerceAtMost(duration))}}
+        Row(Modifier.align(Alignment.Center).padding(bottom=if(low) 14.dp else 0.dp),horizontalArrangement=Arrangement.spacedBy(if(tablet) 76.dp else if(maxWidth>=560.dp) 52.dp else 26.dp),verticalAlignment=Alignment.CenterVertically) {
+            val jump=if(tablet) 60.dp else 42.dp;val target=if(tablet) 84.dp else 60.dp
+            if(seekable) MobileTransportRP279("rewind",tr("Retroceder 10 segundos","Back 10 seconds"),jump,target,"10") {action {onSeek((position-10_000).coerceAtLeast(0))}}
+            MobileTransportRP279(if(paused) "play" else "pause",tr("Reproducir / pausar","Play / pause"),if(tablet) 72.dp else 50.dp,if(tablet) 104.dp else 78.dp,filled=true) {action(onPlay)}
+            if(seekable) MobileTransportRP279("forward",tr("Adelantar 10 segundos","Forward 10 seconds"),jump,target,"10") {action {onSeek((position+10_000).coerceAtMost(duration))}}
         }
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start=16.dp,end=16.dp,bottom=8.dp)) {
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start=if(tablet) edge else 16.dp,end=if(tablet) edge else 16.dp,bottom=if(tablet) 22.dp else 8.dp),verticalArrangement=Arrangement.spacedBy(if(tablet) 6.dp else 0.dp)) {
             if(seekable) MobileSeekRP279(position,duration,onInteraction,onSeek)
             // Four names need a wide phone; below that every action keeps its icon and full touch target.
-            val named=room>=(if(nextAvailable) 730.dp else 600.dp)
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(if(named) 4.dp else 8.dp)) {
+            val named=room>=(if(nextAvailable) 730.dp else 600.dp)+(if(tablet) 90.dp else 0.dp)
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(if(tablet) 12.dp else if(named) 4.dp else 8.dp)) {
                 if(!seekable && request.live) {
                     Row(Modifier.padding(start=11.dp,end=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         Box(Modifier.size(8.dp).background(Color(0xFFFF5A5F),CircleShape))
@@ -126,8 +130,9 @@ private fun MobileSeekRP279(position:Long,duration:Long,interact:()->Unit,seek:(
     fun at(x:Float)=((x/width.coerceAtLeast(1)).coerceIn(0f,1f)*duration).toLong()
     val shown=drag ?: position
     val tint=MobileLookRP274.progress
+    val clock=if(mobileTabletRP280()) 15.sp else 13.sp
     Row(Modifier.fillMaxWidth().padding(horizontal=11.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
-        Text(MobilePlayerFormatRP279.time(shown),color=Color.White,fontSize=13.sp,fontWeight=if(drag!=null) FontWeight.SemiBold else FontWeight.Medium,maxLines=1)
+        Text(MobilePlayerFormatRP279.time(shown),color=Color.White,fontSize=clock,fontWeight=if(drag!=null) FontWeight.SemiBold else FontWeight.Medium,maxLines=1)
         Canvas(Modifier.weight(1f).height(40.dp).onSizeChanged {width=it.width}
             .semantics {
                 contentDescription=tr("Posición","Position")
@@ -144,7 +149,7 @@ private fun MobileSeekRP279(position:Long,duration:Long,interact:()->Unit,seek:(
             if(value>0f) drawLine(tint,Offset(0f,y),Offset(size.width*value,y),stroke,StrokeCap.Round)
             drawCircle(Color.White,(if(drag!=null) 9.dp else 6.5.dp).toPx(),Offset(size.width*value,y))
         }
-        Text(MobilePlayerFormatRP279.time(duration),color=MobileLookRP274.soft,fontSize=13.sp,fontWeight=FontWeight.Medium,maxLines=1)
+        Text(MobilePlayerFormatRP279.time(duration),color=MobileLookRP274.soft,fontSize=clock,fontWeight=FontWeight.Medium,maxLines=1)
     }
 }
 
@@ -155,6 +160,7 @@ internal fun MobileTracksRP133(menu:String,player:Player,tracks:Tracks,speed:Flo
     onAutoSyncRP206:()->Unit,autoSyncBusyRP206:Boolean,autoSyncStatusRP206:String,close:()->Unit) {
     var tab by remember {mutableStateOf(if(menu=="subtitles") "subtitles" else if(menu=="audio") "audio" else "content")}
     val ui=tr("es","en")
+    val tablet=mobileTabletRP280()
     MobilePanelRP279(tr("Audio y subtítulos","Audio & subtitles"),close) {
         MobileTabsRP277(listOf("audio" to tr("Audio","Audio"),"subtitles" to tr("Subtítulos","Subtitles"),"content" to tr("Velocidad y más","Speed & more")),tab,20.dp) {tab=it}
         LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(bottom=14.dp)) {
@@ -178,7 +184,7 @@ internal fun MobileTracksRP133(menu:String,player:Player,tracks:Tracks,speed:Flo
                         item {
                             val supported=group.isTrackSupported(index,true)
                             val (title,detail)=MobilePlayerFormatRP279.track(format.label,format.language,format.channelCount,number,ui)
-                            MobileChoiceRP279(title,if(supported) detail else tr("No compatible con este celular","Not supported on this phone"),group.isTrackSelected(index),supported) {
+                            MobileChoiceRP279(title,if(supported) detail else if(tablet) tr("No compatible con esta tableta","Not supported on this tablet") else tr("No compatible con este celular","Not supported on this phone"),group.isTrackSelected(index),supported) {
                                 val current=player.currentTracks.groups.firstOrNull {it.mediaTrackGroup==group.mediaTrackGroup}
                                 if(current!=null && index<current.length) player.trackSelectionParameters=player.trackSelectionParameters.buildUpon()
                                     .clearOverridesOfType(type).setTrackTypeDisabled(type,false).setOverrideForType(TrackSelectionOverride(current.mediaTrackGroup,index)).build()
@@ -257,6 +263,7 @@ internal fun MobileEpisodesRP133(state:AppState,request:PlayerRequest,close:()->
         val index=state.episodes.indexOfFirst {it.season==request.season && it.episode==request.episode}
         list.scrollToItem(index.coerceAtLeast(0))
     }
+    val tablet=mobileTabletRP280()
     MobilePanelRP279(tr("Episodios","Episodes"),close) {
         if(com.miflix.native2.data.AbsoluteEpisodeRP102.enabled(request.item.id)) MobileNoteRP276(tr("Serie completa","Complete series"),Modifier.padding(horizontal=20.dp))
         else MobileTabsRP277((1..(state.details?.seasonCount ?: 1).coerceAtLeast(1)).map {it.toString() to tr("Temporada ","Season ")+it},state.currentSeason.toString(),20.dp) {season->state.launch {state.loadSeason(season.toInt())}}
@@ -268,14 +275,14 @@ internal fun MobileEpisodesRP133(state:AppState,request:PlayerRequest,close:()->
                 val percent=MobileDetailFormatRP275.episodeProgress(state.progress,request.item.cloudId,ep).takeIf {!watched && MobileDetailFormatRP275.unfinished(it)}?.percent
                 Row(Modifier.fillMaxWidth().background(if(current) Color.White.copy(alpha=.07f) else Color.Transparent).clickable(onClickLabel=tr("Reproducir","Play"),role=Role.Button) {close();state.launch {state.switchPlayerEpisode(ep)}}
                     .semantics {selected=current}.padding(horizontal=20.dp,vertical=9.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
-                    Box(Modifier.width(112.dp).aspectRatio(16f/9f).clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha=.06f))) {
+                    Box(Modifier.width(if(tablet) 148.dp else 112.dp).aspectRatio(16f/9f).clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha=.06f))) {
                         AsyncImage(ep.still,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
                         if(percent!=null) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Color.White.copy(alpha=.3f))) {
                             Box(Modifier.fillMaxHeight().fillMaxWidth((percent/100).toFloat().coerceIn(0f,1f)).background(MobileLookRP274.progress))
                         }
                     }
                     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
-                        Text("${MobileDetailFormatRP275.number(ep)}. ${ep.title}",color=Color.White,fontSize=15.sp,lineHeight=20.sp,fontWeight=if(current) FontWeight.SemiBold else FontWeight.Medium,maxLines=3,overflow=TextOverflow.Ellipsis)
+                        Text("${MobileDetailFormatRP275.number(ep)}. ${ep.title}",color=Color.White,fontSize=if(tablet) 16.sp else 15.sp,lineHeight=if(tablet) 21.sp else 20.sp,fontWeight=if(current) FontWeight.SemiBold else FontWeight.Medium,maxLines=3,overflow=TextOverflow.Ellipsis)
                         val note=if(current) tr("Reproduciendo ahora","Playing now") else if(watched) tr("Visto","Watched") else if(ep.runtimeMinutesRP150>0) "${ep.runtimeMinutesRP150} min" else ""
                         if(note.isNotBlank()) Text(note,color=if(current) MobileLookRP274.progress else MobileLookRP274.soft,fontSize=13.sp,lineHeight=17.sp)
                     }

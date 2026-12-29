@@ -84,8 +84,9 @@ internal object MobilePlayerFormatRP279 {
 internal fun MobilePanelRP279(title:String,close:()->Unit,content:@Composable ColumnScope.()->Unit) {
     val style=LocalTextStyle.current.copy(fontFamily=rememberMobileFontRP274())
     val screen=LocalConfiguration.current
+    val tablet=mobileTabletRP280()
     CompositionLocalProvider(LocalTextStyle provides style) {
-        if(screen.screenWidthDp<=screen.screenHeightDp || screen.screenHeightDp>=600) MobileTallSheetRP278(title,close,content)
+        if(screen.screenWidthDp<=screen.screenHeightDp) MobileTallSheetRP278(title,close,content)
         else Dialog(close,properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)) {
             val view=LocalView.current
             DisposableEffect(view) {
@@ -95,12 +96,15 @@ internal fun MobilePanelRP279(title:String,close:()->Unit,content:@Composable Co
             val reveal=remember {Animatable(0f)}
             LaunchedEffect(Unit) {reveal.animateTo(1f,tween(180))}
             BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.35f)).pointerInput(close) {detectTapGestures {close()}},contentAlignment=Alignment.CenterEnd) {
-                val shape=RoundedCornerShape(topStart=28.dp,bottomStart=28.dp)
-                Column(Modifier.width((maxWidth*.52f).coerceIn(320.dp,460.dp)).fillMaxHeight().graphicsLayer {translationX=(1f-reveal.value)*size.width}
-                    .clip(shape).background(Color(0xFF161619)).pointerInput(Unit) {detectTapGestures {}}
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End+WindowInsetsSides.Vertical))) {
+                val shape=if(tablet) RoundedCornerShape(30.dp) else RoundedCornerShape(topStart=28.dp,bottomStart=28.dp)
+                val insets=Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End+WindowInsetsSides.Vertical))
+                val wide=(maxWidth*(if(tablet) .42f else .52f)).coerceIn(320.dp,460.dp)
+                // A tablet has room to float the panel over the video; on a phone it fills the side.
+                Column((if(tablet) insets.padding(20.dp).width(wide) else Modifier.width(wide)).fillMaxHeight().graphicsLayer {translationX=(1f-reveal.value)*(size.width+20.dp.toPx())}
+                    .clip(shape).background(Color(0xFF161619)).then(if(tablet) Modifier.border(1.dp,Color.White.copy(alpha=.09f),shape) else Modifier).pointerInput(Unit) {detectTapGestures {}}
+                    .then(if(tablet) Modifier.padding(vertical=6.dp) else insets)) {
                     Row(Modifier.fillMaxWidth().padding(start=20.dp,end=9.dp,top=8.dp,bottom=2.dp),verticalAlignment=Alignment.CenterVertically) {
-                        Text(title,color=Color.White,fontSize=18.sp,lineHeight=23.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.02).em,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f).semantics {heading()})
+                        Text(title,color=Color.White,fontSize=if(tablet) 24.sp else 18.sp,lineHeight=if(tablet) 29.sp else 23.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.02).em,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f).semantics {heading()})
                         MobileGlyphButtonRP274("close",tr("Cerrar","Close"),click=close)
                     }
                     content()
@@ -129,17 +133,18 @@ internal fun MobileChoiceRP279(title:String,detail:String="",selected:Boolean=fa
 internal fun MobileTransportRP279(icon:String,label:String,size:Dp,target:Dp,number:String="",filled:Boolean=false,click:()->Unit) {
     Box(Modifier.size(target).clip(CircleShape).clickable(onClickLabel=label,role=Role.Button,onClick=click).semantics {contentDescription=label},contentAlignment=Alignment.Center) {
         MobileGlyphRP274(icon,filled=filled,size=size)
-        if(number.isNotBlank()) Text(number,color=Color.White,fontSize=11.5.sp*(1f/LocalDensity.current.fontScale),fontWeight=FontWeight.SemiBold,maxLines=1,modifier=Modifier.padding(top=2.dp).clearAndSetSemantics {})
+        if(number.isNotBlank()) Text(number,color=Color.White,fontSize=11.5.sp*(size/42.dp/LocalDensity.current.fontScale),fontWeight=FontWeight.SemiBold,maxLines=1,modifier=Modifier.padding(top=2.dp).clearAndSetSemantics {})
     }
 }
 
 /** Action under the time line: icon with its name where all names fit, icon alone otherwise. */
 @Composable
 internal fun MobileDeckActionRP279(icon:String,label:String,named:Boolean,description:String=label,click:()->Unit) {
-    Row(Modifier.heightIn(min=46.dp).widthIn(min=46.dp).clip(CircleShape).clickable(role=Role.Button,onClick=click).semantics {contentDescription=description}.padding(horizontal=if(named) 11.dp else 0.dp),
+    val tablet=mobileTabletRP280()
+    Row(Modifier.heightIn(min=if(tablet) 50.dp else 46.dp).widthIn(min=if(tablet) 50.dp else 46.dp).clip(CircleShape).clickable(role=Role.Button,onClick=click).semantics {contentDescription=description}.padding(horizontal=if(named) 11.dp else 0.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp,Alignment.CenterHorizontally)) {
-        MobileGlyphRP274(icon,size=21.dp)
-        if(named) Text(label,color=Color.White,fontSize=14.sp,fontWeight=FontWeight.Medium,letterSpacing=(-.01).em,maxLines=1,modifier=Modifier.clearAndSetSemantics {})
+        MobileGlyphRP274(icon,size=if(tablet) 23.dp else 21.dp)
+        if(named) Text(label,color=Color.White,fontSize=if(tablet) 16.sp else 14.sp,fontWeight=FontWeight.Medium,letterSpacing=(-.01).em,maxLines=1,modifier=Modifier.clearAndSetSemantics {})
     }
 }
 
@@ -172,10 +177,12 @@ internal fun MobilePlayerAskRP279(title:String,text:String,close:()->Unit,action
 /** Shown five seconds after pausing; a tap brings the controls back. */
 @Composable
 internal fun MobilePauseRP279(title:String,episode:String,overview:String,clock:String) {
+    val tablet=mobileTabletRP280()
+    val side=if(tablet) mobileMarginRP280() else 24.dp
     BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha=.35f),.4f to Color.Black.copy(alpha=.5f),1f to Color.Black.copy(alpha=.88f)))) {
-        Column(Modifier.align(Alignment.BottomStart).padding(horizontal=24.dp,vertical=22.dp).widthIn(max=(maxWidth*.72f).coerceAtLeast(320.dp)),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.align(Alignment.BottomStart).padding(horizontal=side,vertical=if(tablet) 40.dp else 22.dp).widthIn(max=if(tablet) 760.dp else (maxWidth*.72f).coerceAtLeast(320.dp)),verticalArrangement=Arrangement.spacedBy(4.dp)) {
             Text(tr("Estás viendo","You're watching"),color=MobileLookRP274.soft,fontSize=14.sp)
-            Text(title,color=Color.White,fontSize=30.sp,lineHeight=35.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.03).em,maxLines=2,overflow=TextOverflow.Ellipsis)
+            Text(title,color=Color.White,fontSize=if(tablet) 52.sp else 30.sp,lineHeight=if(tablet) 57.sp else 35.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.03).em,maxLines=2,overflow=TextOverflow.Ellipsis)
             if(episode.isNotBlank()) Text(episode,color=MobileLookRP274.ink,fontSize=16.sp,lineHeight=21.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
             if(overview.isNotBlank()) Text(overview,color=MobileLookRP274.soft,fontSize=15.sp,lineHeight=21.sp,maxLines=3,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(top=4.dp))
             Text(clock,color=MobileLookRP274.ink,fontSize=14.sp,lineHeight=19.sp,modifier=Modifier.padding(top=8.dp))
@@ -213,9 +220,11 @@ internal fun MobileEndRP279(item:MediaSummary,next:MobileEndNextRP279?,primary:P
     Dialog(dismiss,properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)) {
         BoxWithConstraints(Modifier.fillMaxSize().background(MobileLookRP274.ground)) {
             val wide=maxWidth/LocalDensity.current.fontScale>=560.dp
+            val tablet=mobileTabletRP280()
+            val side=mobileMarginRP280()
             AsyncImage(next?.art ?: item.backdrop ?: item.poster,null,Modifier.fillMaxSize().alpha(.32f).mobileFadeRP274(0f to Color.Black,1f to Color.Transparent),contentScale=ContentScale.Crop)
-            Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(vertical=14.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-                Row(Modifier.fillMaxWidth().padding(start=20.dp,end=9.dp),verticalAlignment=Alignment.CenterVertically) {
+            Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(vertical=if(tablet) 24.dp else 14.dp),verticalArrangement=Arrangement.spacedBy(if(tablet) 26.dp else 14.dp)) {
+                Row(Modifier.fillMaxWidth().padding(start=side,end=side-11.dp),verticalAlignment=Alignment.CenterVertically) {
                     Text(tr("Terminaste ","You finished ")+item.title,color=MobileLookRP274.ink,fontSize=16.sp,lineHeight=21.sp,fontWeight=FontWeight.Medium,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f).semantics {heading()})
                     MobileGlyphButtonRP274("close",tr("Volver a detalles","Back to details"),click=details)
                 }
@@ -224,7 +233,7 @@ internal fun MobileEndRP279(item:MediaSummary,next:MobileEndNextRP279?,primary:P
                     val words:@Composable (Modifier)->Unit={size->
                         Column(size,verticalArrangement=Arrangement.spacedBy(4.dp)) {
                             Text(next.label,color=MobileLookRP274.soft,fontSize=14.sp,lineHeight=19.sp)
-                            Text(next.title,color=Color.White,fontSize=24.sp,lineHeight=29.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.03).em,maxLines=3,overflow=TextOverflow.Ellipsis)
+                            Text(next.title,color=Color.White,fontSize=if(tablet) 38.sp else 24.sp,lineHeight=if(tablet) 43.sp else 29.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.03).em,maxLines=3,overflow=TextOverflow.Ellipsis)
                             if(next.overview.isNotBlank()) Text(next.overview,color=MobileLookRP274.soft,fontSize=15.sp,lineHeight=21.sp,maxLines=3,overflow=TextOverflow.Ellipsis)
                             FlowRow(Modifier.padding(top=10.dp),horizontalArrangement=Arrangement.spacedBy(4.dp),verticalArrangement=Arrangement.spacedBy(6.dp),itemVerticalAlignment=Alignment.CenterVertically) {
                                 if(primary!=null) MobilePillRP274(primary.first,icon="play",click=primary.second)
@@ -232,10 +241,10 @@ internal fun MobileEndRP279(item:MediaSummary,next:MobileEndNextRP279?,primary:P
                             }
                         }
                     }
-                    if(wide) Row(Modifier.fillMaxWidth().padding(horizontal=20.dp),horizontalArrangement=Arrangement.spacedBy(20.dp),verticalAlignment=Alignment.CenterVertically) {picture(Modifier.width(260.dp));words(Modifier.weight(1f))}
-                    else Column(Modifier.fillMaxWidth().padding(horizontal=20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {picture(Modifier.fillMaxWidth());words(Modifier.fillMaxWidth())}
+                    if(wide) Row(Modifier.fillMaxWidth().padding(horizontal=side),horizontalArrangement=Arrangement.spacedBy(if(tablet) 36.dp else 20.dp),verticalAlignment=Alignment.CenterVertically) {picture(Modifier.width(if(tablet) this@BoxWithConstraints.maxWidth*.36f else 260.dp));words(Modifier.weight(1f))}
+                    else Column(Modifier.fillMaxWidth().padding(horizontal=side),verticalArrangement=Arrangement.spacedBy(16.dp)) {picture(Modifier.fillMaxWidth());words(Modifier.fillMaxWidth())}
                 }
-                FlowRow(Modifier.padding(horizontal=if(next==null) 20.dp else 8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                FlowRow(Modifier.padding(horizontal=if(next==null) side else side-12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     if(next==null) {
                         MobilePillRP274(tr("Puntuar","Rate"),icon="star",click=rate)
                         MobilePillRP274(tr("Volver a detalles","Back to details"),primary=false,click=details)
@@ -245,10 +254,10 @@ internal fun MobileEndRP279(item:MediaSummary,next:MobileEndNextRP279?,primary:P
                     }
                 }
                 if(recommendations.isNotEmpty()) {
-                    Text(tr("También te puede gustar","You may also like"),color=Color.White,fontSize=20.sp,lineHeight=25.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.02).em,modifier=Modifier.padding(horizontal=20.dp))
-                    LazyRow(contentPadding=PaddingValues(horizontal=20.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                    Text(tr("También te puede gustar","You may also like"),color=Color.White,fontSize=20.sp,lineHeight=25.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.02).em,modifier=Modifier.padding(horizontal=side))
+                    LazyRow(contentPadding=PaddingValues(horizontal=side),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                         items(recommendations,key={it.cloudId}) {other->
-                            AsyncImage(other.poster,null,Modifier.width(118.dp).aspectRatio(2f/3f).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha=.06f))
+                            AsyncImage(other.poster,null,Modifier.width(if(tablet) 160.dp else 118.dp).aspectRatio(2f/3f).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha=.06f))
                                 .clickable(role=Role.Button) {open(other)}.semantics {contentDescription=other.title},contentScale=ContentScale.Crop)
                         }
                     }

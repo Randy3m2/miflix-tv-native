@@ -27,11 +27,16 @@ internal object SportsBrowsePolicyRP121 {
         val value=" "+key(text)+" "
         return " lidom " in value || listOf("licey","aguilas","escogido","estrellas","gigantes","toros").count {" $it " in value}>=2
     }
+    fun collegeBasketball(text:String):Boolean {
+        val value=" "+key(text)+" "
+        if(listOf("football","ncaaf","baseball","softball","soccer").any {" $it " in value}) return false
+        return listOf("ncaa","ncaab","college basketball","college hoops","nba college","ncaa basketball","baloncesto universitario").any {" $it " in value}
+    }
     fun leagueEvent(section:String,text:String):Boolean {
         val value=" "+key(text)+" "
         return when(section) {
             "lidom"->lidom(text)
-            "basketball"->listOf("wnba","ncaa","ncaab","euroleague").none {" $it " in value}
+            "basketball"->!collegeBasketball(text) && listOf("wnba","euroleague").none {" $it " in value}
             "baseball"->!lidom(text) && listOf("npb","kbo","lmp").none {" $it " in value}
             "f1"->listOf("nascar","indycar","f2","f3","moto2","moto3").none {" $it " in value}
             else->true

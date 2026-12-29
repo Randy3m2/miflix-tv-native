@@ -264,7 +264,6 @@ internal fun MobileTopBarRP274(state:AppState,back:(()->Unit)?=null,title:String
 internal fun MobileTopActionsRP274(state:AppState,remote:()->Unit) {
     Row(verticalAlignment=Alignment.CenterVertically) {
         if(!state.kidsMode && !state.easyModeRP79) {
-            MobileGlyphButtonRP274("remote",tr("Control remoto TV","TV remote"),click=remote)
             MobileGlyphButtonRP274("bell",tr("Notificaciones","Notifications")) {state.screen=Screen.NOTIFICATIONS}
         }
         // The profile page holds the settings; Kids mode only offers switching profiles, as before.

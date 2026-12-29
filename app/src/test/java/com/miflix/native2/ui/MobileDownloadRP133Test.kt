@@ -27,4 +27,11 @@ class MobileDownloadRP133Test {
         org.junit.Assert.assertFalse(MobileDownloadRP133.direct(file.copy(url="https://cdn.example.com/live.mpd")))
         org.junit.Assert.assertFalse(MobileDownloadRP133.direct(file.copy(filename="")))
     }
+    @Test fun knownDownloadSizeAndNoRemux() {
+        val file=com.miflix.native2.model.StreamChoice("Test","https://example.invalid/movie.mkv","1080p",videoSize=8_000_000_000L)
+        assertTrue(MobileDownloadRP133.eligible(file))
+        assertFalse(MobileDownloadRP133.eligible(file.copy(videoSize=8_000_000_001L)))
+        assertFalse(MobileDownloadRP133.eligible(file.copy(videoSize=0)))
+        assertFalse(MobileDownloadRP133.eligible(file.copy(filename="Movie.REMUX.mkv")))
+    }
 }

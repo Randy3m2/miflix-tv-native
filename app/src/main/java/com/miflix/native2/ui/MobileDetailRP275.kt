@@ -233,6 +233,7 @@ internal fun MobileDetailSynopsisRP275(item:MediaSummary,margin:Dp=20.dp) {
 private fun MobileDetailActionsRP275(state:AppState,item:MediaSummary,more:()->Unit) {
     val context=LocalContext.current
     val saved=item.cloudId in state.favorites
+    val downloaded=rememberDownloadedRP289(item)
     Column(Modifier.fillMaxWidth().wrapContentWidth().widthIn(max=460.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal=8.dp).padding(top=8.dp)) {
             MobileDetailActionRP275(if(saved) "check" else "plus",tr("Mi lista","My list"),if(saved) tr("Quitar de Mi lista","Remove from My list") else tr("Añadir a Mi lista","Add to My list")) {state.toggleFavorite(item)}
@@ -246,6 +247,7 @@ private fun MobileDetailActionsRP275(state:AppState,item:MediaSummary,more:()->U
             if(!state.kidsMode && !state.easyModeRP79) MobileDetailActionRP275("friends","Party",tr("Crear Watch Party","Create Watch Party")) {state.launch {if(state.createWatchParty(true)!=null) state.screen=Screen.WATCH_PARTY}}
             MobileDetailActionRP275("more",tr("Más","More"),tr("Más opciones","More options"),click=more)
         }
+        if(downloaded) Text(tr("✓ Disponible sin conexión","✓ Available offline"),color=MobileLookRP274.ink,fontSize=13.sp,textAlign=TextAlign.Center,modifier=Modifier.fillMaxWidth().padding(top=6.dp))
         if(!state.kidsMode && state.mobileDownloadStatusRP134.isNotBlank()) Text(state.mobileDownloadStatusRP134,color=MobileLookRP274.soft,fontSize=13.sp,textAlign=TextAlign.Center,modifier=Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=6.dp))
     }
 }

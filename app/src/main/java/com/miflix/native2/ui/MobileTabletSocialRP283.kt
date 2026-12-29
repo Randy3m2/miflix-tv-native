@@ -101,7 +101,6 @@ internal fun MobileTabletSettingsRP283(state:AppState,signIn:Boolean,remote:()->
                     }
                     Column(Modifier.selectableGroup(),verticalArrangement=Arrangement.spacedBy(2.dp)) {
                         val open:(String)->Unit={chosen=it}
-                        if(!state.kidsMode && !state.easyModeRP79) MobileTabletNavRP283("remote",tr("Control remoto TV","TV remote"),null) {remote()}
                         MobileTabletNavRP283("qr",tr("Acceso a otra TV por QR","Access another TV by QR"),page=="passport") {open("passport")}
                         MobileTabletNavRP283("person",if(signIn) tr("Iniciar sesión","Sign in") else tr("Cuenta","Account"),page=="account") {open("account")}
                         MobileTabletNavRP283("play",tr("Reproducción","Playback"),page=="playback") {open("playback")}
@@ -109,7 +108,7 @@ internal fun MobileTabletSettingsRP283(state:AppState,signIn:Boolean,remote:()->
                         MobileTabletNavRP283("brush","Theme Studio",page=="themes") {open("themes")}
                         MobileTabletNavRP283("globe",tr("Idioma","Language"),page=="language") {open("language")}
                         MobileTabletNavRP283("text",tr("Tamaño del texto","Text size"),page=="text") {open("text")}
-                        MobileTabletNavRP283("leaf",tr("Inicio y modo fácil","Start and Easy mode"),page=="start") {open("start")}
+                        MobileTabletNavRP283("leaf",tr("Inicio","Startup"),page=="start") {open("start")}
                         MobileTabletNavRP283("refresh",tr("Mantenimiento","Maintenance"),page=="care") {open("care")}
                     }
                 }
@@ -143,10 +142,10 @@ internal fun MobileTabletSettingsRP283(state:AppState,signIn:Boolean,remote:()->
                         val sizes=listOf(1f,1.15f,1.25f)
                         sizes.forEach {size->MobileChoiceRP279(MobileProfileFormatRP278.text(size),selected=size==sizes.lastOrNull {it<=MobileUiPrefsRP133.scale}) {MobileUiPrefsRP133.save(context,state.localExtrasScope(),size)};MobileLineRP277(Modifier.padding(horizontal=20.dp))}
                     }}
-                    "start"->MobileSubPageRP278(state,tr("Inicio y modo fácil","Start and Easy mode"),{}) {item("start") {
+                    "start"->MobileSubPageRP278(state,tr("Inicio","Startup"),{}) {item("start") {
+                        MobileSettingRP278(tr("Personalizar Home","Customize Home"),"tune") {sheet("home-studio")}
                         MobileSettingRP278(tr("Recordar último perfil","Remember last profile"),detail=tr("Al abrir BruniO, entra directamente al último perfil que usaste.","Open BruniO directly in the last profile you used."),on=state.rememberLastProfile) {state.setRememberProfile(!state.rememberLastProfile)}
                         MobileLineRP277(Modifier.padding(horizontal=20.dp))
-                        MobileSettingRP278(tr("Modo fácil","Easy mode"),detail=tr("Para salir, mantén el logo 15 segundos.","To leave it, hold the logo for 15 seconds."),on=state.easyModeRP79) {state.launch {state.setEasyModeRP79(!state.easyModeRP79)}}
                     }}
                     else->MobileSubPageRP278(state,tr("Mantenimiento","Maintenance"),{}) {item("care") {
                         MobileSettingRP278(tr("Buscar actualizaciones","Check updates"),"refresh",click=update)

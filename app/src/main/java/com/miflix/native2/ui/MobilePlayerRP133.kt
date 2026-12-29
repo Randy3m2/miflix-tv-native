@@ -65,7 +65,7 @@ internal fun MobilePlayerControlsRP133(request:PlayerRequest,paused:Boolean,posi
                     item {MobileSheetRowRP274("SplitScreen","split") {choose(onMultiView)}}
                     item {MobileSheetRowRP274(tr("Estadísticas","Stats"),"stats") {choose(onStats)}}
                 }
-                if(!request.live && MobileDownloadRP133.direct(request.stream)) item {MobileSheetRowRP274(tr("Descargar","Download"),"download") {choose {
+                if(!request.live && MobileDownloadRP133.direct(request.stream) && MobileDownloadRP133.eligible(request.stream)) item {MobileSheetRowRP274(tr("Descargar","Download"),"download") {choose {
                     context.playbackActivity()?.lifecycleScope?.launch(Dispatchers.IO) {runCatching {MobileDownloadsRP134.enqueue(context,request.item,request.stream,request.season,request.episode)}}
                 }}}
                 item {MobileSheetRowRP274("Watch Party","friends") {choose(onParty)}}
@@ -92,6 +92,7 @@ internal fun MobilePlayerControlsRP133(request:PlayerRequest,paused:Boolean,posi
                 if(code.isNotBlank()) Text(code,color=MobileLookRP274.soft,fontSize=if(tablet) 15.sp else 13.sp,lineHeight=if(tablet) 20.sp else 17.sp,maxLines=1)
             }
             MobileGlyphButtonRP274("cast",tr("Transmitir","Cast")) {action {roku=true}}
+            if(!easy) MobileGlyphButtonRP274("friends","Watch Party") {action(onParty)}
             MobileGlyphButtonRP274("more",tr("Más opciones","More options")) {action {more=true}}
         }
         Row(Modifier.align(Alignment.Center).padding(bottom=if(low) 14.dp else 0.dp),horizontalArrangement=Arrangement.spacedBy(if(tablet) 76.dp else if(maxWidth>=560.dp) 52.dp else 26.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -316,9 +317,7 @@ internal fun MobileSourcesRP133(state:AppState,selection:SourceSelection) {
             if(visible.isEmpty() && !selection.loading) item {MobileNoteRP276(tr("Este add-on no devolvió enlaces para este contenido.","This add-on returned no sources for this title."),Modifier.padding(horizontal=20.dp))}
             itemsIndexed(visible,key={index,it->index.toString()+it.url}) {index,stream->
                 val current=playing!=null && (stream.url==playing.url || stream.url==playing.sourceUrl)
-                val download:(()->Unit)?=if(vod && MobileDownloadRP133.direct(stream)) ({
-                    state.launch {withContext(Dispatchers.IO) {MobileDownloadsRP134.enqueue(context,selection.item,stream,selection.season,selection.episode)}}
-                }) else null
+                val download:(()->Unit)?=null
                 val play:()->Unit={state.launch {if(owner==state.localExtrasScope()) state.playSelectedSource(selection,stream)}}
                 if(vod && NativeCards.native(stream)) MobileNativeSourceCard(stream,current,download,play)
                 else {

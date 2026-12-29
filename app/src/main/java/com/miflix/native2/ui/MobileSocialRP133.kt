@@ -174,7 +174,7 @@ internal fun MobileFriendsRP133(state:AppState,remote:()->Unit) {
     }
     BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
         MobileAmbientRP274(party?.poster?.takeIf {page=="Party"})
-        val scene=if(page=="Requests") 0.dp else mobileSceneGapRP278(.27f)
+        val scene=if(page=="Requests") 0.dp else 16.dp
         Column(Modifier.fillMaxSize().padding(horizontal=gutter)) {
             LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=list,contentPadding=PaddingValues(bottom=if(page=="Party") 12.dp else mobileBottomRP278())) {
                 item("header") {Box(Modifier.fillMaxWidth()) {

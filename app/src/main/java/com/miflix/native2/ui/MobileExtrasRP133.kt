@@ -29,7 +29,11 @@ internal object MobileDownloadRP133 {
             !uri.path.lowercase().let {it.endsWith(".m3u8") || it.endsWith(".mpd")} &&
             stream.filename.substringAfterLast('.').lowercase() in listOf("mp4","mkv","webm","ts","mov")
     }.getOrDefault(false)
+    const val MAX_DOWNLOAD_BYTES=8_000_000_000L
+    fun eligible(stream:StreamChoice):Boolean = com.miflix.native2.data.StreamOrdering.bytes(stream) in 1..MAX_DOWNLOAD_BYTES &&
+        !Regex("(?i)(?<![a-z0-9])remux(?![a-z0-9])").containsMatchIn(stream.name+" "+stream.title+" "+stream.filename)
     fun enqueue(context:Context,title:String,stream:StreamChoice):Long {
+        require(eligible(stream)) {"Download requires a known file size of 8 GB or less, excluding remux"}
         require(direct(stream)) {"This source is not a downloadable video file"}
         val ext=stream.filename.substringAfterLast('.').lowercase().takeIf {it in listOf("mp4","mkv","webm","ts","mov")} ?: java.net.URI(stream.url).path.substringAfterLast('.').lowercase(java.util.Locale.ROOT)
         val name=title.replace(Regex("[^\\p{L}\\p{N} ._-]"),"_").take(90).ifBlank {"BruniO"}+"-"+System.currentTimeMillis()+"."+ext
@@ -74,11 +78,11 @@ internal fun MobileTitleActionsRP133(state:AppState,item:MediaSummary,continuing
         QueueAddDialog(state, item, close)
         return
     }
-    MobileSheetRP133(item.title,close) {
-        MobileButtonRP133(tr("Ver detalles","View details"),"more",Modifier.fillMaxWidth()) {close();state.launch {state.open(item)}}
-        MobileButtonRP133(tr("Reproducir manualmente","Play manually"),"link",Modifier.fillMaxWidth()) {close();state.launch {state.open(item);if(!state.selectedUpcoming) state.chooseCurrentSources()}}
-        MobileButtonRP133(tr("Desde el principio","Start from beginning"),"play",Modifier.fillMaxWidth()) {close();state.launch {state.open(item);if(!state.selectedUpcoming) {if(item.type=="movie") state.playMovie(true) else state.playSeriesFromStart()}}}
-        MobileButtonRP133(tr("Añadir a cola","Add to queue"),"queue",Modifier.fillMaxWidth()) {
+    MobileSheetRP274(item.title,close) {
+        MobileSheetRowRP274(tr("Ver detalles","View details"),"more") {close();state.launch {state.open(item)}}
+        MobileSheetRowRP274(tr("Reproducir manualmente","Play manually"),"link") {close();state.launch {state.open(item);if(!state.selectedUpcoming) state.chooseCurrentSources()}}
+        MobileSheetRowRP274(tr("Desde el principio","Start from beginning"),"play") {close();state.launch {state.open(item);if(!state.selectedUpcoming) {if(item.type=="movie") state.playMovie(true) else state.playSeriesFromStart()}}}
+        MobileSheetRowRP274(tr("Añadir a cola","Add to queue"),"library") {
             if (item.type == "series") {
                 chooseEpisode = true
             } else {
@@ -86,8 +90,8 @@ internal fun MobileTitleActionsRP133(state:AppState,item:MediaSummary,continuing
                 state.launch { state.socialAction { state.enqueue(item) } }
             }
         }
-        MobileButtonRP133(if(item.cloudId in state.favorites) tr("Quitar de mi lista","Remove from My list") else tr("Mi lista","My list"),"list",Modifier.fillMaxWidth()) {state.toggleFavorite(item);close()}
-        MobileButtonRP133(if(continuing) tr("Quitar de Seguir viendo","Remove from Continue Watching") else tr("Marcar como visto","Mark watched"),"check",Modifier.fillMaxWidth()) {if(continuing) state.removeContinue(item) else state.markWatched(item);close()}
+        MobileSheetRowRP274(if(item.cloudId in state.favorites) tr("Quitar de mi lista","Remove from My list") else tr("Mi lista","My list"),"library") {state.toggleFavorite(item);close()}
+        MobileSheetRowRP274(if(continuing) tr("Quitar de Seguir viendo","Remove from Continue Watching") else tr("Marcar como visto","Mark watched"),"check") {if(continuing) state.removeContinue(item) else state.markWatched(item);close()}
     }
 }
 

@@ -206,7 +206,7 @@ private fun MobileSportGamesRP133(state:AppState,league:String,select:((PlayerRe
     LaunchedEffect(manifest,league) {
         busy=true;message=""
         try {categories=repo.categories(manifest).filter {
-            if(section=="others") (SportsRecordingPolicyRP72.recording(it.name,it.id,it.genre) || liveSportGroupRP41(it) in listOf("others","soccer","football")) && !liveAggregateRP41(it)
+            if(section=="others") (SportsRecordingPolicyRP72.recording(it.name,it.id,it.genre) || liveSportGroupRP41(it) in listOf("others","soccer","football","basketball")) && !liveAggregateRP41(it)
             else liveSportGroupRP41(it)==section && SportsBrowsePolicyRP121.leagueEvent(section,it.name+" "+it.genre.orEmpty())
         };category=categories.firstOrNull()}
         catch(e:CancellationException) {throw e} catch(e:Exception) {message=e.message.orEmpty()}
@@ -217,7 +217,10 @@ private fun MobileSportGamesRP133(state:AppState,league:String,select:((PlayerRe
         busy=true;message=""
         try {
             val page=repo.channels(manifest,cat,skip)
-            val allowed=page.filter {SportsBrowsePolicyRP121.leagueEvent(section,it.name+" "+it.description+" "+cat.name+" "+cat.genre.orEmpty())}
+            val allowed=page.filter {
+                val text=it.name+" "+it.description+" "+cat.name+" "+cat.genre.orEmpty()
+                SportsBrowsePolicyRP121.leagueEvent(section,text) && (section!="others" || liveSportGroupRP41(cat)!="basketball" || SportsBrowsePolicyRP121.collegeBasketball(it.name+" "+it.description))
+            }
             games=(if(skip==0) allowed else games+allowed).distinctBy {it.id}
             nextSkip=skip+page.size;more=cat.paginated && page.isNotEmpty()
         }

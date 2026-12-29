@@ -1675,6 +1675,11 @@ class AppState(context: Context) {
     }
     internal suspend fun prefetchDetailsRP90(item:MediaSummary,identity:Any) {
         delay(DetailsPrefetchRP90.DELAY_MS)
+        if(BuildConfig.APPLICATION_ID.startsWith("com.brunio.mobile")) {
+            val target=warmupTargetRP90(item)
+            val owner=MobileDownloadsRP134.owner(appContext)
+            if(kotlinx.coroutines.withContext(Dispatchers.IO) {MobileDownloadsRP134.entries(appContext,owner).any {it.item.cloudId==item.cloudId && it.season==target.first && it.episode==target.second && it.uri!=null}}) return
+        }
         // An earlier Play already owns startup; do not start a parallel decoder/materialization.
         if(playbackLoading!=null || sourceSelection!=null || detailsWarmupKeyRP90(item)!=identity) return
         val imdb=details?.imdbId ?: return
@@ -1842,14 +1847,18 @@ class AppState(context: Context) {
         if(easyModeRP79) return@supervisorScope StreamOrdering.sorted(
             easyStreamsRP79.resolve(imdb,item.type,season,episode,item.year,streamSizeBytes,item.title,audioLanguage),
             audioLanguage,secondaryAudio=secondaryAudioLanguageRP62)
-        suspend fun addons() = if (tv != null) {
-            if(BuildConfig.APPLICATION_ID.startsWith("com.brunio.mobile"))
-                streamRepo.resolveForMobile(tv,imdb,item.type,season,episode,item.year,streamSizeBytes,item.title)
-            else streamRepo.resolveForTv(tv, imdb, item.type, season, episode, item.year, streamSizeBytes, item.title)
-        } else {
-            streamRepo.resolve(imdb, item.type, season, episode, item.year, streamSizeBytes, item.title, audioLanguage)
-        }
         val native=owner!=null && nativeStore.enabled(owner)
+        val sourceRepo=if(native) StreamRepository("").apply {setManifests(streamRepo.manifests().filter {it==BundledAddonsRP12.mandanguita})} else streamRepo
+        suspend fun addons():List<StreamChoice> {
+            if(sourceRepo.manifests().isEmpty()) return emptyList()
+            return if (tv != null) {
+            if(BuildConfig.APPLICATION_ID.startsWith("com.brunio.mobile"))
+                sourceRepo.resolveForMobile(tv,imdb,item.type,season,episode,item.year,streamSizeBytes,item.title)
+            else sourceRepo.resolveForTv(tv, imdb, item.type, season, episode, item.year, streamSizeBytes, item.title)
+        } else {
+            sourceRepo.resolve(imdb, item.type, season, episode, item.year, streamSizeBytes, item.title, audioLanguage)
+        }
+        }
         if (!native) {
             val rows = addons()
             return@supervisorScope if (tv == null) sortPlaybackRowsRP92(rows) else rows
@@ -2615,7 +2624,7 @@ class AppState(context: Context) {
     private var easyRevisionRP79 by mutableIntStateOf(0)
     val easyModeRP79:Boolean get() {
         easyRevisionRP79
-        return LiteEdition.enabled || (!kidsMode && playbackPrefs.getBoolean(com.miflix.native2.data.EasyModePolicyRP79.key(session?.userId,activeProfile.id),false))
+        return LiteEdition.enabled
     }
     private var easySpanishRevisionRP83 by mutableIntStateOf(0)
     val easySpanishOnlyRP83:Boolean get() {easySpanishRevisionRP83;return LiteEdition.enabled || playbackPrefs.getBoolean("easy_spanish_rp83:${localExtrasScope()}",true)}
@@ -2650,7 +2659,7 @@ class AppState(context: Context) {
         }
     }
     suspend fun setEasyModeRP79(enabled:Boolean) {
-        if(LiteEdition.enabled || kidsMode) return
+        if(LiteEdition.enabled || kidsMode || enabled) return
         val owner=session?.userId;val profile=activeProfile.id
         val key=com.miflix.native2.data.EasyModePolicyRP79.key(owner,profile)
         val actor=profileSocialSession()
@@ -3750,13 +3759,13 @@ class AppState(context: Context) {
         private set
     var mobileDownloadStatusRP134 by mutableStateOf("")
         private set
-    internal fun openMobileDownloadRP134(entry:MobileDownloadEntryRP134) {
+    internal fun openMobileDownloadRP134(entry:MobileDownloadEntryRP134,fromStart:Boolean=false,returnTo:Screen=Screen.DOWNLOADS) {
         require(com.miflix.native2.BuildConfig.APPLICATION_ID.startsWith("com.brunio.mobile"))
         require(MobileDownloadsRP134.entries(appContext,MobileDownloadsRP134.owner(appContext)).any {it.id==entry.id && it.uri==entry.uri})
         val uri=entry.uri ?: return
-        invalidatePlaybackWork();selected=entry.item;details=null;episodes.clear()
+        invalidatePlaybackWork();if(returnTo!=Screen.DETAILS) {selected=entry.item;details=null;episodes.clear()}
         miniPlayer=false
-        playerRequest=PlayerRequest(entry.item,StreamChoice(tr("Sin conexión","Offline"),uri,"Offline"),entry.season,entry.episode,0,returnScreen=Screen.DOWNLOADS)
+        playerRequest=PlayerRequest(entry.item,StreamChoice(tr("Sin conexión","Offline"),uri,"Offline"),entry.season,entry.episode,if(fromStart) 0L else progress[if(entry.season>0) "${entry.item.cloudId}:s${entry.season}e${entry.episode}" else entry.item.cloudId]?.position ?: 0L,returnScreen=returnTo)
         screen=Screen.PLAYER
     }
     suspend fun downloadMobileItemRP134(item:MediaSummary,season:Int=0,episode:Int=0) {
@@ -3787,10 +3796,10 @@ class AppState(context: Context) {
                 try {
                     val rows=resolvePlaybackSources(item,imdb,season,episode)
                     var ready:StreamChoice?=null
-                    for(candidate in rows.take(5)) {
+                    for(candidate in rows.filter(MobileDownloadRP133::eligible)) {
                         try {
                             val source=if(candidate.nativeSource!=null) withTimeoutOrNull(15_000) {nativeSources.materialize(candidate,nativeStore.token(account),::valid)} else candidate
-                            if(source!=null && MobileDownloadRP133.direct(source)) {ready=source;break}
+                            if(source!=null && MobileDownloadRP133.direct(source) && MobileDownloadRP133.eligible(source)) {ready=source;break}
                         } catch(e:CancellationException) {throw e} catch(_:Exception) { }
                     }
                     val source=ready ?: error(tr("No hay archivos disponibles para descargar","No downloadable file"))
@@ -3874,10 +3883,20 @@ class AppState(context: Context) {
         })
     }
 
+    private suspend fun playDownloadedRP289(item:MediaSummary,season:Int=0,episode:Int=0,fromStart:Boolean=false):Boolean {
+        if(!BuildConfig.APPLICATION_ID.startsWith("com.brunio.mobile") || watchParty!=null) return false
+        val owner=MobileDownloadsRP134.owner(appContext)
+        val entry=kotlinx.coroutines.withContext(Dispatchers.IO) {MobileDownloadsRP134.entries(appContext,owner).firstOrNull {it.item.cloudId==item.cloudId && it.season==season && it.episode==episode && it.uri!=null}} ?: return false
+        if(selected?.cloudId!=item.cloudId || owner!=MobileDownloadsRP134.owner(appContext)) return false
+        openMobileDownloadRP134(entry,fromStart,Screen.DETAILS)
+        return true
+    }
+
     suspend fun playMovie(fromStart: Boolean=false) {
         val item = selected ?: return
         if(!rapidPlaybackRP87.accept("${localExtrasScope()}:playMovie:${item.cloudId}:$fromStart",android.os.SystemClock.uptimeMillis())) return
         latestPlaybackRP87.cancel()
+        if(playDownloadedRP289(item,fromStart=fromStart)) return
         beginPlaybackLoading(item)
         val entryTicket=playbackWork.begin()
         val d = details ?:  tmdb.details(item).also { details = it }
@@ -3890,6 +3909,7 @@ class AppState(context: Context) {
         val item = selected ?: return
         if(!rapidPlaybackRP87.accept("${localExtrasScope()}:playEpisode:${item.cloudId}:${ep.season}:${ep.episode}:$fromStart",android.os.SystemClock.uptimeMillis())) return
         latestPlaybackRP87.cancel()
+        if(playDownloadedRP289(item,ep.season,ep.episode,fromStart)) return
         beginPlaybackLoading(item,ep.season,ep.episode,ep.still)
         val entryTicket=playbackWork.begin()
         val d = details ?:  tmdb.details(item).also { details = it }
@@ -3906,16 +3926,18 @@ class AppState(context: Context) {
 
     suspend fun resumeSeries() {
         val item = selected ?: return
-        val d = details ?: tmdb.details(item).also { details = it }
-        val imdb = d.imdbId ?: throw IllegalStateException(tr("IMDb ID no disponible","IMDb ID unavailable"))
         val p = progress[item.cloudId]
         val season = p?.season?.takeIf { it > 0 } ?: 1
         val episode = p?.episode?.takeIf { it > 0 } ?: 1
+        if(playDownloadedRP289(item,season,episode)) return
+        val d = details ?: tmdb.details(item).also { details = it }
+        val imdb = d.imdbId ?: throw IllegalStateException(tr("IMDb ID no disponible","IMDb ID unavailable"))
         playResolved(item, imdb, season, episode)
     }
 
     suspend fun playSeriesFromStart() {
         val item = selected ?: return
+        if(playDownloadedRP289(item,1,1,true)) return
         val d = details ?: tmdb.details(item).also { details = it }
         val imdb = d.imdbId ?: throw IllegalStateException(tr("IMDb ID no disponible","IMDb ID unavailable"))
         playResolved(item, imdb, 1, 1,resumeOverride=0)

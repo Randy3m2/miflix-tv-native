@@ -1,6 +1,7 @@
 package com.miflix.native2.ui
 
 import android.app.DownloadManager
+import androidx.compose.runtime.collectAsState
 import android.content.Context
 import com.miflix.native2.data.LocalStore
 import com.miflix.native2.model.*
@@ -35,7 +36,7 @@ internal object MobileDownloadsRP134 {
         }
         val id=MobileDownloadRP133.enqueue(c,item.title+(if(season>0) " S$season E$episode" else ""),stream)
         val data=JSONObject().put("owner",scope).put("media",item.id).put("type",item.type).put("title",item.title)
-            .put("poster",item.poster.orEmpty()).put("localPoster",if(cover.isFile) cover.absolutePath else "").put("backdrop",item.backdrop.orEmpty()).put("year",item.year)
+            .put("overview",item.overview).put("rating",item.rating).put("releaseDate",item.releaseDate).put("poster",item.poster.orEmpty()).put("localPoster",if(cover.isFile) cover.absolutePath else "").put("backdrop",item.backdrop.orEmpty()).put("year",item.year)
             .put("season",season).put("episode",episode)
         prefs(c).edit().putString("entry:$id",data.toString()).commit();revision.value++
         return id
@@ -51,8 +52,8 @@ internal object MobileDownloadsRP134 {
                 if(!cursor.moveToFirst()) return@use null
                 fun number(name:String)=cursor.getLong(cursor.getColumnIndexOrThrow(name))
                 val status=number(DownloadManager.COLUMN_STATUS).toInt()
-                val uri=if(status==DownloadManager.STATUS_SUCCESSFUL) manager.getUriForDownloadedFile(id)?.toString() else null
-                MobileDownloadEntryRP134(id,MediaSummary(j.getInt("media"),j.getString("type"),j.getString("title"),"",j.optString("backdrop").ifBlank {null},(j.optString("localPoster").takeIf {it.isNotBlank() && java.io.File(it).isFile} ?: j.optString("poster")).ifBlank {null},0.0,j.optString("year")),j.optInt("season"),j.optInt("episode"),status,number(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR),number(DownloadManager.COLUMN_TOTAL_SIZE_BYTES),uri,number(DownloadManager.COLUMN_REASON).toInt())
+                val uri=if(status==DownloadManager.STATUS_SUCCESSFUL) manager.getUriForDownloadedFile(id)?.takeIf {uri->runCatching {c.contentResolver.openFileDescriptor(uri,"r")?.use {true} ?: false}.getOrDefault(false)}?.toString() else null
+                MobileDownloadEntryRP134(id,MediaSummary(j.getInt("media"),j.getString("type"),j.getString("title"),j.optString("overview"),j.optString("backdrop").ifBlank {null},(j.optString("localPoster").takeIf {it.isNotBlank() && java.io.File(it).isFile} ?: j.optString("poster")).ifBlank {null},j.optDouble("rating",0.0),j.optString("year"),releaseDate=j.optString("releaseDate")),j.optInt("season"),j.optInt("episode"),status,number(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR),number(DownloadManager.COLUMN_TOTAL_SIZE_BYTES),uri,number(DownloadManager.COLUMN_REASON).toInt())
             }
         }.getOrNull()}.sortedWith(compareBy<MobileDownloadEntryRP134> {it.item.title}.thenBy {it.season}.thenBy {it.episode})
     }
@@ -61,4 +62,23 @@ internal object MobileDownloadsRP134 {
         (c.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).remove(id)
         prefs(c).edit().remove("entry:$id").apply();revision.value++
     }
+}
+
+
+@androidx.compose.runtime.Composable
+internal fun rememberDownloadedRP289(item:MediaSummary):Boolean {
+    val context=androidx.compose.ui.platform.LocalContext.current
+    val scope=MobileDownloadsRP134.owner(context)
+    val revision=MobileDownloadsRP134.revision.collectAsState()
+    val downloaded=androidx.compose.runtime.produceState(false,item.cloudId,scope,revision.value) {
+        do {
+            val entries=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                MobileDownloadsRP134.entries(context,scope).filter {it.item.cloudId==item.cloudId}
+            }
+            value=entries.any {it.uri!=null}
+            if(entries.none {it.status in listOf(DownloadManager.STATUS_PENDING,DownloadManager.STATUS_RUNNING,DownloadManager.STATUS_PAUSED)}) break
+            kotlinx.coroutines.delay(2000)
+        } while(true)
+    }
+    return downloaded.value
 }

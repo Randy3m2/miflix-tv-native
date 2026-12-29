@@ -22,7 +22,7 @@ internal fun HeadphoneAudioRouting(player: ExoPlayer, onRecover: () -> Unit = {}
     DisposableEffect(player) {
         val manager = context.getSystemService(AudioManager::class.java)
         val handler = Handler(Looper.getMainLooper())
-        val original = player.trackSelectionParameters.maxAudioChannelCount
+        val original = if(hasHeadphoneOutput(context)) androidx.media3.common.TrackSelectionParameters.Builder(context).build().maxAudioChannelCount else player.trackSelectionParameters.maxAudioChannelCount
         var headphones = hasHeadphoneOutput(context)
         var retries = 0
         var pending: Runnable? = null

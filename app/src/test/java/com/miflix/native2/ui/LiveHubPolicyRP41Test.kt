@@ -6,7 +6,7 @@ import org.junit.Test
 
 class LiveHubPolicyRP41Test {
     private fun group(name:String)=liveSportGroupRP41(LiveCategory("tv",name.lowercase(),name))
-    @Test fun basketballIncludesCollege() {assertEquals("basketball",group("NCAA Basketball"))}
+    @Test fun collegeBasketballMovesToOthers() {assertEquals("others",group("NCAA Basketball"));assertEquals("others",group("NBA College"));assertEquals("basketball",group("NBA"))}
     @Test fun baseballIncludesInternational() {assertEquals("baseball",group("Béisbol internacional"))}
     @Test fun americanFootballDoesNotBecomeSoccer() {assertEquals("football",group("American Football"));assertEquals("football",group("American-Football"))}
     @Test fun nflIsAmericanFootball() {assertEquals("football",group("NFL"))}

@@ -51,6 +51,7 @@ internal fun MobileSettingsRP133(state:AppState,remote:()->Unit) {
     val list=rememberLazyListState()
     val langs=MobileProfileFormatRP278.languages
     if(update) MobileUpdateRP133(state) {update=false}
+    if(sheet=="home-studio") HomeStudioMobileRP205(state) {sheet=null}
     if(sheet in listOf("interface","audio","secondary","subtitles","size","text")) MobileSheetRP274(when(sheet) {
         "size"->tr("Límite por archivo","File size limit");"text"->tr("Tamaño del texto","Text size");"audio"->tr("Audio principal","Primary audio")
         "secondary"->tr("Audio secundario","Secondary audio");"subtitles"->tr("Subtítulos","Subtitles");else->tr("Idioma","Language")},{sheet=null}) {
@@ -150,7 +151,6 @@ internal fun MobileSettingsRP133(state:AppState,remote:()->Unit) {
             }}
             if(signIn) item("sign-in") {loginForm()}
             item("tv") {
-                if(!state.kidsMode && !state.easyModeRP79) MobileSettingRP278(tr("Control remoto TV","TV remote"),"remote",click=remote)
                 MobileSettingRP278(tr("Acceso a otra TV por QR","Access another TV by QR"),"qr") {sheet="passport"}
                 MobileDividerRP278()
             }
@@ -158,6 +158,7 @@ internal fun MobileSettingsRP133(state:AppState,remote:()->Unit) {
                 if(!signIn) MobileSettingRP278(tr("Cuenta","Account"),"person") {sheet="account"}
                 MobileSettingRP278(tr("Reproducción","Playback"),"play") {page="playback"}
                 MobileSettingRP278(tr("Add-ons y fuentes","Add-ons and sources"),"link") {page="addons"}
+                MobileSettingRP278(tr("Personalizar Home","Customize Home"),"tune") {sheet="home-studio"}
                 MobileSettingRP278("Theme Studio","brush",value=ThemeStudioRP173.presets.firstOrNull {it.id==ThemeRuntimeRP177.id && it.id!="default"}?.title) {page="themes"}
                 MobileSettingRP278(tr("Idioma","Language"),"globe",value=AppLanguagesRP148.label(state.interfaceLanguage)) {sheet="interface"}
                 MobileSettingRP278(tr("Tamaño del texto","Text size"),"text",value=MobileProfileFormatRP278.text(MobileUiPrefsRP133.scale)) {sheet="text"}
@@ -165,7 +166,6 @@ internal fun MobileSettingsRP133(state:AppState,remote:()->Unit) {
             }
             item("switches") {
                 MobileSettingRP278(tr("Recordar último perfil","Remember last profile"),"clock",tr("Al abrir BruniO, entra directamente al último perfil que usaste.","Open BruniO directly in the last profile you used."),on=state.rememberLastProfile) {state.setRememberProfile(!state.rememberLastProfile)}
-                MobileSettingRP278(tr("Modo fácil","Easy mode"),"leaf",tr("Para salir, mantén el logo 15 segundos.","To leave it, hold the logo for 15 seconds."),on=state.easyModeRP79) {state.launch {state.setEasyModeRP79(!state.easyModeRP79)}}
                 MobileDividerRP278()
             }
             item("care") {

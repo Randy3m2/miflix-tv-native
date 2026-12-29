@@ -81,17 +81,16 @@ private fun MiFlixNativeAppImplRP150(initialPartyCode: String? = null,initialCon
     MaterialTheme {
         var bootstrapped by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) {
-            val animation = launch { delay(2400) }
+            if(!guestRP150) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {com.miflix.native2.data.UpdateRepository().purgeCachedApks(context)}
             state.bootstrap()
             if(guestRP150) {
                 if(guestProvidersRP150.isNotEmpty()) state.streamRepo.setManifests(guestProvidersRP150)
                 state.savePlaybackPreferences(guestAudioRP150,guestSubtitlesRP150,true)
             }
-            animation.join()
             bootstrapped = true
         }
         if (!bootstrapped) {
-            BruniOSplashScreen()
+            Box(Modifier.fillMaxSize().background(Color.Black))
             return@MaterialTheme
         }
         if(guestRP150) androidx.activity.compose.BackHandler(enabled=state.screen==Screen.HOME) {exitGuestRP150()}

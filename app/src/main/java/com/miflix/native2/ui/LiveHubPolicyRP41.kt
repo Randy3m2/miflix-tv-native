@@ -7,6 +7,7 @@ internal fun liveSportGroupRP41(category:LiveCategory):String {
     val text=(category.name+" "+category.id+" "+category.genre.orEmpty()).lowercase(java.util.Locale.ROOT).replace('-',' ').replace('_',' ')
     return when {
         listOf("american football","americanfootball","nfl","ncaaf","fútbol americano","futbol americano").any {it in text}->"football"
+        com.miflix.native2.data.SportsBrowsePolicyRP121.collegeBasketball(text)->"others"
         listOf("basketball","basket ball","nba","baloncesto").any {it in text}->"basketball"
         listOf("baseball","mlb","béisbol","beisbol").any {it in text}->"baseball"
         listOf("formula 1","formula1","formula one","fórmula","f1","motorsport","motor sport","racing","motogp","moto gp").any {it in text}->"f1"

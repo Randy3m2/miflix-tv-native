@@ -211,6 +211,7 @@ private fun ColumnScope.MobileTabletInfoRP280(state:AppState,item:MediaSummary,d
     val context=LocalContext.current
     val series=item.type=="series"
     MobileTabletTitleRP280(item.title,MobileDetailFormatRP275.meta(item,detail))
+    if(rememberDownloadedRP289(item)) Text(tr("✓ Disponible sin conexión","✓ Available offline"),color=MobileLookRP274.ink,fontSize=14.sp)
     if(item.overview.isNotBlank()) MobileDetailSynopsisRP275(item,0.dp)
     val saved=item.cloudId in state.favorites
     val play:@Composable (Modifier)->Unit={modifier->

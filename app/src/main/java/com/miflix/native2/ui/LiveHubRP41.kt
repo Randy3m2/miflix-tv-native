@@ -206,7 +206,7 @@ private fun HubSportsRP41(state:AppState,section:String,modifier:Modifier,dayRP1
         !LiteEdition.enabled || (entry.provider=="sports" && section in setOf("basketball","baseball") &&
             (SportsBrowsePolicyRP121.key(entry.category.name+" "+entry.category.genre.orEmpty()).split(" ").contains(if(section=="basketball") "nba" else "mlb") ||
                 MatchupTeams.pair(if(section=="basketball") "NBA" else "MLB",entry.channel.name,emptyMap()).size==2))
-    }.filter {it.provider!="sports" || SportsBrowsePolicyRP121.leagueEvent(section,it.channel.name+" "+it.channel.description+" "+it.category.name+" "+it.category.genre.orEmpty())}
+    }.filter {it.provider!="sports" || (SportsBrowsePolicyRP121.leagueEvent(section,it.channel.name+" "+it.channel.description+" "+it.category.name+" "+it.category.genre.orEmpty()) && (section!="others" || liveSportGroupRP41(it.category)!="basketball" || SportsBrowsePolicyRP121.collegeBasketball(it.channel.name+" "+it.channel.description)))}
     val recordingModeRP97=section=="others" && (SportsRecordingPolicyRP72.recording(selected?.name,selected?.id,selected?.genre) || allDisplayedRP97.any {SportsRecordingPolicyRP72.recording(it.channel.name,it.channel.description)})
     val recordingKeysRP97=remember(allDisplayedRP97) {allDisplayedRP97.associate {entry ->
         val title=RecordingSportRP97.group(entry.channel.name)
@@ -264,7 +264,7 @@ private fun HubSportsRP41(state:AppState,section:String,modifier:Modifier,dayRP1
         loading=true;message=""
         try {
             val all=(if(retry==0) hubCatalogRP41.get(manifest) else null) ?: withContext(Dispatchers.IO) {repo.categories(manifest)}.also {hubCatalogRP41.put(manifest,it)}
-            categories=all.filter {if(section=="others" && SportsRecordingPolicyRP72.recording(it.name,it.id,it.genre)) true else (if(section=="others") liveSportGroupRP41(it) in listOf("others","soccer","football") else if(section=="lidom") liveSportGroupRP41(it)=="baseball" || "lidom" in (it.name+" "+it.genre.orEmpty()).lowercase() else liveSportGroupRP41(it)==section && SportsBrowsePolicyRP121.leagueEvent(section,it.name+" "+it.id+" "+it.genre.orEmpty())) && (section!="others" || !liveAggregateRP41(it))}
+            categories=all.filter {if(section=="others" && SportsRecordingPolicyRP72.recording(it.name,it.id,it.genre)) true else (if(section=="others") liveSportGroupRP41(it) in listOf("others","soccer","football","basketball") else if(section=="lidom") liveSportGroupRP41(it)=="baseball" || "lidom" in (it.name+" "+it.genre.orEmpty()).lowercase() else liveSportGroupRP41(it)==section && SportsBrowsePolicyRP121.leagueEvent(section,it.name+" "+it.id+" "+it.genre.orEmpty())) && (section!="others" || !liveAggregateRP41(it))}
             val savedRP46=LiveHubMemoryRP46.category(ownerRP46,section)
             selected=categories.firstOrNull {it.type+":"+it.id+":"+it.genre.orEmpty()==savedRP46}
                 ?: (if(section=="lidom") categories.firstOrNull {"lidom" in (it.name+" "+it.genre.orEmpty()).lowercase()} else null) ?: categories.firstOrNull()

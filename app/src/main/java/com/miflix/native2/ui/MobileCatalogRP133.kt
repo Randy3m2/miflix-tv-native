@@ -65,8 +65,6 @@ internal fun MobileRailRP133(state:AppState,title:String,rows:List<MediaSummary>
 
 @Composable
 internal fun MobileHomeRP133(state:AppState,remote:()->Unit) {
-    var showHomeStudioRP205 by remember {mutableStateOf(false)}
-    if(showHomeStudioRP205) HomeStudioMobileRP205(state) {showHomeStudioRP205=false}
     var filter by rememberSaveable {mutableStateOf("")}
     var more by rememberSaveable {mutableIntStateOf(15)}
     LaunchedEffect(state.localExtrasScope(),state.interfaceLanguage,state.kidsMode,state.easyModeRP79) {
@@ -136,7 +134,10 @@ internal fun MobileHomeRP133(state:AppState,remote:()->Unit) {
     }
     val featured=if(kids) state.kidsMovies+state.kidsSeries else state.trending+state.movies
     val feed=MobileHomeCatalogRP263.select(rows,filtered(featured),reserved,state.homeRowOrder,hidden,filter,more)
-    val hero=feed.hero
+    val heroes=(listOfNotNull(feed.hero)+filtered(featured).filter {it.cloudId !in reserved})
+        .distinctBy {it.cloudId}.filter {it.poster!=null || it.backdrop!=null}.take(5)
+    var heroIndex by remember(owner,filter) {mutableIntStateOf(0)}
+    val hero=heroes.getOrNull(heroIndex.coerceIn(0,(heroes.size-1).coerceAtLeast(0)))
     val pending=feed.refill.filterNot {it in extra}
     LaunchedEffect(owner,state.interfaceLanguage,kids,easy,state.appForeground,state.tmdb.token.isNotBlank(),pending) {
         if(kids || easy || !state.appForeground || state.tmdb.token.isBlank() || pending.isEmpty()) return@LaunchedEffect
@@ -159,12 +160,28 @@ internal fun MobileHomeRP133(state:AppState,remote:()->Unit) {
     val tabletRP280=mobileTabletRP280()
     val marginRP280=mobileMarginRP280()
     val listRP280=rememberLazyListState()
+    LaunchedEffect(heroes.map {it.cloudId},state.appForeground,listRP280.firstVisibleItemIndex,heroIndex,state.playbackLoading) {
+        if(heroes.size>1 && state.appForeground && listRP280.firstVisibleItemIndex==0 && state.playbackLoading==null) {
+            delay(7000);if(!listRP280.isScrollInProgress) heroIndex=(heroIndex+1)%heroes.size
+        }
+    }
     Box(Modifier.fillMaxSize()) {
         MobileAmbientRP274(hero?.poster ?: hero?.backdrop)
         LazyColumn(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),state=listRP280,
             verticalArrangement=Arrangement.spacedBy(40.dp),contentPadding=PaddingValues(bottom=systemBottom+MobileLookRP274.dockSpace+24.dp)) {
             // Always the first item, even while empty: late metadata cannot anchor the list below it.
-            item("hero") {MobileHeroRP274(state,hero,filter,{filter=it},if(featuresRP274) ({showHomeStudioRP205=true}) else null,listRP280,remote)}
+            item("hero") {
+                Column {
+                    MobileHeroRP274(state,hero,filter,{filter=it},null,listRP280,remote)
+                    if(heroes.size>1) Row(Modifier.fillMaxWidth().padding(top=12.dp),horizontalArrangement=Arrangement.Center) {
+                        heroes.forEachIndexed {index,_->
+                            Box(Modifier.size(36.dp).clickable {heroIndex=index},contentAlignment=Alignment.Center) {
+                                Box(Modifier.size(if(index==heroIndex) 18.dp else 7.dp,7.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha=if(index==heroIndex) 1f else .35f)))
+                            }
+                        }
+                    }
+                }
+            }
             if(continueRows.isNotEmpty()) item("continue") {
                 MobileShelfRP274(state,tr("Seguir viendo","Continue Watching"),continueRows,continuing=true,
                     loadMore=if(state.canLoadMoreContinue) {{state.launch {state.loadMoreContinue()}}} else null,

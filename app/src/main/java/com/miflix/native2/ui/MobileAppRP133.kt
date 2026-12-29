@@ -20,8 +20,6 @@ import androidx.tv.material3.Text
 
 @Composable
 internal fun MobileAppRP133(state:AppState,destination:Screen) {
-    var remoteRP167 by remember {mutableStateOf(false)}
-    if(remoteRP167) MobileRemoteSheetRP167 {remoteRP167=false}
     val primary=listOf(Screen.HOME,Screen.SEARCH,Screen.LIVE_TV,Screen.FRIENDS,Screen.MY_LIST,Screen.DOWNLOADS)
     BackHandler(destination !in listOf(Screen.HOME,Screen.PLAYER,Screen.MULTIVIEW)) {
         state.screen=when(destination) {
@@ -42,20 +40,20 @@ internal fun MobileAppRP133(state:AppState,destination:Screen) {
     Box(Modifier.fillMaxSize().themePageRP186(mobile=true)) {
         // Only the page moves. The bar below keeps its place and carries its marker across.
         Box(Modifier.fillMaxSize().mobilePageRP285(destination)) {
-        if(destination==Screen.HOME) MobileHomeRP133(state) {remoteRP167=true}
+        if(destination==Screen.HOME) MobileHomeRP133(state) {}
         else if(destination==Screen.DETAILS) MobileDetailsRP133(state)
-        else if(destination==Screen.SEARCH) MobileSearchRP133(state) {remoteRP167=true}
-        else if(destination==Screen.MY_LIST || destination==Screen.DOWNLOADS) MobileLibraryRP276(state,destination,collectionsRP276,{collectionsRP276=it}) {remoteRP167=true}
+        else if(destination==Screen.SEARCH) MobileSearchRP133(state) {}
+        else if(destination==Screen.MY_LIST || destination==Screen.DOWNLOADS) MobileLibraryRP276(state,destination,collectionsRP276,{collectionsRP276=it}) {}
         else if(destination==Screen.LIVE_TV || destination==Screen.LIDOM) MobileLiveRP133(state,initial=if(destination==Screen.LIDOM) "LIDOM" else "TV",
-            back=if(destination==Screen.LIDOM) ({state.screen=Screen.HOME}) else null) {remoteRP167=true}
-        else if(destination==Screen.FRIENDS || destination==Screen.WATCH_PARTY) MobileFriendsRP133(state) {remoteRP167=true}
+            back=if(destination==Screen.LIDOM) ({state.screen=Screen.HOME}) else null) {}
+        else if(destination==Screen.FRIENDS || destination==Screen.WATCH_PARTY) MobileFriendsRP133(state) {}
         else if(destination==Screen.CALENDAR) MobileCalendarRP133(state)
         else if(destination==Screen.PROFILES) MobileProfilesRP133(state)
         else if(destination==Screen.NOTIFICATIONS) MobileNotificationsRP133(state)
-        else if(!columnRP278) MobileSettingsRP133(state) {remoteRP167=true}
+        else if(!columnRP278) MobileSettingsRP133(state) {}
         else Column(Modifier.fillMaxSize().safeDrawingPadding().padding(bottom=if(dockRP274) MobileLookRP274.dockSpace else 0.dp)) {
             if(chromeRP274) {
-                MobileTopBarRP274(state,back=if(destination in primary) null else ({state.screen=when(destination) {Screen.PLATFORM_DETAIL->state.platformReturnScreen;Screen.GENRE_DETAIL->genreReturnRP276(state);else->Screen.HOME}})) {remoteRP167=true}
+                MobileTopBarRP274(state,back=if(destination in primary) null else ({state.screen=when(destination) {Screen.PLATFORM_DETAIL->state.platformReturnScreen;Screen.GENRE_DETAIL->genreReturnRP276(state);else->Screen.HOME}})) {}
             }
             // Catalog pages keep 16 dp at their sides; a tablet adds what is missing to reach its margin.
             val gutter=if(chromeRP274 && mobileTabletRP280()) mobileMarginRP280()-16.dp else 0.dp

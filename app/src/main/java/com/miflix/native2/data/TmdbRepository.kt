@@ -59,6 +59,15 @@ class TmdbRepository internal constructor(var token:String,private val fetchRP14
                 (0 until known.length()).map { known.getJSONObject(it).let { k -> k.optString("title").ifBlank { k.optString("name") } } }.filter { it.isNotBlank() }.take(3).joinToString(" · "),x.optString("known_for_department"))
         }
     }
+    internal data class PersonInfoRP289(val biography:String,val birthday:String,val birthplace:String,val department:String)
+    internal suspend fun personInfoRP289(personId:Int):PersonInfoRP289 {
+        require(personId>0)
+        val body=get("/person/$personId",mapOf("language" to language))
+        val bio=body.optString("biography").ifBlank {
+            if(language.startsWith("en")) "" else get("/person/$personId",mapOf("language" to "en-US")).optString("biography")
+        }
+        return PersonInfoRP289(bio,body.optString("birthday").takeUnless {it=="null"}.orEmpty(),body.optString("place_of_birth").takeUnless {it=="null"}.orEmpty(),body.optString("known_for_department"))
+    }
     suspend fun actorCredits(personId:Int):List<MediaSummary> = personCreditsRP141(personId,"actor")
     internal suspend fun personCreditsRP141(personId:Int,role:String="actor"):List<MediaSummary> {
         require(personId>0)

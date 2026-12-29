@@ -64,9 +64,14 @@ class UpdateRepository {
         error("Too many download redirects")
     }
 
+    fun purgeCachedApks(context:Context) {
+        File(context.cacheDir,"updates").listFiles()?.filter {it.isFile && it.extension.equals("apk",true)}?.forEach {it.delete()}
+    }
+
     suspend fun download(context: Context,info: UpdateInfo,onProgress: suspend (Long,Long)->Unit): File = withContext(Dispatchers.IO) {
         require(info.isNewer && info.versionCode>0 && info.sha256.isNotBlank()) { "This release has no verified update metadata" }
         val dir=File(context.cacheDir,"updates").apply { mkdirs() }
+        purgeCachedApks(context)
         val unique="update-${info.versionCode}-${java.util.UUID.randomUUID()}"
         val partial=File(dir,"$unique.part.apk");val complete=File(dir,"$unique.apk")
         var c: HttpURLConnection?=null

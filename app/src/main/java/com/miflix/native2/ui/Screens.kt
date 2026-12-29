@@ -1370,16 +1370,6 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                     if(category=="system" && !state.kidsMode) item(key="final-m3u-rp97") {
                         SettingsSectionCard(onFocused={helpTitle=tr("Canales de TV en vivo","Live TV channels");helpDescription=tr("Actualiza la lista M3U por URL Raw, sin otra build. El QR funciona en la red local y conserva la última copia válida si falla la descarga.","Update the M3U using a Raw URL without another build. QR works on the local network; failed downloads retain the last valid copy.");visualHelp=null}) {FinalM3USettingsRP97(state)}
                     }
-                    if(category=="system" && !state.kidsMode) item(key="easy-rp79") {
-                        SettingsSectionCard {
-                            Text(tr("Modo fácil","Easy mode"),color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold)
-                            Text(tr("Solo Inicio, Buscar, Mi lista, TV en vivo y MLB. Texto grande, reproductor básico y sin Amigos ni Sala en segundo plano. Para salir, mantén pulsado BruniO durante 15 segundos y suelta, o toca el logo y espera la cuenta regresiva.",
-                                "Only Home, Search, My List, Live TV and MLB. Large text, basic playback and no background Friends or Party. Hold BruniO for 15 seconds, then release, or tap the logo and wait for the countdown to exit."),color=Muted,fontSize=16.sp)
-                            FocusButton(tr("Español verificado en Modo fácil: ","Verified Spanish in Easy mode: ")+if(state.easySpanishOnlyRP83) tr("Activado","ON") else tr("Desactivado","OFF")) {state.saveEasySpanishOnlyRP83(!state.easySpanishOnlyRP83)}
-                            Text(tr("Películas y series: rechaza pistas sin idioma verificable; no garantiza que la fuente esté etiquetada correctamente. No aplica a canales ni MLB.","Movies and series: rejects tracks without verifiable language; source labels can still be incorrect. Does not apply to channels or MLB."),color=Muted,fontSize=16.sp)
-                            FocusButton(tr("Activar para este perfil","Enable for this profile")) {state.launch {state.setEasyModeRP79(true)}}
-                        }
-                    }
                     if(category=="system" && state.session!=null) item(key="settings-backup-rp83") {
                         SettingsSectionCard {
                             Text(tr("Respaldo de ajustes","Settings backup"),color=Color.White,fontSize=24.sp)
@@ -1819,6 +1809,7 @@ internal fun playbackSetupRP92(context:android.content.Context,prefs:PlaybackPre
     val audio=if(strictSpanish) audioCodes("es") else (audioCodes(prefs.audio)+audioCodes(prefs.secondary)+
         if(prefs.secondary.isBlank() && com.miflix.native2.data.StreamLanguagePriority.prefersSpanish(prefs.audio)) listOf("en") else emptyList()).distinct()
     val tracks=TrackSelectionParameters.Builder(context).setPreferredAudioLanguages(*audio.toTypedArray())
+    if(tvVod && com.miflix.native2.player.hasHeadphoneOutput(context)) tracks.setMaxAudioChannelCount(2)
     if(text!=null) tracks.setPreferredTextLanguage(normalizeMediaLanguage(text))
     if(!strictSpanish) saved?.optString("audio")?.takeIf {it.isNotBlank()}?.let {tracks.setPreferredAudioLanguage(it)}
     if(strictSpanish) tracks.setTrackTypeDisabled(C.TRACK_TYPE_AUDIO,true)

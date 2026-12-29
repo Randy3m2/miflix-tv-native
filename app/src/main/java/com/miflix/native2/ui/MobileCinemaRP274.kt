@@ -1,13 +1,17 @@
 @file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 package com.miflix.native2.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -20,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -164,27 +169,30 @@ internal fun MobileGlyphRP274(name:String,modifier:Modifier=Modifier,tint:Color=
 /** Bare 44 dp icon target; [glass] adds the round surface used beside the main action. */
 @Composable
 internal fun MobileGlyphButtonRP274(icon:String,label:String,modifier:Modifier=Modifier,glass:Boolean=false,filled:Boolean=false,click:()->Unit) {
-    Box(modifier.size(if(glass) 50.dp else 44.dp).clip(CircleShape)
+    val touch=remember {MutableInteractionSource()}
+    Box(modifier.size(if(glass) 50.dp else 44.dp).pressRP285(touch,.88f).clip(CircleShape)
         .then(if(glass) Modifier.background(MobileLookRP274.glass).border(1.dp,Color.White.copy(alpha=.08f),CircleShape) else Modifier)
-        .clickable(onClickLabel=label,role=Role.Button,onClick=click).semantics {contentDescription=label},
-        contentAlignment=Alignment.Center) {MobileGlyphRP274(icon,filled=filled)}
+        .clickable(touch,LocalIndication.current,onClickLabel=label,role=Role.Button,onClick=click).semantics {contentDescription=label},
+        contentAlignment=Alignment.Center) {MobileGlyphRP274(icon,Modifier.popRP285(icon to filled),filled=filled)}
 }
 
 @Composable
 internal fun MobilePillRP274(label:String,modifier:Modifier=Modifier,icon:String?=null,primary:Boolean=true,enabled:Boolean=true,onLongClick:(()->Unit)?=null,click:()->Unit) {
     val tint=if(primary) MobileLookRP274.dark else Color.White
-    Row(modifier.alpha(if(enabled) 1f else .5f).heightIn(min=50.dp).clip(CircleShape).background(if(primary) Color.White else MobileLookRP274.glass)
-        .combinedClickable(enabled=enabled,role=Role.Button,onLongClick=onLongClick,onClick=click).padding(horizontal=22.dp,vertical=12.dp),
+    val touch=remember {MutableInteractionSource()}
+    Row(modifier.alpha(if(enabled) 1f else .5f).heightIn(min=50.dp).pressRP285(touch).clip(CircleShape).background(if(primary) Color.White else MobileLookRP274.glass)
+        .combinedClickable(touch,LocalIndication.current,enabled=enabled,role=Role.Button,onLongClick=onLongClick,onClick=click).padding(horizontal=22.dp,vertical=12.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp,Alignment.CenterHorizontally)) {
-        if(icon!=null) MobileGlyphRP274(icon,tint=tint,filled=icon=="play",size=if(icon=="play") 14.dp else 18.dp)
+        if(icon!=null) MobileGlyphRP274(icon,Modifier.popRP285(icon),tint=tint,filled=icon=="play",size=if(icon=="play") 14.dp else 18.dp)
         Text(label,color=tint,fontSize=16.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.01).em,maxLines=1,overflow=TextOverflow.Ellipsis)
     }
 }
 
 @Composable
 internal fun MobileTextTabRP274(label:String,selected:Boolean,size:TextUnit=16.sp,click:()->Unit) {
+    val tint by animateColorAsState(if(selected) Color.White else Color.White.copy(alpha=.62f),tween(220),label="tab")
     Box(Modifier.heightIn(min=44.dp).selectable(selected=selected,role=Role.Tab,onClick=click),contentAlignment=Alignment.Center) {
-        Text(label,color=if(selected) Color.White else Color.White.copy(alpha=.62f),fontSize=size,fontWeight=if(size>16.sp) FontWeight.SemiBold else FontWeight.Medium,letterSpacing=(-.01).em,maxLines=1)
+        Text(label,color=tint,fontSize=size,fontWeight=if(size>16.sp) FontWeight.SemiBold else FontWeight.Medium,letterSpacing=(-.01).em,maxLines=1)
     }
 }
 
@@ -199,8 +207,9 @@ internal fun Modifier.mobileFadeRP274(vararg stops:Pair<Float,Color>)=
 @Composable
 internal fun MobileSheetRP274(title:String,close:()->Unit,content:@Composable ColumnScope.()->Unit) {
     Dialog(close,properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.6f)).pointerInput(close) {detectTapGestures {close()}},contentAlignment=Alignment.BottomCenter) {
-            Column(Modifier.widthIn(max=560.dp).fillMaxWidth().heightIn(max=maxHeight*.8f).clip(RoundedCornerShape(topStart=28.dp,topEnd=28.dp)).background(Color(0xFF161619))
+        val rise=rememberRiseRP285()
+        BoxWithConstraints(Modifier.fillMaxSize().drawBehind {drawRect(Color.Black.copy(alpha=.6f*rise.value))}.pointerInput(close) {detectTapGestures {close()}},contentAlignment=Alignment.BottomCenter) {
+            Column(Modifier.widthIn(max=560.dp).fillMaxWidth().heightIn(max=maxHeight*.8f).graphicsLayer {translationY=(1f-rise.value)*size.height}.clip(RoundedCornerShape(topStart=28.dp,topEnd=28.dp)).background(Color(0xFF161619))
                 .pointerInput(Unit) {detectTapGestures {}}.navigationBarsPadding().imePadding()) {
                 Row(Modifier.fillMaxWidth().padding(start=20.dp,end=9.dp,top=12.dp,bottom=4.dp),verticalAlignment=Alignment.CenterVertically) {
                     Text(title,color=Color.White,fontSize=18.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.02).em,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f).semantics {heading()})
@@ -280,26 +289,8 @@ internal fun MobileDockRP274(screens:List<Screen>,active:Screen?,modifier:Modifi
         val scale=LocalDensity.current.fontScale
         val labelSize=if(narrow) 12.5.sp*(1f/scale.coerceAtLeast(1f)) else if(tablet) 15.sp else 14.sp
         Row(Modifier.shadow(18.dp,shape).clip(shape).background(Color(0xFA161619)).border(1.dp,MobileLookRP274.line,shape)
-            .height(if(tablet) 64.dp else 60.dp).padding(horizontal=if(tablet) 7.dp else 6.dp).selectableGroup(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(if(tablet) 6.dp else 2.dp)) {
-            screens.forEach {screen->
-                val on=screen==active
-                val (icon,title)=when(screen) {
-                    Screen.SEARCH->"search" to tr("Buscar","Search")
-                    Screen.LIVE_TV->"live" to tr("En vivo","Live")
-                    Screen.MY_LIST->"library" to tr("Biblioteca","Library")
-                    Screen.FRIENDS->"friends" to tr("Amigos","Friends")
-                    else->"home" to tr("Inicio","Home")
-                }
-                Row((if(on) Modifier.weight(1f,fill=false) else Modifier).height(if(tablet) 50.dp else 48.dp).widthIn(min=if(narrow) 44.dp else if(tablet) 68.dp else 54.dp)
-                    .clip(CircleShape).background(if(on) Color.White else Color.Transparent)
-                    .selectable(selected=on,role=Role.Tab) {select(screen)}.semantics {contentDescription=title}
-                    .padding(horizontal=if(!on) 0.dp else if(narrow) 8.dp else if(tablet) 22.dp else 17.dp),
-                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(if(narrow) 6.dp else 9.dp,Alignment.CenterHorizontally)) {
-                    MobileGlyphRP274(icon,tint=if(on) Color.Black else Color(0xFFD8D8DE),filled=on && screen in setOf(Screen.HOME,Screen.MY_LIST))
-                    if(on) Text(title,color=Color.Black,fontSize=labelSize,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis,
-                        modifier=Modifier.weight(1f,fill=false).clearAndSetSemantics {})
-                }
-            }
+            .height(if(tablet) 64.dp else 60.dp).padding(horizontal=if(tablet) 7.dp else 6.dp).selectableGroup(),verticalAlignment=Alignment.CenterVertically) {
+            MobileDockTabsRP285(screens,active,Modifier,this@BoxWithConstraints.maxWidth-(if(tablet) 14.dp else 12.dp),tablet,narrow,labelSize,select)
         }
     }
 }

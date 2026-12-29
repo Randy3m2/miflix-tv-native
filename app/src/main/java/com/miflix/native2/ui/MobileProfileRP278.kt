@@ -1,6 +1,8 @@
 package com.miflix.native2.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,6 +21,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -67,8 +71,10 @@ internal fun MobileSettingRP278(title:String,icon:String?=null,detail:String?=nu
 
 @Composable
 private fun MobileSwitchRP278(on:Boolean) {
-    Box(Modifier.size(width=46.dp,height=28.dp).clip(CircleShape).background(if(on) Color.White else Color.White.copy(alpha=.2f)).padding(3.dp),contentAlignment=if(on) Alignment.CenterEnd else Alignment.CenterStart) {
-        Box(Modifier.size(22.dp).background(if(on) MobileLookRP274.dark else Color.White,CircleShape))
+    val slide by animateFloatAsState(if(on) 1f else 0f,spring(.72f,520f),label="switch")
+    val share=slide.coerceIn(0f,1f)
+    Box(Modifier.size(width=46.dp,height=28.dp).clip(CircleShape).background(lerp(Color.White.copy(alpha=.2f),Color.White,share)).padding(3.dp),contentAlignment=Alignment.CenterStart) {
+        Box(Modifier.graphicsLayer {translationX=18.dp.toPx()*slide}.size(22.dp).background(lerp(Color.White,MobileLookRP274.dark,share),CircleShape))
     }
 }
 

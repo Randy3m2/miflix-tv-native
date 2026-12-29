@@ -40,6 +40,8 @@ internal fun MobileAppRP133(state:AppState,destination:Screen) {
     val columnRP278=destination in listOf(Screen.PLATFORM_DETAIL,Screen.FRANCHISE,Screen.GENRE_DETAIL,Screen.COLLECTION_DETAIL,Screen.YEAR_DETAIL,Screen.DIRECTOR_DETAIL,Screen.MOVIES,Screen.SERIES,Screen.MULTIVIEW,Screen.PLAYER,Screen.SPLASH)
     CompositionLocalProvider(LocalTextStyle provides textStyleRP274) {
     Box(Modifier.fillMaxSize().themePageRP186(mobile=true)) {
+        // Only the page moves. The bar below keeps its place and carries its marker across.
+        Box(Modifier.fillMaxSize().mobilePageRP285(destination)) {
         if(destination==Screen.HOME) MobileHomeRP133(state) {remoteRP167=true}
         else if(destination==Screen.DETAILS) MobileDetailsRP133(state)
         else if(destination==Screen.SEARCH) MobileSearchRP133(state) {remoteRP167=true}
@@ -74,10 +76,12 @@ internal fun MobileAppRP133(state:AppState,destination:Screen) {
                 }
             }
         }
+        }
+        if(!dockRP274) SideEffect {MobileMotionRP285.dockShown=false}
         if(dockRP274) {
             if(!columnRP278) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(96.dp).background(Brush.verticalGradient(listOf(Color.Transparent,Color.Black.copy(alpha=.85f)))))
             MobileDockRP274(MobileDockPolicyRP274.screens(state.kidsMode,state.easyModeRP79),MobileDockPolicyRP274.active(destination,state.detailsReturnScreen),
-                Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom+WindowInsetsSides.Horizontal)).padding(bottom=10.dp)) {screen->
+                Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom+WindowInsetsSides.Horizontal)).padding(bottom=10.dp).mobileDockEnterRP285()) {screen->
                 if(screen==Screen.HOME) state.mobileHomeEntryRP162++
                 if(screen==Screen.FRIENDS) state.refreshFriendsTab()
                 if(screen==Screen.LIVE_TV) state.normalLiveEntryRP85=true

@@ -54,7 +54,7 @@ jobs:
       - name: Upload preview APK
         uses: actions/upload-artifact@v4
         with:
-          name: BruniO-Mobile-RP287-Integrated-Preview
+          name: BruniO-Mobile-RP288-Integrated-Preview
           path: mobile/build/outputs/apk/debug/mobile-debug.apk
           if-no-files-found: error
       - name: Restore existing release signing key if configured
@@ -82,7 +82,7 @@ jobs:
         if: steps.signing.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: BruniO-Mobile-RP287-Integrated-Signed
+          name: BruniO-Mobile-RP288-Integrated-Signed
           path: BruniO-Mobile.apk
           if-no-files-found: error
       - name: Remove temporary signing key

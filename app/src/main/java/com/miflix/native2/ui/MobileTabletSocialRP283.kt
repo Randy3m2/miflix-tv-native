@@ -2,6 +2,8 @@
 package com.miflix.native2.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
@@ -113,7 +115,7 @@ internal fun MobileTabletSettingsRP283(state:AppState,signIn:Boolean,remote:()->
                 }
             }
             Spacer(Modifier.width(if(width>=340.dp) 36.dp else 12.dp))
-            Box(Modifier.weight(1f).fillMaxHeight().padding(top=if(width>=340.dp) 54.dp else 10.dp)) {CompositionLocalProvider(LocalMobilePaneRP281 provides true) {key(page) {
+            Box(Modifier.weight(1f).fillMaxHeight().padding(top=if(width>=340.dp) 54.dp else 10.dp)) {CompositionLocalProvider(LocalMobilePaneRP281 provides true) {key(page) {Box(Modifier.fillMaxSize().arriveRP285(page,18.dp,first=true)) {
                 when(page) {
                     "playback"->playback()
                     "addons"->MobileAddonsRP278(state,{sheet("torbox")}) {}
@@ -155,7 +157,7 @@ internal fun MobileTabletSettingsRP283(state:AppState,signIn:Boolean,remote:()->
                         MobileNoteRP276("BruniO Mobile · "+BuildConfig.VERSION_NAME,Modifier.padding(horizontal=20.dp,vertical=10.dp))
                     }}
                 }
-            }}}
+            }}}}
         }
     }
 }
@@ -163,8 +165,9 @@ internal fun MobileTabletSettingsRP283(state:AppState,signIn:Boolean,remote:()->
 /** [on] is null for an entry that opens something instead of a page. */
 @Composable
 private fun MobileTabletNavRP283(icon:String,label:String,on:Boolean?,click:()->Unit) {
-    val tint=if(on==true) MobileLookRP274.dark else Color.White
-    Row(Modifier.fillMaxWidth().heightIn(min=52.dp).clip(CircleShape).background(if(on==true) Color.White else Color.Transparent)
+    val tint by animateColorAsState(if(on==true) MobileLookRP274.dark else Color.White,tween(200),label="entry")
+    val fill by animateColorAsState(if(on==true) Color.White else Color.White.copy(alpha=0f),tween(200),label="entry")
+    Row(Modifier.fillMaxWidth().heightIn(min=52.dp).clip(CircleShape).background(fill)
         .then(if(on==null) Modifier.clickable(role=Role.Button,onClick=click) else Modifier.selectable(selected=on,role=Role.Tab,onClick=click)).padding(horizontal=20.dp,vertical=6.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
         MobileGlyphRP274(icon,tint=tint)

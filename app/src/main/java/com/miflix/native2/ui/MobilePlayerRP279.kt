@@ -179,7 +179,7 @@ internal fun MobilePlayerAskRP279(title:String,text:String,close:()->Unit,action
 internal fun MobilePauseRP279(title:String,episode:String,overview:String,clock:String) {
     val tablet=mobileTabletRP280()
     val side=if(tablet) mobileMarginRP280() else 24.dp
-    BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha=.35f),.4f to Color.Black.copy(alpha=.5f),1f to Color.Black.copy(alpha=.88f)))) {
+    BoxWithConstraints(Modifier.fillMaxSize().arriveRP285(Unit,first=true,millis=500).background(Brush.verticalGradient(0f to Color.Black.copy(alpha=.35f),.4f to Color.Black.copy(alpha=.5f),1f to Color.Black.copy(alpha=.88f)))) {
         Column(Modifier.align(Alignment.BottomStart).padding(horizontal=side,vertical=if(tablet) 40.dp else 22.dp).widthIn(max=if(tablet) 760.dp else (maxWidth*.72f).coerceAtLeast(320.dp)),verticalArrangement=Arrangement.spacedBy(4.dp)) {
             Text(tr("Estás viendo","You're watching"),color=MobileLookRP274.soft,fontSize=14.sp)
             Text(title,color=Color.White,fontSize=if(tablet) 52.sp else 30.sp,lineHeight=if(tablet) 57.sp else 35.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.03).em,maxLines=2,overflow=TextOverflow.Ellipsis)
@@ -193,7 +193,7 @@ internal fun MobilePauseRP279(title:String,episode:String,overview:String,clock:
 /** Appears near the end of an episode, above the controls. */
 @Composable
 internal fun MobileNextRP279(next:EpisodeSummary,art:String?,seconds:Long,autoplay:Boolean,modifier:Modifier,play:()->Unit,episodes:()->Unit,dismiss:()->Unit) {
-    Column(modifier.widthIn(max=400.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xF2161619)).border(1.dp,MobileLookRP274.line,RoundedCornerShape(24.dp)).pointerInput(Unit) {detectTapGestures {}}.padding(14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+    Column(modifier.arriveRP285(Unit,28.dp,first=true,millis=360).widthIn(max=400.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xF2161619)).border(1.dp,MobileLookRP274.line,RoundedCornerShape(24.dp)).pointerInput(Unit) {detectTapGestures {}}.padding(14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement=Arrangement.spacedBy(14.dp),verticalAlignment=Alignment.CenterVertically) {
             AsyncImage(next.still ?: art,null,Modifier.width(124.dp).aspectRatio(16f/9f).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha=.06f)),contentScale=ContentScale.Crop)
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {

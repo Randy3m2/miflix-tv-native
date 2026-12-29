@@ -16,9 +16,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -131,8 +133,9 @@ internal fun MobileFieldRP278(value:String,change:(String)->Unit,label:String,mo
 @Composable
 internal fun MobileTallSheetRP278(title:String,close:()->Unit,content:@Composable ColumnScope.()->Unit) {
     Dialog(close,properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)) {
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.6f)).pointerInput(close) {detectTapGestures {close()}},contentAlignment=Alignment.BottomCenter) {
-            Column(Modifier.widthIn(max=560.dp).fillMaxWidth().statusBarsPadding().padding(top=24.dp).fillMaxHeight().clip(RoundedCornerShape(topStart=28.dp,topEnd=28.dp)).background(Color(0xFF161619))
+        val rise=rememberRiseRP285()
+        Box(Modifier.fillMaxSize().drawBehind {drawRect(Color.Black.copy(alpha=.6f*rise.value))}.pointerInput(close) {detectTapGestures {close()}},contentAlignment=Alignment.BottomCenter) {
+            Column(Modifier.widthIn(max=560.dp).fillMaxWidth().statusBarsPadding().padding(top=24.dp).fillMaxHeight().graphicsLayer {translationY=(1f-rise.value)*size.height}.clip(RoundedCornerShape(topStart=28.dp,topEnd=28.dp)).background(Color(0xFF161619))
                 .pointerInput(Unit) {detectTapGestures {}}.navigationBarsPadding().imePadding()) {
                 Row(Modifier.fillMaxWidth().padding(start=20.dp,end=9.dp,top=12.dp,bottom=4.dp),verticalAlignment=Alignment.CenterVertically) {
                     Text(title,color=Color.White,fontSize=20.sp,lineHeight=25.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.02).em,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f).semantics {heading()})

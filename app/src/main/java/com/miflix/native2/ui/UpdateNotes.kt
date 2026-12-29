@@ -628,6 +628,8 @@ internal object UpdateNotes {
             "Choose Load more at the end of the Series or Movies row. Press Right or OK to see the next titles."
     )
     val changes=if(mobileReleaseRP135) listOf(
+        "RP288: Animaciones de navegación, barra flotante, botones, paneles y portadas en teléfonos y tabletas." to
+            "RP288: Motion for navigation, floating bar, buttons, panels and artwork on phones and tablets.",
         "RP287: Instant Play: inicio con fuentes disponibles, precarga limitada y métricas locales de reproducción." to
             "RP287: Instant Play: early playable sources, bounded prebuffering and local startup timing.",
         "RP286: Validación estricta de títulos, años, temporadas, episodios y archivos de TorBox." to

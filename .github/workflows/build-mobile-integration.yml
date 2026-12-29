@@ -1,0 +1,71 @@
+name: Build integrated BruniO Mobile
+on:
+  workflow_dispatch:
+  push:
+    branches: [mobile-integrated-preview]
+permissions:
+  contents: read
+concurrency:
+  group: brunio-mobile-integration
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      MIFLIX_TMDB_TOKEN: ${{ secrets.MIFLIX_TMDB_TOKEN }}
+      MIFLIX_SIGNING_KEYSTORE_BASE64: ${{ secrets.MIFLIX_SIGNING_KEYSTORE_BASE64 }}
+      MIFLIX_SIGNING_STORE_PASSWORD: ${{ secrets.MIFLIX_SIGNING_STORE_PASSWORD }}
+      MIFLIX_SIGNING_KEY_ALIAS: ${{ secrets.MIFLIX_SIGNING_KEY_ALIAS }}
+      MIFLIX_SIGNING_KEY_PASSWORD: ${{ secrets.MIFLIX_SIGNING_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+      - run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - name: Test and build independent preview
+        run: gradle :mobile:testDebugUnitTest :mobile:assembleDebug --stacktrace
+      - name: Upload preview APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: BruniO-Mobile-RP284-Integrated-Preview
+          path: mobile/build/outputs/apk/debug/mobile-debug.apk
+          if-no-files-found: error
+      - name: Restore existing release signing key if configured
+        id: signing
+        run: |
+          python3 - <<'PY'
+          import base64, os, pathlib
+          names=['MIFLIX_SIGNING_KEYSTORE_BASE64','MIFLIX_SIGNING_STORE_PASSWORD','MIFLIX_SIGNING_KEY_ALIAS','MIFLIX_SIGNING_KEY_PASSWORD','MIFLIX_TMDB_TOKEN']
+          ready=all(os.environ.get(name) for name in names)
+          with open(os.environ['GITHUB_OUTPUT'],'a') as out:
+              out.write('ready='+str(ready).lower()+'\n')
+          if ready:
+              path=pathlib.Path(os.environ['RUNNER_TEMP'])/'brunio-signing.p12'
+              path.write_bytes(base64.b64decode(os.environ[names[0]],validate=True))
+              path.chmod(0o600)
+              with open(os.environ['GITHUB_ENV'],'a') as out:
+                  out.write('MIFLIX_SIGNING_KEYSTORE_PATH='+str(path)+'\n')
+          PY
+      - name: Build signed mobile APK
+        if: steps.signing.outputs.ready == 'true'
+        run: |
+          gradle :mobile:testReleaseUnitTest :mobile:assembleRelease --stacktrace
+          python3 scripts/prepare_mobile_update.py mobile/build/outputs/apk/release/mobile-release.apk
+      - name: Upload signed APK without publishing update
+        if: steps.signing.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: BruniO-Mobile-RP284-Integrated-Signed
+          path: BruniO-Mobile.apk
+          if-no-files-found: error
+      - name: Remove temporary signing key
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/brunio-signing.p12"

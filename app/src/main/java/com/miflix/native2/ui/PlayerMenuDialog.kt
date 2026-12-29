@@ -26,7 +26,7 @@ internal fun PlayerMenuDialog(onDismissRequest: () -> Unit,properties: DialogPro
     forceSide: Boolean=false,fullScreen:Boolean=false,content: @Composable () -> Unit) {
     if(LocalMobileBrunioRP133.current) {
         Dialog(onDismissRequest=onDismissRequest,properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)) {
-            Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding().background(Color(0xF0080A0F)).padding(12.dp)) {
+            Box(Modifier.fillMaxSize().background(if(fullScreen) Color(0xF0080A0F) else Color.Black.copy(alpha=.5f)).safeDrawingPadding().imePadding().padding(12.dp),contentAlignment=if(fullScreen) Alignment.TopStart else Alignment.Center) {
                 CompositionLocalProvider(LocalPlayerMenuSide provides false) {content()}
             }
         }

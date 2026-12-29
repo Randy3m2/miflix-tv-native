@@ -183,7 +183,7 @@ internal fun PartyRoomSheet(state: AppState,onCreate: () -> Unit,onRefreshReques
             if(current!=null && (!host || current.item.cloudId!=room.cloudId || current.season!=room.season || current.episode!=room.episode)) item {FocusButton(tr("Ver con la sala","Watch with the party"),primary=true,modifier=Modifier.fillMaxWidth(),onClick=onWatchParty)}
             item {Text("${state.partyMembers.size.coerceAtLeast(1)} "+tr("participantes","members"),color=Muted,fontSize=12.sp)}
             items(state.partyMembers.sortedWith(compareBy<com.miflix.native2.data.SocialPerson> {it.id!=room.hostUserId}.thenBy {it.nickname}),key={it.id}) {member ->
-                Row(Modifier.fillMaxWidth().background(Color(0xFF0A0A10),RoundedCornerShape(28.dp)).padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                Row((if(LocalMobileBrunioRP133.current) Modifier.fillMaxWidth().padding(vertical=6.dp) else Modifier.fillMaxWidth().background(Color(0xFF0A0A10),RoundedCornerShape(28.dp)).padding(12.dp)),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                     ProfileAvatar(Profile(member.id,member.nickname,if(member.id==state.session?.userId) state.activeProfile.avatarValue else member.avatar),Modifier.size(36.dp))
                     Column {
                         Text(member.nickname+if(member.id==state.session?.userId) tr(" (Tú)"," (You)") else "",color=Color.White,fontSize=16.sp)

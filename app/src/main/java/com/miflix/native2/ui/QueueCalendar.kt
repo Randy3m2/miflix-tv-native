@@ -9,6 +9,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.*
@@ -45,6 +47,8 @@ import java.util.TimeZone
 
 @Composable
 fun SkipIntroDialog(progress:Float,onSkip: () -> Unit,close: () -> Unit) {
+    // On a phone a full-screen window here would swallow every other touch during the intro.
+    if(LocalMobileBrunioRP133.current) {SegmentSkipButtonRP191(tr("Saltar introducción","Skip Intro"),progress,onSkip=onSkip);return}
     val first=remember { FocusRequester() }
     Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         val view=LocalView.current
@@ -305,9 +309,25 @@ fun PlayerPartyChatDialog(state: AppState, close: () -> Unit) {
     val closeFocus=remember { FocusRequester() }
     val listState=rememberLazyListState()
     val messages=state.partyMessages.filter { it.kind=="chat" }
+    val mobileRP279=LocalMobileBrunioRP133.current
+    if(mobileRP279) MobileChatRP279(state,draft,{draft=it.take(500)},sending,send={
+        val text=draft.trim()
+        if(text.isNotBlank() && room!=null && !sending && state.watchParty?.roomCode==room) {
+            sending=true
+            state.launch {
+                try {
+                    state.error=null
+                    state.sendPartyEvent("chat",text)
+                    if(state.error==null) draft=""
+                } finally { sending=false }
+            }
+        }
+    },qr={showQr=true},close=close)
+    else {
     LaunchedEffect(Unit) { withFrameNanos { };runCatching { closeFocus.requestFocus() } }
     LaunchedEffect(messages.lastOrNull()?.id) { if(messages.isNotEmpty()) listState.scrollToItem(messages.lastIndex) }
-    PlayerMenuDialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
+    }
+    if(!mobileRP279) PlayerMenuDialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Column(Modifier.width(850.dp).heightIn(max=570.dp).background(Panel,RoundedCornerShape(22.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                 Text("${tr("Chat de la sala","Party chat")} · ${room.orEmpty()}",color=Color.White,fontSize=26.sp,modifier=Modifier.weight(1f))
@@ -348,7 +368,14 @@ fun PlayerPartyChatDialog(state: AppState, close: () -> Unit) {
             state.error?.let { Text(it,color=Color.White,fontSize=13.sp,maxLines=2) }
         }
     }
-    if(showQr && room!=null) PlayerMenuDialog(onDismissRequest={ showQr=false },properties=DialogProperties(usePlatformDefaultWidth=false)) {
+    if(showQr && room!=null && mobileRP279) MobilePanelRP279("Chat · "+MobileSocialFormatRP278.room(room),{showQr=false}) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=20.dp).padding(bottom=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+            QrCode("https://randy3m2.github.io/miflix-tv-native/party/?room=$room",190.dp)
+            MobileNoteRP276(tr("Escanea para usar el chat desde otro celular.","Scan to chat from another phone."))
+            MobilePillRP274(tr("Volver al chat","Back to chat"),Modifier.fillMaxWidth()) {showQr=false}
+        }
+    }
+    if(showQr && room!=null && !mobileRP279) PlayerMenuDialog(onDismissRequest={ showQr=false },properties=DialogProperties(usePlatformDefaultWidth=false)) {
         val qrClose=remember { FocusRequester() }
         LaunchedEffect(Unit) { withFrameNanos { };runCatching { qrClose.requestFocus() } }
         Column(Modifier.width(440.dp).background(Panel,RoundedCornerShape(20.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(16.dp),horizontalAlignment=Alignment.CenterHorizontally) {

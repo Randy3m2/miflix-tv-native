@@ -44,6 +44,25 @@ internal fun LiveSportsLinksRP44(state:AppState,channel:LiveChannel,close:()->Un
         finally {loading=false}
     }
     LaunchedEffect(loading,rows) {if(!loading && rows.isNotEmpty()) {withFrameNanos {};runCatching {first.requestFocus()}}}
+    if(LocalMobileBrunioRP133.current) {
+        MobilePanelRP279(tr("Cambiar fuente","Change source"),close) {
+            MobileNoteRP276(channel.name,Modifier.padding(horizontal=20.dp))
+            LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(bottom=14.dp)) {
+                if(loading) item {MobileNoteRP276(tr("Cargando enlaces…","Loading links…"),Modifier.padding(horizontal=20.dp))}
+                else if(rows.isEmpty()) item {Column(Modifier.padding(horizontal=20.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    MobileNoteRP276(if(failed) tr("No se pudieron obtener los enlaces.","Could not load links.") else tr("No hay enlaces disponibles.","No links available."))
+                    MobilePillRP274(tr("Reintentar","Retry"),icon="refresh",primary=false) {retry++}
+                }}
+                itemsIndexed(rows) {index,stream->
+                    if(index>0) MobileLineRP277(Modifier.padding(horizontal=20.dp))
+                    MobileSourceRP279(stream,state.playerRequest?.takeIf {it.liveChannelId==channel.id}?.stream?.url==stream.url,null) {
+                        if(originalOwner==(state.session?.userId to state.activeProfile.id) && state.partyRole!=PartyRole.GUEST) select(stream)
+                    }
+                }
+            }
+        }
+        return
+    }
     PlayerMenuDialog(onDismissRequest=close,fullScreen=true) {
         BoxWithConstraints(Modifier.fillMaxSize().consumeOpeningPress()) {
             Column(Modifier.align(Alignment.CenterEnd).fillMaxWidth(if(maxWidth<700.dp) .78f else .43f).fillMaxHeight(.9f)

@@ -270,7 +270,7 @@ private fun MiFlixNativeAppImplRP150(initialPartyCode: String? = null,initialCon
         state.playerRequest?.takeIf { state.screen==Screen.PLAYER || state.miniPlayer }?.let { req ->
             key(req.playbackId) {
                 Box(if(state.miniPlayer && state.screen!=Screen.PLAYER) Modifier.align(Alignment.BottomEnd).padding(20.dp).width(320.dp).height(220.dp) else Modifier.fillMaxSize()) {
-                    CompositionLocalProvider(LocalPlayerMenuSide provides true) {
+                    CompositionLocalProvider(LocalPlayerMenuSide provides true,androidx.tv.material3.LocalTextStyle provides (if(mobileRP133) androidx.tv.material3.LocalTextStyle.current.copy(fontFamily=rememberMobileFontRP274()) else androidx.tv.material3.LocalTextStyle.current)) {
                     Box(Modifier.fillMaxSize().then(if(mobileRP133) Modifier.safeDrawingPadding() else Modifier)) {
 
                     TvFocusScopeRP163(enabled=!mobileRP133) {

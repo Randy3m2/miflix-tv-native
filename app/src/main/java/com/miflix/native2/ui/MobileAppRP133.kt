@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 package com.miflix.native2.ui
 
 import androidx.activity.compose.BackHandler
@@ -10,126 +11,85 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectTapGestures
-import kotlinx.coroutines.*
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
+import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.Text
-import com.miflix.native2.R
-import com.miflix.native2.data.FavoriteSyncRP164
-import com.miflix.native2.data.MyListPageRP261
 
 @Composable
 internal fun MobileAppRP133(state:AppState,destination:Screen) {
     var remoteRP167 by remember {mutableStateOf(false)}
     if(remoteRP167) MobileRemoteSheetRP167 {remoteRP167=false}
     val primary=listOf(Screen.HOME,Screen.SEARCH,Screen.LIVE_TV,Screen.FRIENDS,Screen.MY_LIST,Screen.DOWNLOADS)
-    val active=when(destination) {
-        Screen.DETAILS->state.detailsReturnScreen.name
-        Screen.WATCH_PARTY->Screen.FRIENDS.name
-        Screen.PLATFORM_DETAIL,Screen.FRANCHISE,Screen.GENRE_DETAIL,Screen.COLLECTION_DETAIL,Screen.MOVIES,Screen.SERIES->Screen.HOME.name
-        else->destination.name
-    }
     BackHandler(destination !in listOf(Screen.HOME,Screen.PLAYER,Screen.MULTIVIEW)) {
         state.screen=when(destination) {
             Screen.DETAILS -> state.detailsReturnScreen
             Screen.PLATFORM_DETAIL -> state.platformReturnScreen
+            Screen.GENRE_DETAIL -> genreReturnRP276(state)
             else -> Screen.HOME
         }
     }
-    Column(Modifier.fillMaxSize().themePageRP186(mobile=true).safeDrawingPadding()) {
-        if(destination !in listOf(Screen.DETAILS,Screen.PLAYER,Screen.MULTIVIEW)) Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-            if(destination !in primary) MobileIconButtonRP133("back",tr("Volver","Back")) {state.screen=if(destination==Screen.PLATFORM_DETAIL) state.platformReturnScreen else Screen.HOME}
-            val latestState by rememberUpdatedState(state)
-            Image(painterResource(R.drawable.brunio_icon),if(state.easyModeRP79) tr("Mantén 15 segundos para salir del modo fácil","Hold 15 seconds to exit Easy mode") else "BruniO",Modifier.size(46.dp).pointerInput(state.easyModeRP79) {
-                detectTapGestures(onPress={
-                    coroutineScope {
-                        val timer=launch {delay(15_000);if(latestState.easyModeRP79) latestState.launch {latestState.setEasyModeRP79(false)}}
-                        try {tryAwaitRelease()} finally {timer.cancel()}
-                    }
-                })
-            })
-            Text("BruniO",color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,modifier=Modifier.weight(1f))
-            if(!state.kidsMode && !state.easyModeRP79) MobileIconButtonRP133("remote",tr("Control remoto TV","TV remote")) {remoteRP167=true}
-            Box(Modifier.size(34.dp).clickable(enabled=!state.easyModeRP79) {state.screen=Screen.PROFILES}) {ProfileAvatar(state.activeProfile,Modifier.fillMaxSize())}
-            if(!state.kidsMode && !state.easyModeRP79) MobileIconButtonRP133("bell",tr("Notificaciones","Notifications")) {state.screen=Screen.NOTIFICATIONS}
-            if(!state.kidsMode && !state.easyModeRP79) MobileIconButtonRP133("gear",tr("Ajustes","Settings")) {state.screen=Screen.SETTINGS}
-        }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            when(destination) {
-                Screen.CALENDAR->MobileCalendarRP133(state)
-                Screen.HOME->MobileHomeRP133(state)
-                Screen.SEARCH->MobileSearchRP133(state)
-                Screen.DETAILS->MobileDetailsRP133(state)
-                Screen.LIVE_TV,Screen.LIDOM->MobileLiveRP133(state,initial=if(destination==Screen.LIDOM) "LIDOM" else "TV")
-                Screen.FRIENDS,Screen.WATCH_PARTY->MobileFriendsRP133(state)
-                Screen.DOWNLOADS->MobileDownloadsScreenRP134(state)
-                Screen.SETTINGS->MobileSettingsRP133(state)
-                Screen.PROFILES->MobileProfilesRP133(state)
-                Screen.NOTIFICATIONS->MobileNotificationsRP133(state)
-                Screen.MY_LIST->MobileMyListRP133(state)
-                Screen.PLATFORM_DETAIL->MobilePlatformRP133(state)
-                Screen.FRANCHISE->MobileFranchiseRP133(state)
-                Screen.GENRE_DETAIL->MobileCatalogGridRP133(state,state.genreTitle,state.genreItems) {state.launch {state.loadMoreGenre()}}
-                Screen.COLLECTION_DETAIL->MobileCatalogGridRP133(state,state.collectionTitle,state.collectionItems)
-                Screen.YEAR_DETAIL->MobileCatalogGridRP133(state,state.yearTitle,state.yearItems)
-                Screen.DIRECTOR_DETAIL->MobileCatalogGridRP133(state,state.directorTitle,state.directorItems)
-                Screen.MOVIES->MobileCatalogGridRP133(state,tr("Películas","Movies"),state.movies)
-                Screen.SERIES->MobileCatalogGridRP133(state,tr("Series","Series"),state.series)
-                Screen.MULTIVIEW->MobileMultiViewRP133(state)
-                Screen.PLAYER->Unit
-                Screen.SPLASH->BruniOSplashScreen()
-                else->MobileSettingsRP133(state)
+    var collectionsRP276 by rememberSaveable {mutableStateOf(false)}
+    val textStyleRP274=LocalTextStyle.current.copy(fontFamily=rememberMobileFontRP274())
+    val chromeRP274=destination !in listOf(Screen.PLAYER,Screen.MULTIVIEW)
+    // The keyboard needs the room: the floating bar returns when it closes.
+    val dockRP274=chromeRP274 && !WindowInsets.isImeVisible
+    // Catalog pages keep the classic column; every other page draws edge to edge with its own header.
+    val columnRP278=destination in listOf(Screen.PLATFORM_DETAIL,Screen.FRANCHISE,Screen.GENRE_DETAIL,Screen.COLLECTION_DETAIL,Screen.YEAR_DETAIL,Screen.DIRECTOR_DETAIL,Screen.MOVIES,Screen.SERIES,Screen.MULTIVIEW,Screen.PLAYER,Screen.SPLASH)
+    CompositionLocalProvider(LocalTextStyle provides textStyleRP274) {
+    Box(Modifier.fillMaxSize().themePageRP186(mobile=true)) {
+        if(destination==Screen.HOME) MobileHomeRP133(state) {remoteRP167=true}
+        else if(destination==Screen.DETAILS) MobileDetailsRP133(state)
+        else if(destination==Screen.SEARCH) MobileSearchRP133(state) {remoteRP167=true}
+        else if(destination==Screen.MY_LIST || destination==Screen.DOWNLOADS) MobileLibraryRP276(state,destination,collectionsRP276,{collectionsRP276=it}) {remoteRP167=true}
+        else if(destination==Screen.LIVE_TV || destination==Screen.LIDOM) MobileLiveRP133(state,initial=if(destination==Screen.LIDOM) "LIDOM" else "TV",
+            back=if(destination==Screen.LIDOM) ({state.screen=Screen.HOME}) else null) {remoteRP167=true}
+        else if(destination==Screen.FRIENDS || destination==Screen.WATCH_PARTY) MobileFriendsRP133(state) {remoteRP167=true}
+        else if(destination==Screen.CALENDAR) MobileCalendarRP133(state)
+        else if(destination==Screen.PROFILES) MobileProfilesRP133(state)
+        else if(destination==Screen.NOTIFICATIONS) MobileNotificationsRP133(state)
+        else if(!columnRP278) MobileSettingsRP133(state) {remoteRP167=true}
+        else Column(Modifier.fillMaxSize().safeDrawingPadding().padding(bottom=if(dockRP274) MobileLookRP274.dockSpace else 0.dp)) {
+            if(chromeRP274) {
+                MobileTopBarRP274(state,back=if(destination in primary) null else ({state.screen=when(destination) {Screen.PLATFORM_DETAIL->state.platformReturnScreen;Screen.GENRE_DETAIL->genreReturnRP276(state);else->Screen.HOME}})) {remoteRP167=true}
             }
-        }
-        if(destination !in listOf(Screen.PLAYER,Screen.MULTIVIEW)) Row(Modifier.fillMaxWidth().background(if(ThemeRuntimeRP177.id.isBlank()) Color(0xF00C0E14) else MobilePanelRP133.copy(alpha=.95f)).padding(vertical=5.dp),horizontalArrangement=Arrangement.SpaceEvenly) {
-            val tabs=listOf(Triple(Screen.HOME,"home",tr("Inicio","Home")),Triple(Screen.SEARCH,"search",tr("Buscar","Search")),Triple(Screen.LIVE_TV,"live",tr("En vivo","Live")),Triple(Screen.FRIENDS,"friends",tr("Amigos","Friends")),Triple(Screen.MY_LIST,"list",tr("Mi lista","My list")),Triple(Screen.DOWNLOADS,"download",tr("Descargas","Downloads")))
-            tabs.filter {(!state.kidsMode || it.first !in listOf(Screen.LIVE_TV,Screen.FRIENDS,Screen.DOWNLOADS)) && (!state.easyModeRP79 || it.first!=Screen.FRIENDS)}.forEach {(screen,icon,title)->
-                val selected=active==screen.name
-                Column(Modifier.weight(1f).heightIn(min=52.dp).clickable {
-                    if(screen==Screen.HOME) state.mobileHomeEntryRP162++
-                    if(screen==Screen.FRIENDS) state.refreshFriendsTab()
-                    if(screen==Screen.LIVE_TV) state.normalLiveEntryRP85=true
-                    state.screen=screen
-                }.padding(vertical=6.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                    MobileIconRP133(icon,tint=if(selected) MobileTintRP133 else Muted)
-                    Text(title,color=if(selected) MobileTintRP133 else Muted,fontSize=10.sp,maxLines=1)
+            // Catalog pages keep 16 dp at their sides; a tablet adds what is missing to reach its margin.
+            val gutter=if(chromeRP274 && mobileTabletRP280()) mobileMarginRP280()-16.dp else 0.dp
+            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal=gutter)) {
+                when(destination) {
+                    Screen.PLATFORM_DETAIL->MobilePlatformRP133(state)
+                    Screen.FRANCHISE->MobileFranchiseRP133(state)
+                    Screen.GENRE_DETAIL->MobileCatalogGridRP133(state,state.genreTitle,state.genreItems) {state.launch {state.loadMoreGenre()}}
+                    Screen.COLLECTION_DETAIL->MobileCatalogGridRP133(state,state.collectionTitle,state.collectionItems)
+                    Screen.YEAR_DETAIL->MobileCatalogGridRP133(state,state.yearTitle,state.yearItems)
+                    Screen.DIRECTOR_DETAIL->MobileCatalogGridRP133(state,state.directorTitle,state.directorItems)
+                    Screen.MOVIES->MobileCatalogGridRP133(state,tr("Películas","Movies"),state.movies)
+                    Screen.SERIES->MobileCatalogGridRP133(state,tr("Series","Series"),state.series)
+                    Screen.MULTIVIEW->MobileMultiViewRP133(state)
+                    Screen.PLAYER->Unit
+                    Screen.SPLASH->BruniOSplashScreen()
+                    else->Unit // Drawn edge to edge above.
                 }
             }
         }
+        if(dockRP274) {
+            if(!columnRP278) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(96.dp).background(Brush.verticalGradient(listOf(Color.Transparent,Color.Black.copy(alpha=.85f)))))
+            MobileDockRP274(MobileDockPolicyRP274.screens(state.kidsMode,state.easyModeRP79),MobileDockPolicyRP274.active(destination,state.detailsReturnScreen),
+                Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom+WindowInsetsSides.Horizontal)).padding(bottom=10.dp)) {screen->
+                if(screen==Screen.HOME) state.mobileHomeEntryRP162++
+                if(screen==Screen.FRIENDS) state.refreshFriendsTab()
+                if(screen==Screen.LIVE_TV) state.normalLiveEntryRP85=true
+                state.screen=screen
+            }
+        }
+    }
     }
 }
 
-@Composable
-private fun MobileMyListRP133(state:AppState) {
-    val owner=state.myListKey
-    val context=androidx.compose.ui.platform.LocalContext.current
-    var showCollectionsRP204 by remember {mutableStateOf(false)}
-    if(showCollectionsRP204) MobileCollectionsRP204(state) {showCollectionsRP204=false}
-    val permission=androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {state.configureReleaseAlertsRP164()}
-    var limit by rememberSaveable(owner) {mutableIntStateOf(FavoriteSyncRP164.PAGE)}
-    var retry by remember(owner) {mutableIntStateOf(0)}
-    val ids=state.favorites.filter(FavoriteSyncRP164::valid).distinct()
-    val page=MyListPageRP261.grid(ids,limit)
-    LaunchedEffect(owner,page.ids,retry) {state.loadMyListPage(owner,page.ids)}
-    val cached=state.myListRows(owner).associateBy {it.cloudId}
-    val rows=page.ids.mapNotNull {cached[it]}
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            MobileButtonRP133(tr("Actualizar","Refresh"),"refresh",Modifier.weight(1f)) {state.launch {state.refreshFavoritesRP164();retry++}}
-            MobileButtonRP133("Trakt","list",Modifier.weight(1f)) {state.launch {state.traktImport();state.refreshFavoritesRP164()}}
-            MobileButtonRP133(tr("Colecciones","Collections"),"list",Modifier.weight(1f)) {showCollectionsRP204=true}
-            if(!com.miflix.native2.data.ReleaseAlertsRP164.allowed(context)) MobileButtonRP133(tr("Activar avisos","Enable alerts"),"bell",Modifier.weight(1f)) {if(android.os.Build.VERSION.SDK_INT>=33) permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)}
-        }
-        if(state.favoritesSyncMessageRP164.isNotBlank()) Text(state.favoritesSyncMessageRP164,color=Muted,modifier=Modifier.padding(horizontal=16.dp))
-        if(state.myListMessage.isNotBlank()) Text(state.myListMessage,color=Muted,modifier=Modifier.padding(horizontal=16.dp))
-        Box(Modifier.weight(1f)) {MobileCatalogGridRP133(state,tr("Mi lista","My list"),rows,
-            more=if(page.moreGrid && !state.myListLoading) ({limit+=FavoriteSyncRP164.PAGE}) else null)}
-    }
-}
+/** Genres open from Buscar on phones; the TV catalog pages do not exist here. */
+private fun genreReturnRP276(state:AppState)=state.genreReturnScreen.takeIf {it==Screen.SEARCH} ?: Screen.HOME
 
 @Composable
 private fun MobilePlatformRP133(state:AppState) {

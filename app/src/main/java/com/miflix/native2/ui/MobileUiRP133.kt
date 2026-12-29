@@ -20,8 +20,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.miflix.native2.model.MediaSummary
@@ -110,18 +108,8 @@ internal fun MobileFieldRP133(value:String,change:(String)->Unit,label:String,pa
 
 @Composable
 internal fun MobileSheetRP133(title:String,close:()->Unit,content:@Composable ColumnScope.()->Unit) {
-    Dialog(close,properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)) {
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.65f)).clickable(onClick=close),contentAlignment=Alignment.BottomCenter) {
-            Column(Modifier.fillMaxWidth().fillMaxHeight(.92f).navigationBarsPadding().imePadding()
-                .clip(RoundedCornerShape(topStart=24.dp,topEnd=24.dp)).background(MobileBgRP133)
-                .clickable {}.padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                    Text(title,color=Color.White,fontSize=21.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
-                    MobileIconButtonRP133("close",tr("Cerrar","Close"),click=close)
-                }
-                content()
-            }
-        }
+    MobilePanelRP279(title,close) {
+        Column(Modifier.weight(1f).fillMaxWidth().padding(start=20.dp,end=20.dp,top=4.dp,bottom=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp),content=content)
     }
 }
 
@@ -140,13 +128,5 @@ internal fun MobilePosterRP133(state:AppState,item:MediaSummary,modifier:Modifie
             rank?.let {Text(it.toString(),color=Color.White,fontSize=39.sp,fontWeight=FontWeight.Black,modifier=Modifier.align(Alignment.BottomStart).background(Color.Black.copy(alpha=.4f)).padding(horizontal=5.dp))}
         }
         Text(item.title,color=Color.White,fontSize=12.sp,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(top=5.dp))
-    }
-}
-
-@Composable
-internal fun MobileDetailActionRP140(icon:String,label:String,selected:Boolean=false,click:()->Unit) {
-    Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(5.dp)) {
-        MobileIconButtonRP133(icon,label,selected=selected,click=click)
-        Text(label,color=Color.White,fontSize=11.sp,maxLines=1)
     }
 }

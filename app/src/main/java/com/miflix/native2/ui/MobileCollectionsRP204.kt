@@ -13,15 +13,15 @@ import com.miflix.native2.model.MediaSummary
 
 /** RP204: same per-profile custom collections on mobile and TV, including manual order. */
 @Composable
-internal fun MobileCollectionsRP204(state:AppState,adding:MediaSummary?=null,close:()->Unit) {
+internal fun MobileCollectionsRP204(state:AppState,adding:MediaSummary?=null,initial:String?=null,close:()->Unit) {
     val owner=state.localExtrasScope()
     val extras=state.localExtras
-    var selected by remember(owner) {mutableStateOf<String?>(null)}
+    var selected by remember(owner) {mutableStateOf(initial)}
     var newName by remember(owner) {mutableStateOf("")}
-    var rename by remember(owner,selected) {mutableStateOf("")}
     var message by remember(owner) {mutableStateOf("")}
     val rows=extras.lists(owner)
     val current=rows.firstOrNull {it.optString("id")==selected}
+    var rename by remember(owner,selected) {mutableStateOf(current?.optString("name").orEmpty())}
     val currentItems=current?.let {extras.listItems(it)}.orEmpty()
     MobileSheetRP133(
         if(adding!=null) tr("Guardar en colección","Save to collection")
@@ -53,7 +53,7 @@ internal fun MobileCollectionsRP204(state:AppState,adding:MediaSummary?=null,clo
                                 runCatching {extras.add(owner,id,adding)}
                                     .onSuccess {message=tr("Título guardado","Title saved")}
                                     .onFailure {message=it.message.orEmpty()}
-                            } else {selected=id;rename=row.optString("name");message=""}
+                            } else {selected=id;message=""}
                         }
                         Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                             MobileButtonRP133(tr("↑ Subir","↑ Up"),"chevron",Modifier.weight(1f),enabled=index>0) {extras.moveList(owner,id,-1)}

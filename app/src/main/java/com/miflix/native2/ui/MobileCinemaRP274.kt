@@ -244,6 +244,13 @@ internal fun MobileTopBarRP274(state:AppState,back:(()->Unit)?=null,title:String
         if(title==null || state.easyModeRP79) MobileLogoRP274(state)
         if(title!=null) Text(title,color=Color.White,fontSize=30.sp,lineHeight=36.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.03).em,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f).padding(horizontal=6.dp).semantics {heading()})
         else Spacer(Modifier.weight(1f))
+        MobileTopActionsRP274(state,remote)
+    }
+}
+
+@Composable
+internal fun MobileTopActionsRP274(state:AppState,remote:()->Unit) {
+    Row(verticalAlignment=Alignment.CenterVertically) {
         if(!state.kidsMode && !state.easyModeRP79) {
             MobileGlyphButtonRP274("remote",tr("Control remoto TV","TV remote"),click=remote)
             MobileGlyphButtonRP274("bell",tr("Notificaciones","Notifications")) {state.screen=Screen.NOTIFICATIONS}
@@ -264,12 +271,13 @@ internal fun MobileTopBarRP274(state:AppState,back:(()->Unit)?=null,title:String
 internal fun MobileDockRP274(screens:List<Screen>,active:Screen?,modifier:Modifier=Modifier,select:(Screen)->Unit) {
     BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal=4.dp),contentAlignment=Alignment.Center) {
         val narrow=maxWidth<352.dp
-        val shape=RoundedCornerShape(30.dp)
+        val tablet=mobileTabletRP280() && maxWidth>=560.dp
+        val shape=CircleShape
         // Five tabs share a narrow phone: very large system text would cut the active name.
         val scale=LocalDensity.current.fontScale
-        val labelSize=if(narrow) 12.5.sp*(1f/scale.coerceAtLeast(1f)) else 14.sp
+        val labelSize=if(narrow) 12.5.sp*(1f/scale.coerceAtLeast(1f)) else if(tablet) 15.sp else 14.sp
         Row(Modifier.shadow(18.dp,shape).clip(shape).background(Color(0xFA161619)).border(1.dp,MobileLookRP274.line,shape)
-            .height(60.dp).padding(horizontal=6.dp).selectableGroup(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)) {
+            .height(if(tablet) 64.dp else 60.dp).padding(horizontal=if(tablet) 7.dp else 6.dp).selectableGroup(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(if(tablet) 6.dp else 2.dp)) {
             screens.forEach {screen->
                 val on=screen==active
                 val (icon,title)=when(screen) {
@@ -279,10 +287,10 @@ internal fun MobileDockRP274(screens:List<Screen>,active:Screen?,modifier:Modifi
                     Screen.FRIENDS->"friends" to tr("Amigos","Friends")
                     else->"home" to tr("Inicio","Home")
                 }
-                Row((if(on) Modifier.weight(1f,fill=false) else Modifier).height(48.dp).widthIn(min=if(narrow) 44.dp else 54.dp)
+                Row((if(on) Modifier.weight(1f,fill=false) else Modifier).height(if(tablet) 50.dp else 48.dp).widthIn(min=if(narrow) 44.dp else if(tablet) 68.dp else 54.dp)
                     .clip(CircleShape).background(if(on) Color.White else Color.Transparent)
                     .selectable(selected=on,role=Role.Tab) {select(screen)}.semantics {contentDescription=title}
-                    .padding(horizontal=if(!on) 0.dp else if(narrow) 8.dp else 17.dp),
+                    .padding(horizontal=if(!on) 0.dp else if(narrow) 8.dp else if(tablet) 22.dp else 17.dp),
                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(if(narrow) 6.dp else 9.dp,Alignment.CenterHorizontally)) {
                     MobileGlyphRP274(icon,tint=if(on) Color.Black else Color(0xFFD8D8DE),filled=on && screen in setOf(Screen.HOME,Screen.MY_LIST))
                     if(on) Text(title,color=Color.Black,fontSize=labelSize,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis,

@@ -148,31 +148,34 @@ internal fun MobileHomeRP133(state:AppState,remote:()->Unit) {
     val franchiseSlot=minOf(2,feed.rows.size)
     val platformSlot=minOf(3,feed.rows.size)
     val systemBottom=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val tabletRP280=mobileTabletRP280()
+    val marginRP280=mobileMarginRP280()
+    val listRP280=rememberLazyListState()
     Box(Modifier.fillMaxSize()) {
         MobileAmbientRP274(hero?.poster ?: hero?.backdrop)
-        LazyColumn(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+        LazyColumn(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),state=listRP280,
             verticalArrangement=Arrangement.spacedBy(40.dp),contentPadding=PaddingValues(bottom=systemBottom+MobileLookRP274.dockSpace+24.dp)) {
             // Always the first item, even while empty: late metadata cannot anchor the list below it.
-            item("hero") {MobileHeroRP274(state,hero,filter,{filter=it},if(featuresRP274) ({showHomeStudioRP205=true}) else null,remote)}
+            item("hero") {MobileHeroRP274(state,hero,filter,{filter=it},if(featuresRP274) ({showHomeStudioRP205=true}) else null,listRP280,remote)}
             if(continueRows.isNotEmpty()) item("continue") {
                 MobileShelfRP274(state,tr("Seguir viendo","Continue Watching"),continueRows,continuing=true,
                     loadMore=if(state.canLoadMoreContinue) {{state.launch {state.loadMoreContinue()}}} else null,
                     loadingMore=state.continueLoadingMore)
             } else if("continue" !in hidden && !state.continueHomeReadyRP129 && !kids) item("continue") {
-                Text(tr("Preparando Seguir viendo…","Loading Continue Watching…"),color=MobileLookRP274.soft,fontSize=14.sp,modifier=Modifier.padding(horizontal=20.dp))
+                Text(tr("Preparando Seguir viendo…","Loading Continue Watching…"),color=MobileLookRP274.soft,fontSize=14.sp,modifier=Modifier.padding(horizontal=marginRP280))
             }
-            if(playing.isNotEmpty()) item("now-playing-rp162") {MobileNowPlayingRowRP162(state,playing)}
+            if(playing.isNotEmpty()) item("now-playing-rp162") {Box(Modifier.padding(start=if(tabletRP280) marginRP280-16.dp else 0.dp)) {MobileNowPlayingRowRP162(state,playing)}}
             fun features(slot:Int) {
                 if(featuresRP274 && slot==franchiseSlot) item("franchises") {MobileFranchisesRP274(state)}
                 if(featuresRP274 && slot==platformSlot) item("platforms") {MobilePlatformsRP274(state)}
             }
             feed.rows.forEachIndexed {index,(key,title,items)->
                 features(index)
-                if(key=="live_favorites") item(key) {LiveFavoritesHomeRP205(state,mobile=true)}
+                if(key=="live_favorites") item(key) {Box(Modifier.padding(start=if(tabletRP280) marginRP280-16.dp else 0.dp)) {LiveFavoritesHomeRP205(state,mobile=true)}}
                 else item(key) {MobileShelfRP274(state,title,items,topTen=key=="ranked_movies" || key=="best_series")}
             }
             features(feed.rows.size)
-            if(feed.hasMore) item("more") {MobilePillRP274(tr("Cargar más","Load more"),Modifier.padding(horizontal=20.dp).fillMaxWidth(),"plus",primary=false) {more+=5}}
+            if(feed.hasMore) item("more") {MobilePillRP274(tr("Cargar más","Load more"),if(tabletRP280) Modifier.fillMaxWidth().wrapContentWidth().widthIn(min=280.dp) else Modifier.padding(horizontal=20.dp).fillMaxWidth(),"plus",primary=false) {more+=5}}
         }
     }
 }

@@ -3,6 +3,7 @@ package com.miflix.native2.ui
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -91,12 +92,15 @@ internal fun MobileAmbientRP274(artwork:String?) {
 }
 
 @Composable
-internal fun MobileHeadingRP274(title:String) {
-    Text(title,color=Color.White,fontSize=20.sp,lineHeight=25.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.02).em,modifier=Modifier.padding(horizontal=20.dp))
+internal fun MobileHeadingRP274(title:String,margin:Dp=20.dp) {
+    // Tablet pages pass their own margin and get the larger size.
+    val large=margin!=20.dp
+    Text(title,color=Color.White,fontSize=if(large) 22.sp else 20.sp,lineHeight=if(large) 28.sp else 25.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.02).em,modifier=Modifier.padding(horizontal=margin))
 }
 
 @Composable
-internal fun MobileHeroRP274(state:AppState,hero:MediaSummary?,filter:String,choose:(String)->Unit,customize:(()->Unit)?,remote:()->Unit) {
+internal fun MobileHeroRP274(state:AppState,hero:MediaSummary?,filter:String,choose:(String)->Unit,customize:(()->Unit)?,list:LazyListState,remote:()->Unit) {
+    if(mobileTabletRP280()) {MobileTabletHeroRP280(state,hero,filter,choose,customize,list,remote);return}
     val context=LocalContext.current
     val screenHeight=LocalConfiguration.current.screenHeightDp.dp
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -167,7 +171,7 @@ internal fun MobileProgressRP274(percent:Double,modifier:Modifier=Modifier) {
 }
 
 @Composable
-private fun MobileContinueCardRP274(state:AppState,item:MediaSummary) {
+private fun MobileContinueCardRP274(state:AppState,item:MediaSummary,width:Dp=304.dp) {
     val shape=RoundedCornerShape(14.dp)
     val progress=state.progress[item.cloudId]
     val left=MobileHomeFormatRP274.minutesLeft(progress)
@@ -175,7 +179,7 @@ private fun MobileContinueCardRP274(state:AppState,item:MediaSummary) {
         if(item.type=="series" && progress!=null && progress.season>0 && progress.episode>0) tr("T","S")+progress.season+" E"+progress.episode else null,
         left?.let {"$it min"},
     ).joinToString(" · ")
-    Box(Modifier.width(304.dp).aspectRatio(16f/9f).clip(shape).background(MobilePanelRP133)
+    Box(Modifier.width(width).aspectRatio(16f/9f).clip(shape).background(MobilePanelRP133)
         .combinedClickable(onClick={state.launch {state.open(item)}},onLongClick={state.titleActions(item,true)})) {
         LoadingArtworkRP58(item.backdrop ?: item.poster,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.62f).background(Brush.verticalGradient(0f to Color.Transparent,.38f to Color.Black.copy(alpha=.29f),.72f to Color.Black.copy(alpha=.64f),1f to Color.Black.copy(alpha=.86f))))
@@ -197,6 +201,8 @@ internal fun MobileShelfRP274(state:AppState,title:String,rows:List<MediaSummary
     val visible=if(topTen) rows.take(10) else rows
     val rail=rememberLazyListState()
     val context=LocalContext.current
+    val tablet=mobileTabletRP280()
+    val margin=mobileMarginRP280()
     // Same two-image look-ahead as the previous rail.
     LaunchedEffect(rail,visible) {
         snapshotFlow {rail.layoutInfo.visibleItemsInfo.lastOrNull()?.index?.takeUnless {rail.isScrollInProgress}}.collect {index->
@@ -204,11 +210,12 @@ internal fun MobileShelfRP274(state:AppState,title:String,rows:List<MediaSummary
         }
     }
     Column(verticalArrangement=Arrangement.spacedBy(14.dp)) {
-        MobileHeadingRP274(title)
-        LazyRow(state=rail,contentPadding=PaddingValues(horizontal=20.dp),horizontalArrangement=Arrangement.spacedBy(if(continuing || topTen) 12.dp else 10.dp),verticalAlignment=Alignment.CenterVertically) {
+        MobileHeadingRP274(title,margin)
+        LazyRow(state=rail,contentPadding=PaddingValues(horizontal=margin),horizontalArrangement=Arrangement.spacedBy(if(continuing || topTen) 12.dp else 10.dp),verticalAlignment=Alignment.CenterVertically) {
             itemsIndexed(visible,key={_,item->item.cloudId}) {index,item->
-                if(continuing) MobileContinueCardRP274(state,item)
-                else MobilePosterRP274(state,item,Modifier.width(if(topTen) 164.dp else 140.dp),if(topTen) index+1 else null)
+                // Larger system text widens the tablet cards, so the names stay whole.
+                if(continuing) MobileContinueCardRP274(state,item,if(tablet) 304.dp*LocalConfiguration.current.fontScale.coerceIn(1f,1.4f) else 304.dp)
+                else MobilePosterRP274(state,item,Modifier.width(if(topTen) (if(tablet) 176.dp else 164.dp) else if(tablet) 156.dp else 140.dp),if(topTen) index+1 else null)
             }
             if(loadMore!=null) item(key="load-more") {
                 MobilePillRP274(if(loadingMore) tr("Cargando…","Loading…") else tr("Cargar más","Load more"),icon="plus",primary=false) {if(!loadingMore) loadMore()}
@@ -228,11 +235,14 @@ internal fun MobilePlatformsRP274(state:AppState) {
     val context=LocalContext.current.applicationContext
     val packaged=remember(context) {MobileLookRP274.assets(context)}
     val white=remember {ColorFilter.tint(Color.White.copy(alpha=.88f))}
+    val margin=mobileMarginRP280()
+    // On a tablet the eight logos share the full width when they fit.
+    val cell=if(mobileTabletRP280()) ((LocalConfiguration.current.screenWidthDp.dp-margin*2-14.dp)/mobilePlatformsRP274.size).coerceAtLeast(98.dp) else 98.dp
     Column(Modifier.semantics {contentDescription=tr("Tus plataformas","Your platforms")}) {
-        Box(Modifier.fillMaxWidth().padding(horizontal=20.dp).height(1.dp).background(MobileLookRP274.line))
-        LazyRow(contentPadding=PaddingValues(horizontal=14.dp,vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(2.dp)) {
+        Box(Modifier.fillMaxWidth().padding(horizontal=margin).height(1.dp).background(MobileLookRP274.line))
+        LazyRow(contentPadding=PaddingValues(horizontal=if(margin>20.dp) margin else 14.dp,vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(2.dp)) {
             items(mobilePlatformsRP274,key={it.first}) {(id,title,file)->
-                Box(Modifier.width(98.dp).height(56.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel=title,role=Role.Button) {state.launch {state.openPlatform(id,title)}},contentAlignment=Alignment.Center) {
+                Box(Modifier.width(cell).height(56.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel=title,role=Role.Button) {state.launch {state.openPlatform(id,title)}},contentAlignment=Alignment.Center) {
                     val cover=StreamingTiles.firstOrNull {it.id==id}?.coverUrl.orEmpty()
                     when {
                         id=="amcplus"->Image(painterResource(R.drawable.streaming_amcplus_rp48),title,Modifier.size(58.dp,32.dp),contentScale=ContentScale.Fit,colorFilter=white)
@@ -243,7 +253,7 @@ internal fun MobilePlatformsRP274(state:AppState) {
                 }
             }
         }
-        Box(Modifier.fillMaxWidth().padding(horizontal=20.dp).height(1.dp).background(MobileLookRP274.line))
+        Box(Modifier.fillMaxWidth().padding(horizontal=margin).height(1.dp).background(MobileLookRP274.line))
     }
 }
 
@@ -264,7 +274,7 @@ internal fun MobileFranchisesRP274(state:AppState) {
                 val scene=art[id];val logo=logos[id]
                 if(scene!=null) Image(painterResource(scene),null,fade,contentScale=ContentScale.Crop,alignment=if(id=="game_of_thrones") BiasAlignment(-.56f,0f) else Alignment.Center)
                 else if(logo!=null) Box(fade.background(Color(0xFF15161B)),contentAlignment=BiasAlignment(0f,-.25f)) {Image(painterResource(logo),null,Modifier.fillMaxWidth(.5f).heightIn(max=height*.36f),contentScale=ContentScale.Fit)}
-                Column(Modifier.align(Alignment.BottomStart).padding(horizontal=20.dp,vertical=8.dp)) {
+                Column(Modifier.align(Alignment.BottomStart).padding(horizontal=mobileMarginRP280(),vertical=8.dp)) {
                     Text(tr("Franquicia","Franchise"),color=MobileLookRP274.ink,fontSize=14.sp)
                     Text(title,color=Color.White,fontSize=32.sp,lineHeight=38.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.03).em,maxLines=1,overflow=TextOverflow.Ellipsis)
                     Text(if(FranchiseCatalogRP29.supportsMovies(id)) tr("Películas, series y orden de la historia","Movies, series and story order") else tr("Todas las series y el orden de la historia","Every series, plus story order"),

@@ -97,6 +97,10 @@ internal fun MobileDetailsRP133(state:AppState) {
         MobileSheetRowRP274(tr("Marcar visto","Mark watched"),"check") {state.markWatched(item,ep.season,ep.episode);episodeMenu=null}
     }}
 
+    if(mobileTabletRP280()) {
+        MobileTabletDetailRP280(state,item,detail,resume,friends.size,tab,{tab=it},{sheet=it},{episodeMenu=it}) {person=it}
+        return
+    }
     val width=LocalConfiguration.current.screenWidthDp
     val systemBottom=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     Box(Modifier.fillMaxSize()) {
@@ -183,11 +187,16 @@ private fun MobileDetailHeroRP275(state:AppState,item:MediaSummary,detail:MediaD
 
 private val topShadeRP275=Brush.verticalGradient(0f to Color.Black.copy(alpha=.62f),.5f to Color.Black.copy(alpha=.3f),1f to Color.Transparent)
 
+internal fun mobilePlayLabelRP275(state:AppState,item:MediaSummary,resume:PlaybackProgress?):String {
+    if(state.selectedUpcoming) return tr("Próximamente","Coming soon")
+    val target=if(item.type=="series" && resume!=null && resume.episode>0) state.tmdb.displayEpisode(item.id,resume.season,resume.episode) else 1 to 1
+    return MobileDetailFormatRP275.playLabel(item.type=="series",resume,target.first,target.second)
+}
+
 @Composable
 private fun MobileDetailPlayRP275(state:AppState,item:MediaSummary,resume:PlaybackProgress?) {
-    val target=if(item.type=="series" && resume!=null && resume.episode>0) state.tmdb.displayEpisode(item.id,resume.season,resume.episode) else 1 to 1
     Column(Modifier.fillMaxWidth().wrapContentWidth().widthIn(max=460.dp).padding(horizontal=20.dp).padding(top=16.dp)) {
-        MobilePillRP274(if(state.selectedUpcoming) tr("Próximamente","Coming soon") else MobileDetailFormatRP275.playLabel(item.type=="series",resume,target.first,target.second),
+        MobilePillRP274(mobilePlayLabelRP275(state,item,resume),
             Modifier.fillMaxWidth(),if(state.selectedUpcoming) null else "play",enabled=!state.selectedUpcoming) {state.launch {playSelectedRP275(state,item)}}
         if(resume!=null && MobileDetailFormatRP275.unfinished(resume)) Row(Modifier.padding(top=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
             MobileProgressRP274(resume.percent,Modifier.weight(1f))
@@ -197,10 +206,10 @@ private fun MobileDetailPlayRP275(state:AppState,item:MediaSummary,resume:Playba
 }
 
 @Composable
-private fun MobileDetailSynopsisRP275(item:MediaSummary) {
+internal fun MobileDetailSynopsisRP275(item:MediaSummary,margin:Dp=20.dp) {
     var expanded by rememberSaveable(item.cloudId) {mutableStateOf(false)}
     var clipped by remember(item.cloudId) {mutableStateOf(false)}
-    Column(Modifier.fillMaxWidth().padding(horizontal=20.dp).padding(top=12.dp).clickable(enabled=clipped || expanded) {expanded=!expanded}) {
+    Column(Modifier.fillMaxWidth().padding(horizontal=margin).padding(top=12.dp).clickable(enabled=clipped || expanded) {expanded=!expanded}) {
         Text(item.overview,color=MobileLookRP274.ink,fontSize=15.sp,lineHeight=22.sp,maxLines=if(expanded) Int.MAX_VALUE else 4,overflow=TextOverflow.Ellipsis,onTextLayout={if(!expanded) clipped=it.hasVisualOverflow})
         if(clipped || expanded) Text(if(expanded) tr("Leer menos","Read less") else tr("Leer más","Read more"),color=Color.White,fontSize=14.sp,fontWeight=FontWeight.SemiBold,modifier=Modifier.padding(vertical=8.dp))
     }
@@ -269,10 +278,10 @@ private fun MobileEpisodeRP275(state:AppState,item:MediaSummary,ep:EpisodeSummar
     }
 }
 
-private fun LazyListScope.castRP275(cast:List<CastMember>,width:Int,open:(CastMember)->Unit) {
+internal fun LazyListScope.castRP275(cast:List<CastMember>,width:Int,margin:Dp=20.dp,open:(CastMember)->Unit) {
     val columns=(width/124).coerceIn(2,7)
     items(cast.chunked(columns)) {row->
-        Row(Modifier.padding(horizontal=20.dp).padding(top=8.dp,bottom=12.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.padding(horizontal=margin).padding(top=8.dp,bottom=12.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
             row.forEach {person->
                 Column(Modifier.weight(1f).clickable(enabled=person.id>0,role=Role.Button) {open(person)}) {
                     val shape=RoundedCornerShape(12.dp)

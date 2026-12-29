@@ -24,16 +24,21 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -48,9 +53,13 @@ import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import com.miflix.native2.data.MobilePerformancePolicy
 import com.miflix.native2.model.MediaSummary
 import com.miflix.native2.model.PlaybackProgress
+import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 
 /** TV look: the phone design at couch distance. The solid white item is always where the remote is. */
 internal object TvLookRP286 {
@@ -67,8 +76,16 @@ internal object TvLookRP286 {
     fun hero(screen:Float,row:Float)=(screen-top.value-row).coerceIn(206f,430f)
     fun columns(width:Float)=if(width>=700f) 4 else 3
     fun cell(width:Float)=(width-GAP*(columns(width)-1))/columns(width)
-    fun card(width:Float)=(width*.26f).coerceIn(150f,250f)
+    /** As large as the row allows. On a page of its own, its heading and synopsis still fit on the same screen. */
+    fun card(width:Float,page:Float=Float.NaN,fontScale:Float=1f):Float {
+        val natural=(width*.335f).coerceIn(170f,330f)
+        return if(page.isNaN()) natural else natural.coerceAtMost((page-107f*fontScale-54f).coerceAtLeast(150f))
+    }
     const val GAP=12f
+    /** The remote rests this long on a poster before it opens. */
+    const val OPEN_DELAY=1_000L
+    /** Its wide picture loads during that wait. */
+    const val PREPARE=350L
     fun resumeCaption(progress:PlaybackProgress?,series:Boolean):String {
         val episode=progress?.takeIf {series && it.season>0 && it.episode>0}?.let {tr("T","S")+it.season+" E"+it.episode}
         val left=MobileHomeFormatRP274.minutesLeft(progress)?.let {tr("Quedan $it min","$it min left")}
@@ -78,6 +95,8 @@ internal object TvLookRP286 {
 
 /** True inside the redesigned Inicio. Shared rows keep their previous look everywhere else. */
 internal val LocalTvCinemaRP286=staticCompositionLocalOf {false}
+/** Height of one screen below the bar, where a poster row is shown alone. Unspecified on pages with other content. */
+internal val LocalTvPageRP297=compositionLocalOf {Dp.Unspecified}
 @Composable internal fun tvMarginRP286(other:Dp)=if(LocalTvCinemaRP286.current) TvLookRP286.margin else other
 @Composable internal fun tvFocusInkRP286():Color=if(LocalTvCinemaRP286.current || TvSkinRP287.on) TvInkRP287 else Accent
 
@@ -199,13 +218,22 @@ internal fun TvPillRP286(label:String,icon:String,modifier:Modifier=Modifier,ico
 internal fun TvAmbientRP286(artwork:String?) {
     if(ThemeRuntimeRP177.id.isNotBlank()) return
     val context=LocalContext.current
-    Box(Modifier.fillMaxSize().background(Bg)) {
-        Crossfade(artwork,animationSpec=tween(700),label="tvAmbient") {art->
+    // Kept as one finished picture, so scrolling the page never blends its three full-screen layers again.
+    Box(Modifier.fillMaxSize().graphicsLayer {compositingStrategy=CompositingStrategy.Offscreen}.background(Bg)) {
+        Crossfade(artwork,animationSpec=tween(500),label="tvAmbient") {art->
             if(art!=null) AsyncImage(remember(art) {ImageRequest.Builder(context).data(art).size(24,16).build()},null,
                 Modifier.fillMaxSize().alpha(.34f),contentScale=ContentScale.Crop)
         }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Bg.copy(alpha=.25f),.7f to Bg.copy(alpha=.86f),1f to Bg)))
     }
+}
+
+/** Waits for the remote to rest, and is the only part of Inicio that redraws for a new color. */
+@Composable
+internal fun TvAmbientHostRP297(pending:State<String?>) {
+    var shown by remember(pending) {mutableStateOf(pending.value)}
+    LaunchedEffect(pending) {snapshotFlow {pending.value}.collectLatest {delay(650);shown=it}}
+    TvAmbientRP286(shown)
 }
 
 /** Rows and the banner dissolve as they pass under the floating bar, instead of being cut by it. */
@@ -250,8 +278,9 @@ internal fun TvResumeRailRP286(controller:Modifier,titles:List<MediaSummary>,ind
     val cell=TvLookRP286.cell(railWidth.value).dp
     val slot=compactStartRP264(index,columns,titles.size,hasMore)
     val grid=remember(order) {LazyListState(slot)}
+    val glide=remember(grid) {TvGlideRP297()}
     LaunchedEffect(slot,grid) {
-        if(grid.layoutInfo.totalItemsCount==0) grid.scrollToItem(slot) else grid.animateScrollToItem(slot)
+        if(grid.layoutInfo.totalItemsCount==0) grid.scrollToItem(slot) else glide.to(grid,slot)
     }
     val shape=RoundedCornerShape(12.dp)
     val freshness=LocalCardFreshness.current
@@ -262,7 +291,7 @@ internal fun TvResumeRailRP286(controller:Modifier,titles:List<MediaSummary>,ind
                 val item=titles[i]
                 val active=focused && i==index
                 Box(Modifier.width(cell).fillMaxHeight().then(if(i!=index) Modifier.testTag("resume-side:${item.cloudId}") else Modifier).outlineRP286(active,12.dp).clip(shape).background(Panel)) {
-                    LoadingArtworkRP58(item.backdrop ?: item.poster,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+                    LoadingArtworkRP58(tvArtRP297(item,cell,true),null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
                     if(active && video!=null) HomeHeroTrailer(video,Modifier.fillMaxSize(),endVideo)
                     else {
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha=.05f),.35f to Color.Black.copy(alpha=.16f),1f to Color.Black.copy(alpha=.84f))))
@@ -297,62 +326,128 @@ private fun TvRankRP286(rank:Int) {
     Text(rank.toString(),color=Color.White,fontSize=36.sp,lineHeight=38.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.05).em,modifier=Modifier.padding(start=12.dp,top=6.dp))
 }
 
-/** Posters at rest. The one under the remote opens into a wide card with its description; the rest make room. */
+/** The smallest TMDB picture that still fills the card; the full-size ones cost a TV box more to decode than to show. */
+@Composable
+internal fun tvArtRP297(item:MediaSummary,width:Dp,landscape:Boolean):String? {
+    val pixels=with(LocalDensity.current) {width.roundToPx()}
+    return remember(item.poster,item.backdrop,pixels,landscape) {
+        val backdrop=if(landscape) item.backdrop!=null else item.poster==null
+        MobilePerformancePolicy.cardArtwork(if(backdrop) item.backdrop else item.poster,pixels,backdrop)
+    }
+}
+
+/** Moves a row of equal cards. A new press continues at the current speed instead of starting again from zero. */
+internal class TvGlideRP297 {
+    private var speed=0f
+    suspend fun to(row:LazyListState,index:Int) {
+        val card=row.layoutInfo.visibleItemsInfo.firstOrNull {it.index==row.firstVisibleItemIndex}
+        val step=(card?.size ?: 0)+row.layoutInfo.mainAxisItemSpacing
+        val distance=((index-row.firstVisibleItemIndex)*step-row.firstVisibleItemScrollOffset).toFloat()
+        if(card==null || abs(distance)>step*8f) {speed=0f;row.scrollToItem(index);return}
+        var moved=0f
+        row.scroll {
+            AnimationState(0f,speed).animateTo(distance,spring(dampingRatio=1f,stiffness=380f,visibilityThreshold=.5f)) {
+                speed=velocity
+                moved+=scrollBy(value-moved)
+            }
+        }
+        speed=0f
+        if(row.firstVisibleItemIndex!=index || row.firstVisibleItemScrollOffset!=0) row.scrollToItem(index)
+    }
+}
+
+private class OpenShapeRP297(private val width:Float,private val radius:Dp):Shape {
+    override fun createOutline(size:Size,layoutDirection:LayoutDirection,density:Density):Outline =
+        Outline.Rounded(RoundRect(0f,0f,width,size.height,CornerRadius(with(density) {radius.toPx()})))
+}
+
+/** Posters glide under a fixed marker. The one it rests on for a second opens into a wide card, and the rest make
+ * room. The synopsis stays below it, so it can be read while the trailer plays. Moving and opening only redraw: no card is measured again. */
 @Composable
 internal fun TvOpenRailRP286(controller:Modifier,titles:List<MediaSummary>,index:Int,focused:Boolean,railWidth:Dp,hasMore:Boolean,loadLabel:String,
         posters:LazyListState,progressFor:(MediaSummary)->Double?,rankFor:(MediaSummary)->Int?,tags:String,badge:String?,video:String?,endVideo:()->Unit) {
-    val height=TvLookRP286.card(railWidth.value).dp
+    val page=LocalTvPageRP297.current
+    val height=TvLookRP286.card(railWidth.value,if(page==Dp.Unspecified) Float.NaN else page.value,LocalDensity.current.fontScale).dp
     val poster=height*(2f/3f)
-    val wide=height*1.653f
+    // The shape of a trailer, so it fills the card without losing its edges.
+    val wide=height*(16f/9f)
     val gap=14.dp
     val shape=RoundedCornerShape(14.dp)
     val selected=titles.getOrNull(index)
-    val open=animateFloatAsState(if(focused) 1f else 0f,tween(260,easing=FastOutSlowInEasing),label="tvCardOpen")
-    val opening by remember(focused) {derivedStateOf {focused || open.value>0f}}
-    val closing by remember {derivedStateOf {open.value<1f}}
+    val selectedKey=selected?.cloudId
+    var prepared by remember {mutableStateOf<MediaSummary?>(null)}
+    var openAt by remember {mutableIntStateOf(index)}
+    var settled by remember {mutableStateOf<String?>(null)}
+    val latest by rememberUpdatedState(selected)
+    val latestIndex by rememberUpdatedState(index)
+    LaunchedEffect(focused,selectedKey) {
+        settled=null
+        if(!focused || selectedKey==null) return@LaunchedEffect
+        delay(TvLookRP286.PREPARE)
+        prepared=latest;openAt=latestIndex
+        delay(TvLookRP286.OPEN_DELAY-TvLookRP286.PREPARE)
+        settled=selectedKey
+    }
+    val ready=focused && selectedKey!=null && settled==selectedKey
+    val open=animateFloatAsState(if(ready) 1f else 0f,tween(if(ready) 320 else 150,easing=FastOutSlowInEasing),label="tvCardOpen")
+    Column {
     Box(Modifier.fillMaxWidth().height(height)) {
-        LazyRow(state=posters,userScrollEnabled=false,horizontalArrangement=Arrangement.spacedBy(gap),
-            modifier=Modifier.layout {row,_->
-                // Only its position changes while the card opens.
-                val placed=row.measure(Constraints.fixed((railWidth+TvLookRP286.margin-poster-gap).roundToPx(),height.roundToPx()))
-                layout(0,placed.height) {placed.place((lerp(poster.toPx(),wide.toPx(),open.value)+gap.toPx()).roundToInt(),0)}
-            }) {
-            items(titles,key={it.cloudId},contentType={"poster"}) {item->
-                Box(Modifier.width(poster).height(height).clip(shape).background(Panel)) {
-                    LoadingArtworkRP58(item.poster ?: item.backdrop,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+        LazyRow(Modifier.fillMaxSize().bleedRP286(TvLookRP286.margin),state=posters,userScrollEnabled=false,
+            contentPadding=PaddingValues(horizontal=TvLookRP286.margin),horizontalArrangement=Arrangement.spacedBy(gap)) {
+            items(titles.size,key={titles[it].cloudId},contentType={"poster"}) {i->
+                val item=titles[i]
+                Box(Modifier.width(poster).height(height).graphicsLayer {
+                    translationX=if(i>openAt) (wide-poster).toPx()*open.value else 0f
+                    clip=true;this.shape=shape
+                }.background(Panel)) {
+                    LoadingArtworkRP58(tvArtRP297(item,poster,false),null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
                     rankFor(item)?.let {TvRankRP286(it)}
                     TvProgressRP286(progressFor(item))
                 }
             }
-            if(hasMore) item(key="load-more") {Box(Modifier.width(poster).height(height).clip(shape)) {TvMoreRP286(loadLabel)}}
-            // Trailing space keeps the next poster aligned even near the end.
+            if(hasMore) item(key="load-more") {
+                Box(Modifier.width(poster).height(height).graphicsLayer {
+                    translationX=(wide-poster).toPx()*open.value
+                    clip=true;this.shape=shape
+                }) {TvMoreRP286(loadLabel)}
+            }
+            // Trailing space lets the last poster reach the marker too.
             item(key="end-of-row") {Spacer(Modifier.width(railWidth))}
         }
-        Box(Modifier.layout {card,_->
-                val placed=card.measure(Constraints.fixed(lerp(poster.toPx(),wide.toPx(),open.value).roundToInt(),height.roundToPx()))
-                layout(placed.width,placed.height) {placed.place(0,0)}
-            }.then(controller).outlineRP286(focused,14.dp).clip(shape).background(Panel)) {
-            if(selected==null) TvMoreRP286(loadLabel) else {
-                if(closing) {
-                    LoadingArtworkRP58(selected.poster ?: selected.backdrop,null,Modifier.width(poster).height(height),contentScale=ContentScale.Crop)
+        prepared?.let {item->
+            // Keeps its own words while it closes and the marker is already on another title.
+            val words=remember(item.cloudId) {arrayOf("")}
+            if(item.cloudId==selectedKey) words[0]=badge.orEmpty()
+            val playing=video.takeIf {ready && item.cloudId==selectedKey}
+            Box(Modifier.wrapContentWidth(Alignment.Start,unbounded=true).width(wide).height(height).graphicsLayer {
+                val spot=posters.layoutInfo.visibleItemsInfo.firstOrNull {it.index==openAt}
+                alpha=if(spot==null) 0f else (open.value*1.7f).coerceAtMost(1f)
+                translationX=(spot?.offset ?: 0).toFloat()
+                clip=true;this.shape=OpenShapeRP297(lerp(poster.toPx(),wide.toPx(),open.value),14.dp)
+            }.background(Panel)) {
+                LoadingArtworkRP58(tvArtRP297(item,wide,true),null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+                if(playing!=null) HomeHeroTrailer(playing,Modifier.fillMaxSize(),endVideo) else {
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.5f to Color.Transparent,1f to Color.Black.copy(alpha=.8f))))
+                    Text(item.title,color=Color.White,fontSize=28.sp,lineHeight=33.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.03).em,maxLines=2,overflow=TextOverflow.Ellipsis,
+                        modifier=Modifier.align(Alignment.BottomStart).padding(start=20.dp,end=20.dp,bottom=if((progressFor(item) ?: 0.0)>0) 26.dp else 18.dp))
+                    if(words[0].isNotBlank()) TvBadgeRP286(words[0],Modifier.align(Alignment.TopEnd).padding(12.dp).widthIn(max=wide*.7f))
+                    rankFor(item)?.let {TvRankRP286(it)}
                 }
-                if(opening) Box(Modifier.wrapContentWidth(Alignment.Start,unbounded=true).width(wide).height(height).graphicsLayer {alpha=open.value}) {
-                    Crossfade(selected,animationSpec=tween(200),label="tvCardArt") {item->
-                        LoadingArtworkRP58(item.backdrop ?: item.poster,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
-                    }
-                    if(video!=null) HomeHeroTrailer(video,Modifier.fillMaxSize(),endVideo) else {
-                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha=.1f),.4f to Color.Black.copy(alpha=.14f),1f to Color.Black.copy(alpha=.9f))))
-                        Column(Modifier.align(Alignment.BottomStart).padding(start=18.dp,end=18.dp,bottom=if((progressFor(selected) ?: 0.0)>0) 24.dp else 16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                            Text(selected.title,color=Color.White,fontSize=24.sp,lineHeight=29.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.03).em,maxLines=2,overflow=TextOverflow.Ellipsis)
-                            if(tags.isNotBlank()) Text(tags,color=Color.White,fontSize=14.sp,lineHeight=18.sp,fontWeight=FontWeight.Medium,maxLines=1,overflow=TextOverflow.Ellipsis)
-                            if(selected.overview.isNotBlank()) Text(selected.overview,color=TvLookRP286.ink,fontSize=14.sp,lineHeight=19.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
-                        }
-                        if(!badge.isNullOrBlank()) TvBadgeRP286(badge,Modifier.align(Alignment.TopEnd).padding(12.dp).widthIn(max=wide*.7f))
-                    }
-                }
-                if(video==null) rankFor(selected)?.let {TvRankRP286(it)}
-                TvProgressRP286(progressFor(selected))
+                TvProgressRP286(progressFor(item))
             }
         }
+        // One stable target for the whole row. Its outline follows the card as it opens.
+        Box(Modifier.width(poster).height(height).drawBehind {
+            if(focused) {
+                val edge=4.dp.toPx();val width=lerp(size.width,wide.toPx(),open.value)
+                drawRoundRect(TvInkRP287,Offset(-edge,-edge),Size(width+edge*2,size.height+edge*2),CornerRadius(14.dp.toPx()+edge),style=Stroke(2.5.dp.toPx()))
+            }
+        }.clip(shape).then(controller))
+    }
+    // Always the same height, so a short synopsis never moves the page.
+    Column(Modifier.width(wide).padding(top=10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+        Text(tags,color=Color.White,fontSize=14.sp,lineHeight=18.sp,fontWeight=FontWeight.Medium,maxLines=1,overflow=TextOverflow.Ellipsis)
+        Text(selected?.overview.orEmpty(),color=TvLookRP286.ink,fontSize=15.sp,lineHeight=20.sp,minLines=3,maxLines=3,overflow=TextOverflow.Ellipsis)
+    }
     }
 }

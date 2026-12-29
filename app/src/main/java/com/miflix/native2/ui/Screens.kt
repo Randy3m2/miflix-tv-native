@@ -259,14 +259,12 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
     val openItem: (MediaSummary) -> Unit={ item -> state.launch { state.open(item) } }
     val openCollection: (CollectionTile) -> Unit={ tile -> state.launch { state.openCollection(tile.id,tile.title) } }
     // Color of the page follows the title under the remote, once it settles.
-    var ambientRP286 by remember(positionRP165) {mutableStateOf<String?>(null)}
-    var pendingArtRP286 by remember(positionRP165) {mutableStateOf<String?>(null)}
-    LaunchedEffect(pendingArtRP286) {delay(260);ambientRP286=pendingArtRP286}
+    val pendingArtRP297=remember(positionRP165) {mutableStateOf<String?>(null)}
     val outerFocusRP286=LocalPosterFocusRP200.current
     TvTypeRP286 {
     CompositionLocalProvider(
         LocalTvCinemaRP286 provides true,
-        LocalPosterFocusRP200 provides {item,on->if(on) pendingArtRP286=item.backdrop ?: item.poster;outerFocusRP286?.invoke(item,on)},
+        LocalPosterFocusRP200 provides {item,on->if(on) pendingArtRP297.value=item.backdrop ?: item.poster;outerFocusRP286?.invoke(item,on)},
         LocalTvPagingRP264 provides feed,
         LocalContentTrailerAllowed provides homePreviewAllowed,
         LocalHomePositionRP165 provides positionRP165,LocalSimpleHome provides simple,LocalHomeReturnFocus provides homeReturn,LocalHomeShelfMotion provides shelfMotion,
@@ -336,12 +334,12 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
             }
         }
         val heroVisible by remember(scroll) { derivedStateOf { scroll.firstVisibleItemIndex==0 } }
-        TvAmbientRP286(ambientRP286)
+        TvAmbientHostRP297(pendingArtRP297)
         Box(Modifier.fillMaxSize()) {
         val pageRP286=screenRP286-TvLookRP286.top
         val tailPadding=(pageRP286-120.dp).coerceAtLeast(42.dp)
         val shortcutHeight=((pageRP286-14.dp)/3-49.dp).coerceIn(64.dp,BrowseTileHeight)
-        CompositionLocalProvider(LocalShortcutHeightRP270 provides shortcutHeight,
+        CompositionLocalProvider(LocalShortcutHeightRP270 provides shortcutHeight,LocalTvPageRP297 provides pageRP286,
             LocalBringIntoViewSpec provides homeVerticalFocusSpec(keepVisible=true)) {
             LazyColumn(Modifier.fillMaxSize().smoothVerticalDpad { !scroll.isScrollInProgress }
                 .onPreviewKeyEvent {event ->
@@ -3692,6 +3690,9 @@ fun SourcePickerOverlay(state: AppState, selection: SourceSelection) {
                 val status = sourceProviderStatus(selection, addonFilter, groups, visibleStreams.size)
                 if (status.isNotBlank()) Text(noticeRP264(status), color=Muted, fontSize=14.sp, lineHeight=18.sp,
                     maxLines=3, overflow=TextOverflow.Ellipsis)
+                if(nativeHiddenByLanguageRP297(selection)) FocusButton(tr("Mostrar todos los idiomas","Show all languages")) {
+                    state.launch { state.showAllNativeLanguagesRP297(selection) }
+                }
                 Spacer(Modifier.height(10.dp))
                 LazyColumn(Modifier.weight(1f),state=linkScroll,verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 30.dp)) {
                     items(visibleStreams.size,key={index -> com.miflix.native2.data.SourcePaginationRP12.key(visibleStreams[index])}) { index ->

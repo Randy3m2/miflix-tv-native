@@ -3,7 +3,7 @@ package com.miflix.native2.ui
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -71,12 +71,12 @@ internal fun HomeShelfFrame(@Suppress("UNUSED_PARAMETER") index:Int,scroll:LazyL
         if(active && target>=0 && position.rowKey==rowKey && target<scroll.layoutInfo.totalItemsCount)
             if(scroll.firstVisibleItemIndex!=target || scroll.firstVisibleItemScrollOffset!=0) scroll.animateScrollToItem(target)
     }
-    BoxWithConstraints(modifier.tvDissolveRP286(scroll,rowKey).padding(vertical=if(rowKey in shortcutKeysRP270) 3.dp else 8.dp).onFocusChanged {
+    Box(modifier.tvDissolveRP286(scroll,rowKey).padding(vertical=if(rowKey in shortcutKeysRP270) 3.dp else 8.dp).onFocusChanged {
         active=it.hasFocus
         if(active) position?.rowKey=rowKey
     }.focusGroup()) {
-        val cardHeight=(maxHeight-64.dp).coerceIn(124.dp,188.dp)
-        CompositionLocalProvider(LocalHomeShelfPaging provides true,LocalHomeCardRowHeight provides cardHeight) {content()}
+        // A row in a vertical list has no height limit, so measuring it here always gave this same value.
+        CompositionLocalProvider(LocalHomeShelfPaging provides true,LocalHomeCardRowHeight provides 188.dp) {content()}
     }
 }
 

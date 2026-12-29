@@ -35,4 +35,13 @@ class TvCinemaRP286Test {
             assertEquals("S1 E2 · 29 min left",TvLookRP286.resumeCaption(saved,true))
         } finally {UiLanguage.code=old}
     }
+    @Test fun oneRowWithItsSynopsisFitsOnEveryScreen() {
+        // Page height, font scale: TV, Lite with large letters, and a short screen.
+        for((page,scale) in listOf(462f to 1f,452f to 1.2f,452f to 1.4f,300f to 1f)) {
+            val card=TvLookRP286.card(864f,page,scale)
+            assertTrue("$page $scale $card",card>=150f && (card==150f || card+107f*scale+54f<=page+.01f))
+        }
+        val card=TvLookRP286.card(864f,462f,1f)
+        assertTrue("larger than the original 450 x 250: $card",card>=280f && card*16/9>=500f)
+    }
 }

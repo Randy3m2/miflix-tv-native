@@ -16,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -133,7 +134,8 @@ internal fun EasyScreenRP79(state:AppState,screen:Screen) {
 }
 
 @Composable
-private fun EasyHomeRP79(state:AppState,owner:String) {
+internal fun EasyHomeRP79(state:AppState,owner:String) {
+    val context=LocalContext.current
     var loading by remember(owner) {mutableStateOf(true)}
     LaunchedEffect(owner) {try {state.loadEasyHomeRP79()} finally {loading=false}}
     LaunchedEffect(owner) {state.loadEasyRowsRP80()}
@@ -147,44 +149,52 @@ private fun EasyHomeRP79(state:AppState,owner:String) {
     val initial=com.miflix.native2.data.TvHomeCatalogRP262.allocate(pool,pool.keys.toList())
     val pager=rememberTvPagingRP264(state,position,initial,pool)
     val feed=pager.rows
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal=30.dp),verticalArrangement=Arrangement.spacedBy(22.dp),contentPadding=PaddingValues(top=16.dp,bottom=32.dp)) {
-        item(key="easy-heading") {Text(tr("¿Qué quieres ver?","What would you like to watch?"),color=Color.White,fontSize=32.sp,fontWeight=FontWeight.Bold)}
+    // One row per screen: only its pictures are in use, and the next row gets ready while the remote rests.
+    val low=remember(state) {LiteEdition.enabled && com.miflix.native2.data.MobilePerformancePolicy.snapshot(context)?.lowRam==true}
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val page=maxHeight
+    CompositionLocalProvider(LocalTvCinemaRP286 provides true,LocalTvPageRP297 provides page,LocalContentTrailerAllowed provides !low) {
+    LazyColumn(Modifier.fillMaxSize(),state=position.vertical,contentPadding=PaddingValues(bottom=32.dp)) {
         if("continue" in feed) item(key="easy-continue") {
-            EasyShelfRP79(tr("Seguir viendo","Continue Watching"),feed.getValue("continue"),pager,"continue") {item ->state.launch {state.open(item)}}
+            EasyShelfRP79(state,position,tr("Seguir viendo","Continue Watching"),feed.getValue("continue"),pager,"continue") {item ->state.launch {state.open(item)}}
         }
-        if("movies" in feed) item(key="easy-movies") {EasyShelfRP79(tr("Películas populares","Popular movies"),feed.getValue("movies"),pager,"movies") {item ->state.launch {state.open(item)}}}
-        if("series" in feed) item(key="easy-series") {EasyShelfRP79(tr("Series populares","Popular series"),feed.getValue("series"),pager,"series") {item ->state.launch {state.open(item)}}}
+        if("movies" in feed) item(key="easy-movies") {EasyShelfRP79(state,position,tr("Películas populares","Popular movies"),feed.getValue("movies"),pager,"movies") {item ->state.launch {state.open(item)}}}
+        if("series" in feed) item(key="easy-series") {EasyShelfRP79(state,position,tr("Series populares","Popular series"),feed.getValue("series"),pager,"series") {item ->state.launch {state.open(item)}}}
         if(state.easyRowsMatchRP80) EasyHomeRowsRP80.rows.forEach {row ->
             val titles=feed[row.id].orEmpty()
             if(titles.isNotEmpty()) item(key="easy-extra:${row.id}") {
-                EasyShelfRP79(tr(row.spanish,row.english),titles,pager,row.id) {item ->state.launch {state.open(item)}}
+                EasyShelfRP79(state,position,tr(row.spanish,row.english),titles,pager,row.id) {item ->state.launch {state.open(item)}}
             }
         }
-        if(loading || state.easyRowsLoadingRP80) item(key="easy-loading") {Text(tr("Preparando más opciones para ti…","Preparing more choices for you…"),color=Muted,fontSize=22.sp,fontWeight=tvHeadRP287)}
+        if(loading || state.easyRowsLoadingRP80) item(key="easy-loading") {Text(tr("Preparando más opciones para ti…","Preparing more choices for you…"),color=Muted,fontSize=22.sp,fontWeight=tvHeadRP287,modifier=Modifier.padding(horizontal=TvLookRP286.margin,vertical=16.dp))}
         if(state.easyRowsMatchRP80 && !state.easyRowsLoadingRP80 && state.easyRowsMessageRP80.isNotBlank()) item(key="easy-retry-rows") {
-            Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.padding(horizontal=TvLookRP286.margin,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 if(!LiteEdition.enabled) Text(state.easyRowsMessageRP80,color=Muted,fontSize=20.sp,fontWeight=tvHeadRP287)
                 FocusButton(tr("Cargar las filas pendientes","Load remaining rows")) {state.launch {state.loadEasyRowsRP80(retry=true)}}
             }
         }
         if(!loading && state.movies.isEmpty() && state.series.isEmpty()) item {
-            FocusButton(tr("Volver a cargar","Try again")) {state.launch {state.loadEasyHomeRP79()}}
+            FocusButton(tr("Volver a cargar","Try again"),Modifier.padding(horizontal=TvLookRP286.margin,vertical=16.dp)) {state.launch {state.loadEasyHomeRP79()}}
         }
+    }
+    }
     }
 }
 
 @Composable
-private fun EasyShelfRP79(title:String,rows:List<MediaSummary>,pager:TvPagingRP264,key:String,onOpen:(MediaSummary)->Unit) {
-    Column(verticalArrangement=Arrangement.spacedBy(14.dp)) {
-        Text(title,color=Color.White,fontSize=26.sp,fontWeight=FontWeight.Bold)
-        LazyRow(horizontalArrangement=Arrangement.spacedBy(18.dp),contentPadding=PaddingValues(4.dp)) {
-            items(rows,key={it.cloudId}) {item ->EasyCardRP79(item,Modifier.width(180.dp)) {onOpen(item)}}
-            item(key="load-more") {
-                FocusButton(if(key in pager.loading) tr("Cargando…","Loading…") else tr("Cargar más","Load more"),
-                    modifier=Modifier.width(180.dp).height(220.dp)) {pager.more(key)}
-            }
-        }
+private fun EasyShelfRP79(state:AppState,position:HomePositionRP165,title:String,rows:List<MediaSummary>,pager:TvPagingRP264,key:String,onOpen:(MediaSummary)->Unit) {
+    val list=position.vertical
+    var active by remember {mutableStateOf(false)}
+    LaunchedEffect(active,list) {
+        if(!active) return@LaunchedEffect
+        withFrameNanos {}
+        // "easy-continue" and the other keys end with the row's own id.
+        val index=list.layoutInfo.visibleItemsInfo.firstOrNull {(it.key as? String)?.removePrefix("easy-extra:")?.removePrefix("easy-")==key}?.index ?: return@LaunchedEffect
+        if(list.firstVisibleItemIndex!=index || list.firstVisibleItemScrollOffset!=0) list.animateScrollToItem(index)
     }
+    ContentCarouselRow(state,"easy:$key",title,rows,
+        modifier=Modifier.padding(horizontal=TvLookRP286.margin,vertical=8.dp).onFocusChanged {active=it.hasFocus},
+        progressFor={state.progress[it.cloudId]?.percent},loadMore={pager.more(key)},loadingMore=key in pager.loading,onClick=onOpen)
 }
 
 @Composable

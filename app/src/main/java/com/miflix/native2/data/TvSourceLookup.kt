@@ -21,9 +21,10 @@ data class SourceProviderReport(
     val accepted: Int = 0,
     val torrents: Int = 0,
     val httpCode: Int = 0,
-    val attempts: Int = 1
+    val attempts: Int = 1,
+    val native: NativeSearchCounts? = null
 ) {
-    enum class State { PENDING, READY, TIMEOUT, NETWORK, DNS, HTTP, INVALID, TOO_LARGE, DEADLINE, FAILED }
+    enum class State { PENDING, READY, TIMEOUT, NETWORK, DNS, HTTP, INVALID, TOO_LARGE, DEADLINE, FAILED, KEY }
     val failed get() = state != State.READY && state != State.PENDING
     internal val retryable get() = state == State.TIMEOUT || state == State.NETWORK ||
         (state == State.HTTP && httpCode in listOf(408, 502, 503, 504))
@@ -37,8 +38,22 @@ data class SourceProviderReport(
             is UnknownHostException -> SourceProviderReport(State.DNS)
             is JSONException -> SourceProviderReport(State.INVALID)
             is IOException -> SourceProviderReport(State.NETWORK)
-            else -> SourceProviderReport(State.FAILED)
+            else -> nativeFailure(e.message.orEmpty())
         }
+        // Built from SourceHttp's own fixed messages; the text itself is never shown.
+        private val nativeHttp = Regex("^(?:TorBox|Knaben) · HTTP (\\d{3})$")
+        private fun nativeFailure(message: String): SourceProviderReport {
+            val code = nativeHttp.find(message)?.groupValues?.get(1)?.toInt() ?: 0
+            return when {
+                message == NATIVE_KEY_MISSING || (message.startsWith("TorBox") && (code == 401 || code == 403 || "TOKEN" in message || "AUTH" in message)) ->
+                    SourceProviderReport(State.KEY)
+                message.startsWith("TorBox · espera") -> SourceProviderReport(State.HTTP, httpCode = 429)
+                code > 0 -> SourceProviderReport(State.HTTP, httpCode = code)
+                message.endsWith("· connection unavailable") -> SourceProviderReport(State.NETWORK)
+                else -> SourceProviderReport(State.FAILED)
+            }
+        }
+        internal const val NATIVE_KEY_MISSING = "native-key-missing"
     }
 }
 
@@ -65,6 +80,10 @@ internal class TvSourceLookup {
         reports[key] = SourceProviderReport(SourceProviderReport.State.READY, batch.direct,
             batch.rows.size, batch.torrents, attempts = attempts)
         return batch.rows
+    }
+
+    fun counted(key: String, counts: NativeSearchCounts) {
+        reports.computeIfPresent(key) { _, report -> report.copy(native = counts) }
     }
 
     suspend fun provider(key: String, timeouts:List<Int> = listOf(15_000,20_000), read: suspend (Int) -> ProviderBatch): List<StreamChoice> {

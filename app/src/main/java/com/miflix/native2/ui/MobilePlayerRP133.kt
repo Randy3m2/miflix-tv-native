@@ -290,7 +290,9 @@ internal fun MobileSourcesRP133(state:AppState,selection:SourceSelection) {
     var addon by remember(selection.item.cloudId,selection.season,selection.episode) {mutableStateOf("")}
     var sort by remember(selection.item.cloudId,selection.season,selection.episode) {mutableStateOf(NativeCards.Sort.QUALITY)}
     val addons=remember(selection) {
-        val names=((if(vod) state.orderedSourceAddonsRP2().map {it.name} else emptyList())+selection.streams.map {mobileAddonRP140(it)}).distinct()
+        // With the native engine on, the other add-ons are paused, so their tabs would always be empty.
+        val native=com.miflix.native2.data.TvSourceLookup.NATIVE in selection.providerReports
+        val names=((if(native) listOf(NativeCards.ADDON) else emptyList())+(if(vod && !state.nativePriorityRP295) state.orderedSourceAddonsRP2().map {it.name} else emptyList())+selection.streams.map {mobileAddonRP140(it)}).distinct()
         if(vod) NativeCards.addons(names) else names
     }
     val visible=remember(selection,addon,sort) {
@@ -311,10 +313,16 @@ internal fun MobileSourcesRP133(state:AppState,selection:SourceSelection) {
             Text(tr("TorBox · Datos según el nombre del archivo","TorBox · Tags based on release name"),
                 color=MobileLookRP274.soft,fontSize=11.sp,modifier=Modifier.padding(horizontal=20.dp))
         }
+        nativeStatusRP297(selection)?.let {reason->
+            MobileNoteRP276(reason,Modifier.padding(horizontal=20.dp))
+            if(nativeHiddenByLanguageRP297(selection)) MobilePillRP274(tr("Mostrar todos los idiomas","Show all languages"),Modifier.padding(horizontal=20.dp).fillMaxWidth(),"globe",primary=false) {
+                state.launch {state.showAllNativeLanguagesRP297(selection)}
+            }
+        }
         if(selection.loading) MobileNoteRP276(tr("Buscando más fuentes… puedes reproducir las disponibles.","Finding more sources… you can play available results."),Modifier.padding(horizontal=20.dp))
         else if(selection.incomplete && selection.item.type in listOf("movie","series")) MobilePillRP274(tr("Actualizar enlaces","Refresh links"),Modifier.padding(horizontal=20.dp).fillMaxWidth(),"refresh",primary=false) {state.launch {state.refreshPlaybackLinks(selection)}}
         LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(top=4.dp,bottom=14.dp)) {
-            if(visible.isEmpty() && !selection.loading) item {MobileNoteRP276(tr("Este add-on no devolvió enlaces para este contenido.","This add-on returned no sources for this title."),Modifier.padding(horizontal=20.dp))}
+            if(visible.isEmpty() && !selection.loading && !((addon.isEmpty() || addon==NativeCards.ADDON) && nativeStatusRP297(selection)!=null)) item {MobileNoteRP276(tr("Este add-on no devolvió enlaces para este contenido.","This add-on returned no sources for this title."),Modifier.padding(horizontal=20.dp))}
             itemsIndexed(visible,key={index,it->index.toString()+it.url}) {index,stream->
                 val current=playing!=null && (stream.url==playing.url || stream.url==playing.sourceUrl)
                 val download:(()->Unit)?=null

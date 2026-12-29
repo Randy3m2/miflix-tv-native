@@ -23,6 +23,13 @@ internal object NativeSourceMatching {
 
     fun normalize(value:String)=Normalizer.normalize(value,Normalizer.Form.NFD).replace(marks,"")
         .lowercase(Locale.ROOT).replace("&"," and ").replace(separators," ").trim().replace(space," ")
+    /** "Film: Story Part 1: Story" is released as "Film Story Part 1". Only a subtitle already present earlier is dropped. */
+    fun withoutRepeatedSubtitle(title:String):String? {
+        val cut=title.lastIndexOf(':')
+        if(cut<=0) return null
+        val head=normalize(title.substring(0,cut));val tail=normalize(title.substring(cut+1))
+        return head.takeIf {tail.isNotBlank() && " $head ".contains(" $tail ")}
+    }
     private fun basename(value:String)=value.substringAfterLast('/').substringAfterLast('\\')
     private fun variants(value:String):List<String> {
         val raw=basename(value).replace(videoExtension,"")
@@ -85,7 +92,7 @@ internal object NativeSourceMatching {
 
     /** The index release and the actual cached file must independently agree with the selected title. */
     class Identity(titles:List<String>,private val type:String,year:String,private val season:Int,private val episode:Int) {
-        private val names=titles.map(::normalize).filter { it.isNotBlank() }.distinct().sortedByDescending {it.length}
+        private val names=(titles+titles.mapNotNull(::withoutRepeatedSubtitle)).map(::normalize).filter { it.isNotBlank() }.distinct().sortedByDescending {it.length}
         private val expectedYear=year.take(4).toIntOrNull()
         private val series=type=="series"
 

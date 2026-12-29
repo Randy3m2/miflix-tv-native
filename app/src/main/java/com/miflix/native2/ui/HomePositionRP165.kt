@@ -6,7 +6,9 @@ import com.miflix.native2.model.MediaSummary
 
 /** Owned by AppState, so leaving a destination cannot discard the viewport. */
 internal class HomePositionRP165 {
-    val vertical=LazyListState()
+    /** Prepares the next rows while the remote rests, so a Down press only has to move them. */
+    @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+    val vertical=LazyListState(androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow(aheadFraction=.7f,behindFraction=.4f),0,0)
     val rails=mutableMapOf<String,LazyListState>()
     var focusKey:String?=null
     var rowKey:String?=null

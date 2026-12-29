@@ -4,6 +4,26 @@ import com.miflix.native2.data.SourceProviderReport
 import com.miflix.native2.data.SourceProviderReport.State
 import com.miflix.native2.data.SourcePickerGroupingRP259.Group
 
+/** One line about TorBox whenever it lists nothing, on any tab. Silence looked like the engine was broken. */
+internal fun nativeStatusRP297(selection: SourceSelection): String? {
+    if (selection.loading) return null
+    val report = selection.providerReports[com.miflix.native2.data.TvSourceLookup.NATIVE] ?: return null
+    if (selection.streams.any(com.miflix.native2.data.StreamOrdering::nativeRP77)) return null
+    val counts = report.native
+    val reason = when {
+        report.failed || counts == null -> report.describe()
+        counts.hiddenByLanguage > 0 -> tr("${counts.hiddenByLanguage} archivos sin etiqueta de español, ocultos por «Solo español».",
+            "${counts.hiddenByLanguage} files not labeled Spanish, hidden by “Spanish only”.")
+        counts.hiddenBySize > 0 -> tr("${counts.hiddenBySize} archivos superan tu límite de tamaño.", "${counts.hiddenBySize} files are over your size limit.")
+        counts.releases > 0 -> tr("Hay versiones de este título, pero ninguna está lista en TorBox.", "Versions of this title exist, but none is ready on TorBox.")
+        else -> tr("No se encontró este título.", "This title was not found.")
+    }
+    return "TorBox · " + reason
+}
+internal fun nativeHiddenByLanguageRP297(selection: SourceSelection): Boolean = !selection.loading &&
+    selection.streams.none(com.miflix.native2.data.StreamOrdering::nativeRP77) &&
+    (selection.providerReports[com.miflix.native2.data.TvSourceLookup.NATIVE]?.native?.hiddenByLanguage ?: 0) > 0
+
 internal fun sourceProviderStatus(
     selection: SourceSelection,
     groupId: String,
@@ -12,6 +32,7 @@ internal fun sourceProviderStatus(
 ): String {
     if (selection.loading) return tr("Buscando enlaces…", "Looking for links…")
     val reports = selection.providerReports
+    if (groupId.isEmpty() || groupId == com.miflix.native2.data.TvSourceLookup.NATIVE) nativeStatusRP297(selection)?.let { return it }
     if (groupId.isNotEmpty()) {
         val report = reports[groupId]
         if (report != null) return report.describe()
@@ -49,6 +70,7 @@ private fun SourceProviderReport.describe(): String {
         State.TOO_LARGE -> tr("La respuesta supera los 6 MB.", "Response exceeds 6 MB.")
         State.DEADLINE -> tr("Se alcanzó el límite de búsqueda de 40 s.", "Search reached its 40 s limit.")
         State.PENDING -> tr("Consultando la fuente…", "Contacting source…")
+        State.KEY -> tr("TorBox no aceptó tu clave. Vuelve a guardarla en Ajustes.", "TorBox did not accept your key. Save it again in Settings.")
         State.FAILED -> tr("Falló la consulta.", "Source lookup failed.")
     }
     return if (attempts > 1) result + tr(" · 2 intentos", " · 2 attempts") else result

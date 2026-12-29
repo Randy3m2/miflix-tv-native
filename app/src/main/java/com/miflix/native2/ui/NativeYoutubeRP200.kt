@@ -131,19 +131,22 @@ internal fun HomeHeroTrailer(video:String,modifier:Modifier,onFinished:()->Unit)
             finish()
         }
     }
+    // Cards are not exactly 16:9. The video fills them edge to edge, and black covers the artwork behind it.
+    Box(modifier.graphicsLayer {this.alpha=alpha;clip=true}.background(Color.Black)) {
     AndroidView(factory={ctx ->
         (android.view.LayoutInflater.from(ctx).inflate(
             com.miflix.native2.R.layout.mobile_multiview_texture_rp134,null,false) as PlayerView).apply {
             isFocusable=false
             descendantFocusability=android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
-            resizeMode=androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+            resizeMode=androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
             setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
             this.player=player
             attached.set(this)
         }
     },onRelease={view ->
         if(attached.compareAndSet(view,null)) view.player=null
-    },modifier=modifier.graphicsLayer {this.alpha=alpha})
+    },modifier=Modifier.fillMaxSize())
+    }
 }
 
 /** One lazily retained decoder/player, analogous to Nuvio's shared trailer pool. */

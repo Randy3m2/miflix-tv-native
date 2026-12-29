@@ -178,7 +178,8 @@ internal fun ContentCarouselRow(
     var facts by remember(selected?.cloudId,locale) {mutableStateOf<com.miflix.native2.data.CarouselFactsRP269?>(null)}
     LaunchedEffect(selected?.cloudId,focused,locale) {
         if(selected!=null && focused && selected.id>0) {
-            delay(190)
+            // Its text only shows once the card opens, so a moving remote starts no requests.
+            delay(if(state.compactCardsRP264) 190 else 450)
             try {facts=state.tmdb.carouselFactsRP269(selected)}
             catch(e:CancellationException) {throw e} catch(_:Exception) { /* keep summary */ }
         }
@@ -199,17 +200,21 @@ internal fun ContentCarouselRow(
     val resumeStrip=cinema && resumeOrder!=null
     // A keyed LazyRow otherwise follows the previous first visible poster when a card is
     // removed. That poster may now be the featured card itself, even after a same-size refill.
-    val posterScroll = remember(resumeOrder) {LazyListState(index+1)}
+    // The redesigned rail holds every poster and glides under the marker; the previous look keeps the selected one apart.
+    val rest=if(cinema) index else index+1
+    @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+    val posterScroll = remember(resumeOrder) {LazyListState(androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow(aheadFraction=.3f,behindFraction=.15f),rest,0)}
+    val glide=remember(posterScroll) {TvGlideRP297()}
 
     // A page can replace the trailing spacer without changing the selected index.
     LaunchedEffect(shelfId,rowTitles.size,loadMore!=null,compact,posterScroll) {
         if(compact || resumeStrip) return@LaunchedEffect
-        posterScroll.scrollToItem(index+1)
+        posterScroll.scrollToItem(rest)
     }
     LaunchedEffect(index,compact,posterScroll) {
         if(compact || resumeStrip) return@LaunchedEffect
-        if(titles.isNotEmpty() && (posterScroll.firstVisibleItemIndex != index+1 || posterScroll.firstVisibleItemScrollOffset != 0)) {
-            posterScroll.animateScrollToItem(index+1)
+        if(titles.isNotEmpty() && (posterScroll.firstVisibleItemIndex != rest || posterScroll.firstVisibleItemScrollOffset != 0)) {
+            if(cinema) glide.to(posterScroll,rest) else posterScroll.animateScrollToItem(rest)
         }
     }
     LaunchedEffect(selected?.cloudId,canPreview) {
@@ -235,7 +240,9 @@ internal fun ContentCarouselRow(
     val defaultHold = onLongClick ?: LocalTitleActions.current
     val publishFocus = LocalPosterFocusRP200.current
     val currentTitle by rememberUpdatedState(selected)
-    BoxWithConstraints(modifier.fillMaxWidth()) {
+    val page=LocalTvPageRP297.current
+    val alone=cinema && !resumeStrip && page!=Dp.Unspecified
+    BoxWithConstraints(modifier.fillMaxWidth().then(if(alone) Modifier.heightIn(min=page-16.dp) else Modifier)) {
         val railWidth=maxWidth
         val cardHeight = if(artHeight != Dp.Unspecified) artHeight else (maxWidth * .28125f).coerceAtMost(260.dp)
         val cardWidth = minOf(maxWidth * .50f, cardHeight / .5625f)
@@ -280,11 +287,13 @@ internal fun ContentCarouselRow(
                         }
                         true
                     }
-                    .then(if(defaultHold==null || selected==null) Modifier.tvClick(open) else Modifier.tvPlaybackClick(open,{defaultHold(selected)})).clickable(onClick=open)
+                    .then(if(defaultHold==null || selected==null) Modifier.tvClick(open) else Modifier.tvPlaybackClick(open,{defaultHold(selected)}))
+                    // The outline marks focus. The default shading would darken only part of an open card.
+                    .then(if(cinema) Modifier.clickable(null,null,onClick=open) else Modifier.clickable(onClick=open))
                     .semantics { contentDescription=selected?.title ?: loadLabel }
-        Column(Modifier.fillMaxWidth().align(Alignment.CenterStart),verticalArrangement=Arrangement.spacedBy(if(compact) 5.dp else 10.dp)) {
+        Column(Modifier.fillMaxWidth().align(if(alone) Alignment.TopStart else Alignment.CenterStart),verticalArrangement=Arrangement.spacedBy(if(compact) 5.dp else 10.dp)) {
             if(eyebrow!=null && !cinema) Text(eyebrow,color=Accent,fontSize=11.sp,fontWeight=FontWeight.Bold)
-            if(title.isNotBlank()) Text(title,color=Color.White,fontSize=if(compact) 18.sp else 22.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
+            if(title.isNotBlank()) Text(title,color=Color.White,fontSize=if(compact) 18.sp else 22.sp,lineHeight=if(compact) 23.sp else 29.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
             if(cinema) {
                 val video=preview?.takeIf {canPreview && it.first==selected?.cloudId}?.second
                 if(resumeStrip) TvResumeRailRP286(controller,rowTitles,index,focused,railWidth,loadMore!=null || waiting,loadLabel,resumeOrder,

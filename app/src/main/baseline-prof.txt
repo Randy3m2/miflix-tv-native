@@ -1,0 +1,5 @@
+# Compiled ahead of time on install, so the first minutes of browsing are as smooth as later ones.
+HSPLcom/miflix/native2/ui/**;->**(**)**
+HSPLcom/miflix/native2/model/**;->**(**)**
+Lcom/miflix/native2/ui/**;
+Lcom/miflix/native2/model/**;

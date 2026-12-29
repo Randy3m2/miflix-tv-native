@@ -2070,14 +2070,15 @@ class AppState(context: Context) {
         // Only RenTV/Mandanguita can run alongside Native; other installed add-ons are suspended.
         val addon=async {addons()}
         var failure: String?=null
+        var counts: com.miflix.native2.data.NativeSearchCounts?=null
         tv?.begin(TvSourceLookup.NATIVE)
         val builtIn=try {
-            check(token.isNotBlank()) { tr("Vuelve a guardar tu API key de TorBox","Save your TorBox API key again") }
+            check(token.isNotBlank()) { SourceProviderReport.NATIVE_KEY_MISSING }
             val detail=details?.takeIf { selected?.cloudId==item.cloudId } ?: tmdb.details(item)
-            kotlinx.coroutines.withTimeout(10000) { nativeSources.search(owner!!,token,listOf(detail.originalTitle,
+            kotlinx.coroutines.withTimeout(10000) { nativeSources.searchCounted(owner!!,token,listOf(detail.originalTitle,
                 if(com.miflix.native2.data.StreamLanguagePriority.prefersSpanish(audioLanguage))
                     try {tmdb.spanishTitle(item).ifBlank {item.title}} catch(e: CancellationException) {throw e} catch(_: Exception) {item.title}
-                else item.title,item.title,detail.summary.title),item.type,item.year,season,episode,streamSizeBytes,audioLanguage,spanishOnly=nativeSpanishOnlyRP77,sizeAscending=nativeSizeAscendingRP77) }
+                else item.title,item.title,detail.summary.title),item.type,item.year,season,episode,streamSizeBytes,audioLanguage,spanishOnly=nativeSpanishOnlyRP77,sizeAscending=nativeSizeAscendingRP77) }.also {counts=it.counts}.rows
         } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
             failure=tr("Motor nativo: tiempo agotado","Native engine: timed out")
@@ -2086,13 +2087,17 @@ class AppState(context: Context) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            failure=e.message ?: tr("Motor nativo no disponible","Native engine unavailable")
+            failure=if(e.message==SourceProviderReport.NATIVE_KEY_MISSING) tr("Vuelve a guardar tu API key de TorBox","Save your TorBox API key again")
+                else e.message ?: tr("Motor nativo no disponible","Native engine unavailable")
             tv?.failed(TvSourceLookup.NATIVE, SourceProviderReport.failure(e))
             emptyList()
         }
         val nativeRows = if (tv != null && failure == null) {
             val eligible = builtIn.filter(StreamFilters.matcher(item.type, item.year, streamSizeBytes, item.title))
-            tv.accept(TvSourceLookup.NATIVE, ProviderBatch(eligible, builtIn.size))
+            tv.accept(TvSourceLookup.NATIVE, ProviderBatch(eligible, builtIn.size)).also {_->
+                // The add-on size rules are stricter than the search; count what they removed too.
+                counts?.let {tv.counted(TvSourceLookup.NATIVE,it.copy(hiddenBySize=it.hiddenBySize+builtIn.size-eligible.size))}
+            }
         } else builtIn
         val combined = addon.await() + nativeRows
         val links = if (tv == null) sortPlaybackRowsRP92(combined, item) else combined
@@ -4245,6 +4250,13 @@ class AppState(context: Context) {
         val loading=sourceSelection?.loading==true
         sourceSelection=null
         if(loading) latestPlaybackRP87.cancel()
+    }
+
+    /** Turns off "Spanish only" for this profile and searches this title again, from the source list itself. */
+    internal suspend fun showAllNativeLanguagesRP297(selection:SourceSelection) {
+        playbackPrefs.edit().putBoolean(nativeOptionKeyRP77("spanish_only"),false).apply()
+        nativeOptionsRevisionRP77++
+        refreshPlaybackLinks(selection)
     }
 
     suspend fun refreshPlaybackLinks(selection: SourceSelection) {

@@ -61,6 +61,17 @@ internal fun SettingsIconRC103(kind:String,focused:Boolean=false) {
                 "backup" -> {line(.15f,.72f,.15f,.87f);line(.15f,.87f,.85f,.87f);line(.85f,.87f,.85f,.72f);line(.5f,.12f,.5f,.66f);line(.28f,.44f,.5f,.66f);line(.72f,.44f,.5f,.66f)}
                 "previous" -> {line(.2f,.5f,.8f,.5f);line(.2f,.5f,.46f,.24f);line(.2f,.5f,.46f,.76f);line(.8f,.5f,.8f,.8f)}
                 "links" -> {drawRoundRect(c,Offset(w*.08f,h*.3f),Size(w*.5f,h*.4f),androidx.compose.ui.geometry.CornerRadius(w*.15f),style=Stroke(sw));drawRoundRect(c,Offset(w*.42f,h*.3f),Size(w*.5f,h*.4f),androidx.compose.ui.geometry.CornerRadius(w*.15f),style=Stroke(sw))}
+                "tv" -> {drawRoundRect(c,Offset(w*.08f,h*.13f),Size(w*.84f,h*.57f),androidx.compose.ui.geometry.CornerRadius(w*.08f),style=Stroke(sw));line(.5f,.72f,.5f,.86f);line(.3f,.86f,.7f,.86f)}
+                "refresh" -> {drawArc(c,-65f,280f,false,Offset(w*.17f,h*.17f),Size(w*.66f,h*.66f),style=Stroke(sw));line(.8f,.14f,.8f,.43f);line(.8f,.43f,.52f,.43f)}
+                "account","friends" -> {drawCircle(c,w*.18f,Offset(w*.5f,h*.28f),style=Stroke(sw));drawArc(c,190f,160f,false,Offset(w*.17f,h*.48f),Size(w*.66f,h*.6f),style=Stroke(sw))}
+                "language" -> {drawCircle(c,w*.38f,center,style=Stroke(sw));drawOval(c,Offset(w*.32f,h*.12f),Size(w*.36f,h*.76f),style=Stroke(sw));line(.14f,.5f,.86f,.5f)}
+                "play" -> {line(.32f,.16f,.32f,.84f);line(.32f,.16f,.82f,.5f);line(.82f,.5f,.32f,.84f)}
+                "palette" -> {drawCircle(c,w*.37f,center,style=Stroke(sw));for(x in listOf(.34f,.5f,.66f)) drawCircle(c,w*.055f,Offset(w*x,h*.36f));drawCircle(c,w*.07f,Offset(w*.5f,h*.65f))}
+                "storage" -> {drawRoundRect(c,Offset(w*.13f,h*.2f),Size(w*.74f,h*.6f),androidx.compose.ui.geometry.CornerRadius(w*.07f),style=Stroke(sw));line(.15f,.58f,.85f,.58f);drawCircle(c,w*.055f,Offset(w*.7f,h*.69f))}
+                "qr" -> {for((x,y) in listOf(.1f to .1f,.6f to .1f,.1f to .6f)) {drawRect(c,Offset(w*x,h*y),Size(w*.3f,h*.3f),style=Stroke(sw));drawRect(c,Offset(w*(x+.1f),h*(y+.1f)),Size(w*.1f,h*.1f))};line(.6f,.65f,.9f,.65f);line(.75f,.65f,.75f,.9f)}
+                "info" -> {drawCircle(c,w*.38f,center,style=Stroke(sw));drawCircle(c,w*.055f,Offset(w*.5f,h*.31f));line(.5f,.44f,.5f,.69f)}
+                "audio" -> {line(.15f,.39f,.35f,.39f);line(.35f,.39f,.53f,.2f);line(.53f,.2f,.53f,.8f);line(.53f,.8f,.35f,.61f);line(.35f,.61f,.15f,.61f);line(.15f,.61f,.15f,.39f);drawArc(c,-65f,130f,false,Offset(w*.42f,h*.23f),Size(w*.44f,h*.54f),style=Stroke(sw))}
+                "logout" -> {line(.47f,.17f,.15f,.17f);line(.15f,.17f,.15f,.83f);line(.15f,.83f,.47f,.83f);line(.42f,.5f,.9f,.5f);line(.7f,.3f,.9f,.5f);line(.9f,.5f,.7f,.7f)}
                 "home" -> {line(.1f,.45f,.5f,.1f);line(.5f,.1f,.9f,.45f);line(.25f,.4f,.25f,.85f);line(.25f,.85f,.75f,.85f);line(.75f,.85f,.75f,.4f)}
                 "taste" -> {line(.5f,.08f,.5f,.92f);line(.08f,.5f,.92f,.5f);line(.22f,.22f,.78f,.78f);line(.22f,.78f,.78f,.22f);drawCircle(c,w*.14f,center)}
                 else -> {for(i in 0..2) {val y=.25f+i*.25f;drawCircle(c,w*.035f,Offset(w*.15f,h*y));line(.32f,y,.85f,y)}}

@@ -23,14 +23,14 @@ import com.miflix.native2.model.StreamChoice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeout
 
-internal data class MobileExternalRequest(val browser:Boolean,val target:MobileExternalPlayback.Target)
+internal data class MobileExternalRequest(val externalPlayer:Boolean,val target:MobileExternalPlayback.Target)
 
 @Composable
 internal fun MobileExternalPlaybackSheet(state:AppState,item:MediaSummary,request:MobileExternalRequest,close:()->Unit) {
     val context=LocalContext.current
     val owner=state.localExtrasScope()
     val target=request.target
-    var confirmed by remember(request) {mutableStateOf(!request.browser)}
+    var confirmed by remember(request) {mutableStateOf(!request.externalPlayer)}
     var loading by remember(request) {mutableStateOf(false)}
     var failed by remember(request) {mutableStateOf(false)}
     var rows by remember(request) {mutableStateOf<List<StreamChoice>>(emptyList())}
@@ -47,22 +47,24 @@ internal fun MobileExternalPlaybackSheet(state:AppState,item:MediaSummary,reques
         catch(_:Exception) {failed=true}
         finally {loading=false}
     }
-    fun openBrowser(stream:StreamChoice) {
+    fun openExternalPlayer(stream:StreamChoice) {
         if(!valid() || !MobileExternalPlayback.exportable(stream)) return
-        val intent=Intent(Intent.ACTION_VIEW,Uri.parse(stream.url)).apply {
-            addCategory(Intent.CATEGORY_BROWSABLE)
-            selector=Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_BROWSER)
+        // Explicit video MIME type routes the direct URL to compatible media players
+        // (including DiLu Audio), rather than to the default web browser.
+        val intent=Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(Uri.parse(stream.url),"video/*")
+            putExtra(Intent.EXTRA_TITLE,item.title)
         }
-        runCatching {context.startActivity(intent)}
+        runCatching {context.startActivity(Intent.createChooser(intent,tr("Elige un reproductor","Choose a player")))}
             .onSuccess {close()}
-            .onFailure {Toast.makeText(context,tr("No se pudo abrir el navegador.","Unable to open the browser."),Toast.LENGTH_LONG).show()}
+            .onFailure {Toast.makeText(context,tr("No se encontró un reproductor externo compatible.","No compatible external player was found."),Toast.LENGTH_LONG).show()}
     }
-    MobileSheetRP133(if(request.browser) tr("Reproducir en navegador externo","Play on an external browser") else tr("Compartir enlace de reproducción","Share streaming link"),close) {
+    MobileSheetRP133(if(request.externalPlayer) tr("Reproducir en reproductor externo","Play on an external player") else tr("Compartir enlace de reproducción","Share streaming link"),close) {
         Text(item.title,color=Color.White,fontSize=18.sp,fontWeight=FontWeight.Bold)
         if(target.episodeLabel.isNotBlank()) Text(listOf(target.episodeLabel,target.title).filter {it.isNotBlank()}.joinToString(" · "),color=Muted,fontSize=13.sp)
         when {
             !confirmed -> {
-                Text(tr("¿Quieres reproducir este contenido fuera de BruniO?","Do you want to play this content outside BruniO?"),color=Color.White)
+                Text(tr("¿Quieres reproducir este contenido en otro reproductor?","Do you want to play this content in an external player?"),color=Color.White)
                 MobileButtonRP133(tr("Continuar","Continue"),"play",Modifier.fillMaxWidth(),selected=true) {confirmed=true}
                 MobileButtonRP133(tr("Cancelar","Cancel"),"close",Modifier.fillMaxWidth(),click=close)
             }
@@ -97,8 +99,8 @@ internal fun MobileExternalPlaybackSheet(state:AppState,item:MediaSummary,reques
                         Column(Modifier.fillMaxWidth().mobileGlassRP133().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                             Text(stream.name,color=Color.White,fontWeight=FontWeight.Bold,maxLines=3)
                             Text(stream.title,color=Muted,fontSize=12.sp,maxLines=4)
-                            MobileButtonRP133(if(request.browser) tr("Abrir navegador","Open browser") else tr("Seleccionar","Select"),"link",Modifier.fillMaxWidth()) {
-                                if(valid()) {if(request.browser) openBrowser(stream) else chosen=stream}
+                            MobileButtonRP133(if(request.externalPlayer) tr("Abrir reproductor","Open player") else tr("Seleccionar","Select"),"link",Modifier.fillMaxWidth()) {
+                                if(valid()) {if(request.externalPlayer) openExternalPlayer(stream) else chosen=stream}
                             }
                         }
                     }

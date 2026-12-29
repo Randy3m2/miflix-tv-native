@@ -84,7 +84,7 @@ internal fun Modifier.mobileGlassRP133(selected:Boolean=false,radius:Dp=16.dp)=
 internal fun MobileButtonRP133(label:String,icon:String?=null,modifier:Modifier=Modifier,selected:Boolean=false,enabled:Boolean=true,onLongClick:(()->Unit)?=null,click:()->Unit) {
     Row(modifier.heightIn(min=46.dp).mobileGlassRP133(selected, if(ThemeRuntimeRP177.radius<40) 12.dp else 16.dp)
         .semantics {contentDescription=label;role=Role.Button}
-        .then(if(onLongClick==null) Modifier.clickable(enabled=enabled,onClick=click) else Modifier.combinedClickable(enabled=enabled,onClick=click,onLongClick=onLongClick,onLongClickLabel=tr("Reproducir en navegador externo","Play on an external browser"))).padding(horizontal=14.dp,vertical=10.dp),
+        .then(if(onLongClick==null) Modifier.clickable(enabled=enabled,onClick=click) else Modifier.combinedClickable(enabled=enabled,onClick=click,onLongClick=onLongClick,onLongClickLabel=tr("Reproducir en reproductor externo","Play on an external player"))).padding(horizontal=14.dp,vertical=10.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp,Alignment.CenterHorizontally)) {
         if(icon!=null) MobileIconRP133(icon,tint=if(enabled) Color.White else Muted)
         // Chips in horizontal scrolling rows have unbounded width. A weighted

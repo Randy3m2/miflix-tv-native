@@ -273,10 +273,10 @@ internal fun MobileDetailsRP133(state:AppState) {
     var episodeMenu by remember {mutableStateOf<EpisodeSummary?>(null)}
     val externalAllowed=!state.kidsMode && !state.selectedUpcoming
     var externalRequest by remember(item.cloudId,state.localExtrasScope()) {mutableStateOf<MobileExternalRequest?>(null)}
-    fun externalRequestFor(browser:Boolean,ep:EpisodeSummary?=null):MobileExternalRequest {
+    fun externalRequestFor(externalPlayer:Boolean,ep:EpisodeSummary?=null):MobileExternalRequest {
         val resume=state.progress[item.cloudId]
         val target=ep ?: if(item.type=="series") state.episodes.firstOrNull {it.season==(resume?.season ?: 1) && it.episode==(resume?.episode ?: 1)} else null
-        return MobileExternalRequest(browser,com.miflix.native2.data.MobileExternalPlayback.target(item,target))
+        return MobileExternalRequest(externalPlayer,com.miflix.native2.data.MobileExternalPlayback.target(item,target))
     }
     if(externalAllowed) externalRequest?.let {request->
         MobileExternalPlaybackSheet(state,item,request) {externalRequest=null}
@@ -297,7 +297,7 @@ internal fun MobileDetailsRP133(state:AppState) {
         MobileButtonRP133(tr("Elegir fuente","Choose source"),"link",Modifier.fillMaxWidth()) {episodeMenu=null;state.launch {state.chooseEpisodeSources(ep)}}
         if(externalAllowed) {
             MobileButtonRP133(tr("Compartir enlace de reproducción","Share streaming link"),"share",Modifier.fillMaxWidth()) {episodeMenu=null;externalRequest=externalRequestFor(false,ep)}
-            MobileButtonRP133(tr("Reproducir en navegador externo","Play on an external browser"),"link",Modifier.fillMaxWidth()) {episodeMenu=null;externalRequest=externalRequestFor(true,ep)}
+            MobileButtonRP133(tr("Reproducir en reproductor externo","Play on an external player"),"link",Modifier.fillMaxWidth()) {episodeMenu=null;externalRequest=externalRequestFor(true,ep)}
         }
         MobileButtonRP133(tr("Marcar visto","Mark watched"),"check",Modifier.fillMaxWidth()) {state.markWatched(item,ep.season,ep.episode);episodeMenu=null}
     }}

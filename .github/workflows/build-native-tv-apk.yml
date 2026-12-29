@@ -137,7 +137,7 @@ jobs:
           RELEASE_APK: ${{ steps.prepare.outputs.apk }}
         run: |
           TAG="native-v${RELEASE_VERSION}"
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "${GITHUB_SHA}" --title "BruniO TV Native ${RELEASE_VERSION}" --notes "Current version: ${RELEASE_VERSION}. TV Torrentio TB uses decoded stereo PCM audio to recover a stalled audio clock, with local diagnostics retained."
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "${GITHUB_SHA}" --title "BruniO TV Native ${RELEASE_VERSION}" --notes "Current version: ${RELEASE_VERSION}. TV action buttons and Settings remote navigation polished. Header and player unchanged."
           gh release upload "$TAG" "${RELEASE_APK}" update.json --clobber
 
       - name: Update permanent latest channel

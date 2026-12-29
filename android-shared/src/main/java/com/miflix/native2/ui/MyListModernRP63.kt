@@ -176,8 +176,9 @@ internal fun ModernMyListScreenRP63(state:AppState,onBack:()->Unit) {
 @Composable
 private fun MyListAction(label: String, selected: Boolean=false, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    val shape=RoundedCornerShape(9.dp)
-    val fill=when {
+    val modern=modernTvActionRP277()
+    val shape=if(modern) TvActionStyleRP277.shape else RoundedCornerShape(9.dp)
+    val fill=if(modern) TvActionStyleRP277.fill(focused,selected) else when {
         focused -> Color(0xFFF5F5F5)
         selected -> Color(0xFF353535)
         else -> Color(0xFF202020)
@@ -185,9 +186,9 @@ private fun MyListAction(label: String, selected: Boolean=false, onClick: () -> 
     Box(Modifier.height(34.dp).widthIn(min=54.dp)
         .onFocusChanged { focused=it.isFocused }.tvClick(onClick).clickable(onClick=onClick)
         .clip(shape).background(fill)
-        .border(1.dp,Color.White.copy(alpha=if(selected || focused) .55f else .16f),shape)
+        .border(1.dp,if(modern) TvActionStyleRP277.edge(focused,selected) else Color.White.copy(alpha=if(selected || focused) .55f else .16f),shape)
         .padding(horizontal=12.dp),contentAlignment=Alignment.Center) {
-        Text(label,color=if(focused) Color(0xFF141414) else Color.White,fontSize=13.sp,fontWeight=FontWeight.SemiBold)
+        Text(label,color=if(modern) TvActionStyleRP277.ink(focused) else if(focused) Color(0xFF141414) else Color.White,fontSize=13.sp,fontWeight=FontWeight.SemiBold)
     }
 }
 

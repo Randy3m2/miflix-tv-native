@@ -106,15 +106,17 @@ internal fun PartyCode(code: String) {
 @Composable
 private fun PartyToggle(title: String,subtitle: String,checked: Boolean,enabled: Boolean,onToggle: () -> Unit) {
     var focused by remember {mutableStateOf(false)}
+    val modern=modernTvActionRP277()
+    val filled=modern && actionFocusVisibleRP64(focused)
     val activate: () -> Unit={if(enabled) onToggle()}
     Row(Modifier.fillMaxWidth().onFocusChanged {focused=it.isFocused}
         .tvClick(activate).clickable(onClick=activate)
-        .background(Color(0xFF0A0A10),RoundedCornerShape(28.dp))
-        .border(2.dp,if(focused) Accent else Color.Transparent,RoundedCornerShape(28.dp)).padding(18.dp),
+        .background(if(modern) TvActionStyleRP277.fill(filled,checked) else Color(0xFF0A0A10),RoundedCornerShape(28.dp))
+        .border(if(modern) 1.dp else 2.dp,if(modern) TvActionStyleRP277.edge(filled,checked) else if(focused) Accent else Color.Transparent,RoundedCornerShape(28.dp)).padding(18.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-            Text(title,color=Color.White,fontSize=17.sp,fontWeight=FontWeight.SemiBold)
-            Text(subtitle,color=Muted,fontSize=12.sp,lineHeight=16.sp)
+            Text(title,color=if(modern) TvActionStyleRP277.ink(filled) else Color.White,fontSize=17.sp,fontWeight=FontWeight.SemiBold)
+            Text(subtitle,color=if(filled) TvActionStyleRP277.focusMuted else Muted,fontSize=12.sp,lineHeight=16.sp)
         }
         Box(Modifier.size(42.dp,24.dp).background(if(checked) Accent else Color(0xFF555562),CircleShape).padding(3.dp)) {
             Box(Modifier.align(if(checked) Alignment.CenterEnd else Alignment.CenterStart).size(18.dp).background(Color.White,CircleShape))

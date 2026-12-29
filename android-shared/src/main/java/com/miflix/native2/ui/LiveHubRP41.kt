@@ -483,12 +483,13 @@ private fun HubLidomRP41(state:AppState,modifier:Modifier) {
 internal fun HubCategoryChipRP42(label:String,selected:Boolean,click:()->Unit) {
     var focused by remember {mutableStateOf(false)}
     val active=actionFocusVisibleRP64(focused)
-    val tone by animateColorAsState(if(active) Color(0xFFF5F5F5) else Color.Transparent,tween(120),label="hubChipFillRP198")
+    val modern=modernTvActionRP277()
+    val tone by animateColorAsState(if(modern) TvActionStyleRP277.fill(active,selected) else if(active) Color(0xFFF5F5F5) else Color.Transparent,tween(120),label="hubChipFillRP198")
     val textTone by animateColorAsState(if(active) Color(0xFF171717) else Color.White,tween(120),label="hubChipTextRP198")
-    val shape=RoundedCornerShape(18.dp)
-    Row(Modifier.clip(shape).background(GlassActionBrushRP108(false,selected))
+    val shape=if(modern) TvActionStyleRP277.shape else RoundedCornerShape(18.dp)
+    Row(Modifier.clip(shape).then(if(modern) Modifier else Modifier.background(GlassActionBrushRP108(false,selected)))
         .background(tone,shape)
-        .border(1.dp,if(active) Color.White else if(selected) Color(0xFF727272) else Color(0xFF2A2A2A),shape)
+        .border(1.dp,if(modern) TvActionStyleRP277.edge(active,selected) else if(active) Color.White else if(selected) Color(0xFF727272) else Color(0xFF2A2A2A),shape)
         .onFocusChanged {focused=it.isFocused}.tvClick(click).clickable(onClick=click).padding(horizontal=16.dp,vertical=12.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
         Canvas(Modifier.size(16.dp)) {

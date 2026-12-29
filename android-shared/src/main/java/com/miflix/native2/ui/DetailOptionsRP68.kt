@@ -73,13 +73,14 @@ internal fun DetailOptionsPanelRP68(title:String,image:String?,playback:List<Det
 private fun DetailCloseRP70(close:()->Unit) {
     var focused by remember {mutableStateOf(false)}
     val selected=actionFocusVisibleRP64(focused)
+    val modern=modernTvActionRP277()
     val label=tr("Cerrar","Close")
-    Box(Modifier.size(46.dp).clip(RoundedCornerShape(12.dp))
-        .background(GlassActionBrushRP108(selected))
+    Box(Modifier.size(46.dp).clip(if(modern) TvActionStyleRP277.shape else RoundedCornerShape(12.dp))
+        .then(if(modern) Modifier.background(TvActionStyleRP277.fill(selected)) else Modifier.background(GlassActionBrushRP108(selected)))
         .semantics {contentDescription=label}
-        .onFocusChanged {focused=it.isFocused}.tvClick(close).focusable()
+        .onFocusChanged {focused=it.isFocused}.tvClick(close).then(if(modern) Modifier else Modifier.focusable())
         .clickable(role=Role.Button,onClick=close),contentAlignment=Alignment.Center) {
-        DetailIconRP68("close",Color.White)
+        DetailIconRP68("close",if(modern) TvActionStyleRP277.ink(selected) else Color.White)
     }
 }
 
@@ -95,9 +96,10 @@ private fun DetailActionGroupRP68(actions:List<DetailOptionRP68>,modifier:Modifi
 private fun DetailActionRP68(option:DetailOptionRP68,modifier:Modifier=Modifier) {
     var focused by remember {mutableStateOf(false)}
     val selected=actionFocusVisibleRP64(focused)
-    val ink=if(selected)Color.White else Color(0xFFEAEAEA)
-    Row(modifier.heightIn(min=58.dp).clip(RoundedCornerShape(10.dp))
-        .background(GlassActionBrushRP108(selected))
+    val modern=modernTvActionRP277()
+    val ink=if(modern) TvActionStyleRP277.ink(selected) else if(selected)Color.White else Color(0xFFEAEAEA)
+    Row(modifier.heightIn(min=58.dp).clip(if(modern) TvActionStyleRP277.shape else RoundedCornerShape(10.dp))
+        .then(if(modern) Modifier.background(TvActionStyleRP277.fill(selected)) else Modifier.background(GlassActionBrushRP108(selected)))
         .onFocusChanged {focused=it.isFocused}.tvClick(option.action).clickable(onClick=option.action)
         .padding(horizontal=13.dp,vertical=13.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
         DetailIconRP68(option.icon,ink)

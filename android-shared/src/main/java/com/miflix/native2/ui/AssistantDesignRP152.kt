@@ -39,15 +39,16 @@ internal val AssistantIdeasRP152=listOf(
 @Composable
 internal fun AssistantActionRP152(label:String,icon:String?=null,selected:Boolean=false,modifier:Modifier=Modifier,onClick:()->Unit) {
     var focused by remember {mutableStateOf(false)}
-    val shape=RoundedCornerShape(14.dp)
+    val modern=modernTvActionRP277()
+    val shape=if(modern) TvActionStyleRP277.shape else RoundedCornerShape(14.dp)
     Row(modifier.heightIn(min=42.dp).onFocusChanged {focused=it.isFocused}
         .semantics {contentDescription=label;role=Role.Button}
-        .clip(shape).background(if(focused) Color(0xfff0ebff) else if(selected) Color(0xff5e4989) else Color.White.copy(alpha=.055f))
-        .border(if(focused) 2.dp else 1.dp,if(focused) Accent else if(selected) Color(0xffbf9dff) else Color.White.copy(alpha=.12f),shape)
+        .clip(shape).background(if(modern) TvActionStyleRP277.fill(focused,selected) else if(focused) Color(0xfff0ebff) else if(selected) Color(0xff5e4989) else Color.White.copy(alpha=.055f))
+        .border(if(focused && !modern) 2.dp else 1.dp,if(modern) TvActionStyleRP277.edge(focused,selected) else if(focused) Accent else if(selected) Color(0xffbf9dff) else Color.White.copy(alpha=.12f),shape)
         .tvClick(onClick).clickable(onClick=onClick).padding(horizontal=15.dp,vertical=10.dp),
         horizontalArrangement=Arrangement.spacedBy(8.dp,Alignment.CenterHorizontally),verticalAlignment=Alignment.CenterVertically) {
-        if(icon!=null) MobileIconRP133(icon,tint=if(focused) Color(0xff251d3c) else Color.White)
-        Text(label,color=if(focused) Color(0xff251d3c) else Color.White,fontSize=13.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
+        if(icon!=null) MobileIconRP133(icon,tint=if(modern) TvActionStyleRP277.ink(focused) else if(focused) Color(0xff251d3c) else Color.White)
+        Text(label,color=if(modern) TvActionStyleRP277.ink(focused) else if(focused) Color(0xff251d3c) else Color.White,fontSize=13.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
     }
 }
 

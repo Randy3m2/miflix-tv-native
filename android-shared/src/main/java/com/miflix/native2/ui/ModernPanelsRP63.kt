@@ -39,13 +39,18 @@ internal val ModernBorderRP63=Color(0xFF35373E)
 internal fun ModernButtonRP63(text:String,modifier:Modifier=Modifier,primary:Boolean=false,enabled:Boolean=true,destructive:Boolean=false,action:()->Unit) {
     var focused by remember {mutableStateOf(false)}
     val active=actionFocusVisibleRP64(focused && enabled)
-    val shape=RoundedCornerShape(12.dp)
-    Box(modifier.onFocusChanged {focused=it.isFocused}.focusable(enabled)
+    val modern=modernTvActionRP277()
+    val shape=if(modern) TvActionStyleRP277.shape else RoundedCornerShape(12.dp)
+    Box(modifier.onFocusChanged {focused=it.isFocused}
+        .then(if(modern) Modifier else Modifier.focusable(enabled))
         .tvClick {if(enabled) action()}.clickable(enabled=enabled,onClick=action)
-        .background(GlassActionBrushRP108(active,primary,destructive),shape)
-        .border(if(active) 2.dp else 1.dp,if(active) Accent else if(primary) Accent.copy(alpha=.55f) else ModernBorderRP63,shape)
+        .then(if(modern) Modifier.background(TvActionStyleRP277.fill(active,primary),shape)
+            else Modifier.background(GlassActionBrushRP108(active,primary,destructive),shape))
+        .border(if(active && !modern) 2.dp else 1.dp,if(modern) TvActionStyleRP277.edge(active,primary,destructive)
+            else if(active) Accent else if(primary) Accent.copy(alpha=.55f) else ModernBorderRP63,shape)
         .padding(horizontal=18.dp,vertical=13.dp),contentAlignment=Alignment.Center) {
-        Text(text,color=if(!enabled) Color(0xFF666871) else if(active) Color.White else if(destructive) Color(0xFFFF858D) else Color.White,fontSize=15.sp,fontWeight=if(active) FontWeight.Bold else FontWeight.SemiBold)
+        Text(text,color=if(!enabled) Color(0xFF666871) else if(modern) TvActionStyleRP277.ink(active,destructive)
+            else if(active) Color.White else if(destructive) Color(0xFFFF858D) else Color.White,fontSize=15.sp,fontWeight=if(active && !modern) FontWeight.Bold else FontWeight.SemiBold)
     }
 }
 

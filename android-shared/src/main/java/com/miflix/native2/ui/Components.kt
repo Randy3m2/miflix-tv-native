@@ -202,11 +202,12 @@ fun FocusButton(
 ) {
     var focused by remember { mutableStateOf(false) }
     val actionFocused=actionFocusVisibleRP64(focused)
-    val actionShape=themeShapeRP181(if(ThemeRuntimeRP177.id.isBlank()) 50.dp else 16.dp)
-    val focusScale by animateFloatAsState(if(actionFocused) 1.024f else 1f,tween(115),label="actionFocusScaleRP193")
-    val borderTone by animateColorAsState(if(actionFocused) Color.White else if(destructive) Color(0xFF78404B) else if(primary) Accent.copy(alpha=.55f) else PanelBorder,tween(115),label="actionBorderRP193")
-    val focusFillRP197 by animateColorAsState(if(actionFocused) Color(0xFFF5F5F5) else Color.Transparent,tween(125),label="actionWhiteFillRP197")
-    val textToneRP197 by animateColorAsState(if(actionFocused) Color(0xFF161616) else if(destructive) Color(0xFFFFB9C3) else Color.White,tween(125),label="actionTextRP197")
+    val modern=modernTvActionRP277()
+    val actionShape=if(modern) TvActionStyleRP277.shape else themeShapeRP181(if(ThemeRuntimeRP177.id.isBlank()) 50.dp else 16.dp)
+    val focusScale by animateFloatAsState(if(actionFocused && !modern) 1.024f else 1f,tween(115),label="actionFocusScaleRP193")
+    val borderTone by animateColorAsState(if(modern) TvActionStyleRP277.edge(actionFocused,primary,destructive) else if(actionFocused) Color.White else if(destructive) Color(0xFF78404B) else if(primary) Accent.copy(alpha=.55f) else PanelBorder,tween(115),label="actionBorderRP193")
+    val focusFillRP197 by animateColorAsState(if(modern) TvActionStyleRP277.fill(actionFocused,primary) else if(actionFocused) Color(0xFFF5F5F5) else Color.Transparent,tween(125),label="actionWhiteFillRP197")
+    val textToneRP197 by animateColorAsState(if(modern) TvActionStyleRP277.ink(actionFocused,destructive) else if(actionFocused) Color(0xFF161616) else if(destructive) Color(0xFFFFB9C3) else Color.White,tween(125),label="actionTextRP197")
     Box(
         modifier
             .graphicsLayer { scaleX=focusScale; scaleY=focusScale }
@@ -217,10 +218,10 @@ fun FocusButton(
 
             .then(if (onLongClick != null) Modifier.tvPlaybackClick(onClick, onLongClick) else Modifier.tvClick(onClick))
             .clickable(onClick = onClick)
-            .background(GlassActionBrushRP108(false,primary,destructive),actionShape)
+            .then(if(modern) Modifier else Modifier.background(GlassActionBrushRP108(false,primary,destructive),actionShape))
             .background(focusFillRP197,actionShape)
-            .border(if (actionFocused) 2.dp else 1.dp,borderTone,actionShape)
-            .then(if(actionFocused) Modifier else Modifier.themeOrnamentRP181())
+            .border(if (actionFocused && !modern) 2.dp else 1.dp,borderTone,actionShape)
+            .then(if(actionFocused || modern) Modifier else Modifier.themeOrnamentRP181())
             .padding(horizontal = horizontalPadding, vertical = if(LocalSimpleHome.current) 16.dp else 12.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -229,7 +230,7 @@ fun FocusButton(
             text,
             color = textToneRP197,
             fontSize = if(LocalSimpleHome.current) 20.sp else 15.sp, lineHeight=if(LocalSimpleHome.current) 25.sp else 20.sp,
-            fontWeight = FontWeight.Bold, maxLines=1, overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis
+            fontWeight = if(modern) FontWeight.SemiBold else FontWeight.Bold, maxLines=1, overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis
         )
         }
     }
@@ -239,7 +240,7 @@ fun FocusButton(
 fun BackIconButton(whiteFocus: Boolean=false, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val actionFocused=actionFocusVisibleRP64(focused)
-    val whiteActive=whiteFocus && actionFocused
+    val whiteActive=(whiteFocus || modernTvActionRP277()) && actionFocused
     val shape=RoundedCornerShape(22.dp)
     Box(Modifier.size(44.dp).semantics { contentDescription=tr("Volver","Back") }.onFocusChanged { focused=it.isFocused }.tvClick(onClick)
         .clickable(onClick=onClick)
@@ -646,7 +647,9 @@ fun Sidebar(screen: Screen,profileName: String,onNavigate: (Screen) -> Unit,noti
                     else NavigationTab(
                         label,selected=highlightedRP195==destination,onFocused=focusChange,modifier=loc,onClick=activate,sharedHighlightRP195=true)
                 }
-                if(guestExitRP150!=null) item(key="guest-exit-rp150") {FocusButton(tr("Salir invitado","Exit guest"),onFocused={guestExitFocused=it},onClick=guestExitRP150)}
+                if(guestExitRP150!=null) item(key="guest-exit-rp150") {CompositionLocalProvider(LocalLegacyTvActionRP277 provides true) {
+                    FocusButton(tr("Salir invitado","Exit guest"),onFocused={guestExitFocused=it},onClick=guestExitRP150)
+                }}
             }
         }
         Row(Modifier.width(if(assistantOpenRP150!=null) 164.dp else 120.dp),horizontalArrangement=Arrangement.spacedBy(9.dp,Alignment.End),verticalAlignment=Alignment.CenterVertically) {

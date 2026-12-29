@@ -253,7 +253,7 @@ private fun SpotlightCard(item: MediaSummary,expanded: Boolean,landscape: Boolea
 @Composable
 internal fun CinematicSearchScreen(state: AppState,onBack: () -> Unit,initialAi:Boolean=false) {
     val easySearchRP80=LocalEasySearchRP80.current
-    val owner=state.searchHistoryOwner()
+    val owner=state.searchHistoryOwner()+":"+state.searchVisitRP270
     var aiMode by rememberSaveable(owner) {mutableStateOf(initialAi && state.assistantEnabledRP155 && !state.kidsMode && !easySearchRP80)}
     val openGuest=LocalGuestOpenRP154.current
     LaunchedEffect(state.assistantEnabledRP155) {if(!state.assistantEnabledRP155) aiMode=false}

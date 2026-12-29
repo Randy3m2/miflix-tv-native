@@ -59,8 +59,10 @@ internal fun DetailOptionsPanelRP68(title:String,image:String?,playback:List<Det
                 Spacer(Modifier.height(18.dp))
                 // One bounded scroll container keeps every action reachable on smaller TVs.
                 Row(Modifier.fillMaxWidth().weight(1f,fill=false).verticalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(16.dp)) {
-                    DetailActionGroupRP68(tr("REPRODUCCIÓN","PLAYBACK"),playback,Modifier.weight(1f),first)
-                    DetailActionGroupRP68(tr("TU CONTENIDO","YOUR COLLECTION"),collection,Modifier.weight(1f),null)
+                    val all=playback+collection
+                    val split=(all.size+1)/2
+                    DetailActionGroupRP68(all.take(split),Modifier.weight(1f),first)
+                    DetailActionGroupRP68(all.drop(split),Modifier.weight(1f),null)
                 }
             }
         }
@@ -82,9 +84,9 @@ private fun DetailCloseRP70(close:()->Unit) {
 }
 
 @Composable
-private fun DetailActionGroupRP68(title:String,actions:List<DetailOptionRP68>,modifier:Modifier,first:FocusRequester?) {
+private fun DetailActionGroupRP68(actions:List<DetailOptionRP68>,modifier:Modifier,first:FocusRequester?) {
     Column(modifier,verticalArrangement=Arrangement.spacedBy(7.dp)) {
-        Text(title,color=Color(0xFF999999),fontSize=11.sp,fontWeight=FontWeight.SemiBold,letterSpacing=1.sp,modifier=Modifier.padding(start=12.dp,bottom=5.dp))
+
         actions.forEachIndexed {index,option -> DetailActionRP68(option,Modifier.fillMaxWidth().then(if(index==0&&first!=null)Modifier.focusRequester(first) else Modifier))}
     }
 }

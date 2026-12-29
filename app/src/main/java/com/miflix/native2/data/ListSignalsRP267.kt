@@ -22,17 +22,27 @@ internal object ListSignalsRP267 {
         catch(_:Exception) { /* reconciliation covers missed hints */ }
     }
 
-    suspend fun watch(owner:String,onSignal:()->Unit={},refresh:suspend ()->Unit):Unit=coroutineScope {
-        val room="realtime:"+topic(owner)
-        val changes=Channel<Unit>(Channel.CONFLATED)
-        changes.trySend(Unit)
-        launch {
-            while(isActive) {
-                withTimeoutOrNull(60_000L) { changes.receive() }
-                refresh()
-                delay(750)
+    internal suspend fun collectChanges(changes:Channel<Unit>,periodic:Boolean,refresh:suspend ()->Unit) {
+        while(currentCoroutineContext().isActive) {
+            if(periodic) withTimeoutOrNull(60_000L) { changes.receive() }
+            else {
+                changes.receive()
+                // First send resumes the waiter directly. Fold the queued burst into this read.
+                delay(150)
+                changes.tryReceive()
             }
+            refresh()
+            delay(750)
         }
+    }
+
+    suspend fun watch(owner:String,onSignal:()->Unit={},entrySignals:Channel<Unit>?=null,refresh:suspend ()->Unit):Unit=coroutineScope {
+        val room="realtime:"+topic(owner)
+        // TV supplies entry events and reconciles on join, reconnect and broadcast.
+        // Keep the default behavior for mobile.
+        val changes=entrySignals ?: Channel<Unit>(Channel.CONFLATED)
+        if(entrySignals==null) changes.trySend(Unit)
+        launch { collectChanges(changes,entrySignals==null,refresh) }
         var retry=1000L
         while(isActive) {
             val ack=Channel<Boolean>(Channel.CONFLATED)

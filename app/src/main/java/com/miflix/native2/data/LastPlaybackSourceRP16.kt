@@ -16,7 +16,11 @@ internal class LastPlaybackSourceRP16(private val read:()->String,private val wr
     }
     private fun document()=runCatching {JSONObject(read())}.getOrDefault(JSONObject())
     fun get(key:String):StreamChoice? = runCatching {
-        val row=document().optJSONObject(key)?.optJSONObject("stream") ?: return null
+        val entry=document().optJSONObject(key) ?: return null
+        val row=entry.optJSONObject("stream") ?: return null
+        // Debrid redirects and signed URLs must be resolved again on later sessions.
+        val age=System.currentTimeMillis()-entry.optLong("at",0L)
+        if(age !in 0L..1_800_000L) return null
         val url=row.getString("url")
         if(URI(url).scheme !in setOf("http","https")) return null
         val headers=row.optJSONObject("headers")

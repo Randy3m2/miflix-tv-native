@@ -20,9 +20,15 @@ internal class CatalogRowsRP270 {
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class,androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 internal fun CatalogListRP270(state:AppState,name:String,build:CatalogRowsRP270.()->Unit) {
+    // A nested Home route may not reclaim the header. Enable D-pad focus even then.
+    val input=androidx.compose.ui.platform.LocalInputModeManager.current
+    val mobile=LocalMobileBrunioRP133.current
+    LaunchedEffect(input,mobile) {
+        if(!mobile) input.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard)
+    }
     val rows=CatalogRowsRP270().apply(build).rows
     val owner="${state.localExtrasScope()}:${state.interfaceLanguage}:$name"
     val position=remember(owner) {state.homePositionsRP165.getOrPut(owner) {HomePositionRP165()}}

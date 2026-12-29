@@ -14,10 +14,10 @@ class ListSignalsRP270Test {
         }
         try {
             delay(10_500)
-            assertEquals(0,reads)
+            assertEquals("idle",0,reads)
             repeat(5) {signals.trySend(Unit)}
-            delay(850)
-            assertEquals(1,reads)
+            delay(1300)
+            assertEquals("burst",1,reads)
             signals.trySend(Unit)
             withTimeout(2500L) {while(reads<2) delay(10)}
             assertEquals(2,reads)

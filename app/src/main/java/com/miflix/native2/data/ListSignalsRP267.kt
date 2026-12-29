@@ -25,7 +25,12 @@ internal object ListSignalsRP267 {
     internal suspend fun collectChanges(changes:Channel<Unit>,periodic:Boolean,refresh:suspend ()->Unit) {
         while(currentCoroutineContext().isActive) {
             if(periodic) withTimeoutOrNull(60_000L) { changes.receive() }
-            else changes.receive()
+            else {
+                changes.receive()
+                // First send resumes the waiter directly. Fold the queued burst into this read.
+                delay(150)
+                changes.tryReceive()
+            }
             refresh()
             delay(750)
         }

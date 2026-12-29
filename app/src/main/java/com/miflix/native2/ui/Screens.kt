@@ -1980,6 +1980,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
     }
 
     val attachedView=remember(player) { java.util.concurrent.atomic.AtomicReference<PlayerView?>() }
+    val resumeGuard=remember(player) {com.miflix.native2.player.ResumeGuardRP272(request.resumeMs)}
     val tvPartyRoom=state.watchParty?.roomCode?.takeIf {!mobileRP133 && !request.live && state.partyRole!=null}
     val partyFrames=remember(player,tvPartyRoom,state.partyRole) {PartyFramesRP265()}
     val guestClock=remember(player,tvPartyRoom,state.partyRole) {PartyGuestClockRP265()}
@@ -2094,15 +2095,19 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             "seek_forward" -> player.seekTo((player.currentPosition+10_000).coerceAtMost(player.duration.takeIf {it>0} ?: Long.MAX_VALUE))
             "subtitles" -> {controlsVisible=true;playerMenu="subtitles"}
             "subtitles_toggle" -> player.trackSelectionParameters=player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT,!player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)).build()
-            "sources" -> if(request.liveProvider=="lidom") state.showLidomSources(request) else if(request.live) {controlsVisible=true;playerMenu=if(request.liveProvider=="sports") "sports_links" else "channels"} else state.playerSources(request,player.currentPosition)
+            "sources" -> if(request.liveProvider=="lidom") state.showLidomSources(request) else if(request.live) {controlsVisible=true;playerMenu=if(request.liveProvider=="sports") "sports_links" else "channels"} else state.playerSources(request,resumeGuard.bookmark(player.currentPosition))
         }
     }
 
+    var cleanResume by remember(player) {mutableStateOf(false)}
     val skipGuard=remember(player) {com.miflix.native2.player.IntroSeekRP270()}
     DisposableEffect(player,skipGuard) {
         val seekListener=object:Player.Listener {
             override fun onPositionDiscontinuity(oldPosition:Player.PositionInfo,newPosition:Player.PositionInfo,reason:Int) {
-                if(reason==Player.DISCONTINUITY_REASON_SEEK) skipGuard.cancel()
+                if(reason==Player.DISCONTINUITY_REASON_SEEK) {
+                    skipGuard.cancel()
+                    resumeGuard.manualSeek()
+                }
             }
         }
         player.addListener(seekListener)
@@ -2110,7 +2115,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
     }
     fun parkCurrentPlayback() {
         if(state.playerRequest?.playbackId!=request.playbackId) return
-        val position=skipGuard.bookmark(player.currentPosition).coerceAtLeast(0L)
+        val position=resumeGuard.bookmark(skipGuard.bookmark(player.currentPosition)).coerceAtLeast(0L)
         applyingRemote=true;player.pause();applyingRemote=false
         if(state.parkPlayback(request,position) && state.partyRole==PartyRole.HOST) {
             val room=state.watchParty?.roomCode
@@ -2280,10 +2285,10 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         }
     }
     LaunchedEffect(player,firstFrame,state.easyModeRP79,state.subtitleLanguage) {
-        if(!firstFrame || !state.easyModeRP79 || request.live || !com.miflix.native2.data.StreamLanguagePriority.prefersSpanish(state.subtitleLanguage) || easySpanishTextRP89()!=null) return@LaunchedEffect
+        if(cleanResume || !firstFrame || !state.easyModeRP79 || request.live || !com.miflix.native2.data.StreamLanguagePriority.prefersSpanish(state.subtitleLanguage) || easySpanishTextRP89()!=null) return@LaunchedEffect
         val owner=state.localExtrasScope()
         val choices=try {kotlinx.coroutines.withTimeoutOrNull(8000L) {state.playbackSubtitles(request)}.orEmpty()} catch(e:kotlinx.coroutines.CancellationException) {throw e} catch(_:Exception) {emptyList()}
-        if(owner!=state.localExtrasScope() || state.playerRequest?.playbackId!=request.playbackId || player.playbackState==Player.STATE_ENDED || easySpanishTextRP89()!=null) return@LaunchedEffect
+        if(cleanResume || owner!=state.localExtrasScope() || state.playerRequest?.playbackId!=request.playbackId || player.playbackState==Player.STATE_ENDED || easySpanishTextRP89()!=null) return@LaunchedEffect
         val selected=choices.filter {com.miflix.native2.data.SpanishAudioRP83.rank(it.lang,it.label)>=0}
             .minByOrNull {com.miflix.native2.data.SpanishAudioRP83.rank(it.lang,it.label)} ?: return@LaunchedEffect
         val media=player.currentMediaItem ?: return@LaunchedEffect
@@ -2310,8 +2315,14 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
     fun advanceSourceOrShow(message: String) {
         if(advancingSource || state.playerRequest?.playbackId!=request.playbackId || state.sourceSelection!=null) return
         if(!mobileRP133 && !request.live && state.watchParty==null) state.forgetStalledLinkRP270(request)
+        // A second frozen resume at the same bookmark needs a choice, not ten replacements.
+        if(cleanResume && !resumeGuard.confirmed && request.sourceFallbackPlaying!=null && state.watchParty==null) {
+            state.finishPlaybackLoading(request.playbackId)
+            playbackError=message
+            return
+        }
         advancingSource=true
-        val position=if(firstFrame) player.currentPosition.coerceAtLeast(0) else player.currentPosition.coerceAtLeast(request.resumeMs)
+        val position=if(firstFrame) resumeGuard.bookmark(player.currentPosition.coerceAtLeast(0)) else player.currentPosition.coerceAtLeast(request.resumeMs)
         val playing=player.playWhenReady
         state.launch {
             try {
@@ -2342,6 +2353,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
     LaunchedEffect(player,request.playbackId) {
         val watchdog=com.miflix.native2.player.SourceStallWatchdog()
         val vodClock=com.miflix.native2.player.VodClockRP271()
+        var remembered=false
         while(!request.live) {
             delay(500)
             val eligible=state.playerRequest?.playbackId==request.playbackId && state.watchParty==null &&
@@ -2399,16 +2411,27 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                     eligible && playerMenu==null && state.screen==Screen.PLAYER &&
                         player.playbackState!=Player.STATE_ENDED &&
                         player.playbackSuppressionReason==Player.PLAYBACK_SUPPRESSION_REASON_NONE)
-            // A short burst followed by a dead resume range: reopen once just before it.
-            // Preserve the original RP267 deadline if the same link remains stuck.
-            if(!expired && vodClock.retryResume(now,request.resumeMs,player.currentPosition,
-                !mobileRP133 && eligible && firstFrame && playerMenu==null && state.screen==Screen.PLAYER &&
-                    failure==null && buffering && player.isCurrentMediaItemSeekable &&
-                    player.playbackSuppressionReason==Player.PLAYBACK_SUPPRESSION_REASON_NONE)) {
-                val at=(request.resumeMs-3_000L).coerceAtLeast(0L)
-                player.stop()
-                player.seekTo(at)
-                player.prepare()
+            val sourceError=failure!=null && com.miflix.native2.player.SourceFallbackBudget.sourceFailure(failure.errorCode)
+            val activeResume=!mobileRP133 && eligible && firstFrame && playerMenu==null &&
+                state.screen==Screen.PLAYER && request.momentEndMs<=0 && player.playbackState!=Player.STATE_ENDED &&
+                player.playbackSuppressionReason==Player.PLAYBACK_SUPPRESSION_REASON_NONE
+            val restart=resumeGuard.sample(now,player.currentPosition,player.isPlaying,activeResume,sourceError)
+            if(!remembered && activeResume && resumeGuard.confirmed && (!strictSpanishRP83 || spanishVerifiedRP83)) {
+                remembered=true
+                state.rememberSuccessfulPlaybackRP16(request)
+            }
+            if(restart!=null && !expired && (failure==null || sourceError)) {
+                cleanResume=true
+                state.forgetStalledLinkRP270(request)
+                pictureGuard=PartyFramesRP265()
+                surfaceGeneration++
+                try {
+                    player.reopenResumeRP272(restart)
+                    android.widget.Toast.makeText(context,tr("Retomando unos segundos antes…",
+                        "Resuming a few seconds earlier…"),android.widget.Toast.LENGTH_SHORT).show()
+                } catch(e:IllegalStateException) {
+                    advanceSourceOrShow(tr("No se pudo reanudar este enlace.","Could not resume this source."))
+                }
                 continue
             }
             if(eligible && failure!=null && com.miflix.native2.player.SourceFallbackBudget.sourceFailure(failure.errorCode)) {
@@ -2469,6 +2492,11 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         val listener = object : Player.Listener {
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 if(state.playerRequest?.playbackId!=request.playbackId) return
+                // Give the resume guard sole ownership of a failure after the poster frame.
+                if(!mobileRP133 && !request.live && request.momentEndMs<=0 && state.watchParty==null &&
+                    firstFrame && request.resumeMs>0L && player.playWhenReady && state.appForeground && !mini &&
+                    playerMenu==null && state.sourceSelection==null && !state.isPlaybackParked(request) &&
+                    com.miflix.native2.player.SourceFallbackBudget.sourceFailure(error.errorCode)) return
                 if(retry404RP144.offer(error,liveHttpStatusRP144(error))) return
                 if(sportsRecoveringRP137 || sportsExhaustedRP137 || sportsRetryPendingRP137) return
                 if(sportsRetryRP108.take(request.live,request.sportsRecordingRP72,request.liveProvider)) {
@@ -2527,7 +2555,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                             player.trackSelectionParameters=player.trackSelectionParameters.buildUpon()
                                 .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO,false)
                                 .setOverrideForType(androidx.media3.common.TrackSelectionOverride(group.mediaTrackGroup,index)).build()
-                        } else {if(!spanishVerifiedRP83 && firstFrame) state.rememberSuccessfulPlaybackRP16(request);spanishVerifiedRP83=true;player.volume=1f}
+                        } else {if(!spanishVerifiedRP83 && firstFrame && (mobileRP133 || request.resumeMs<=0)) state.rememberSuccessfulPlaybackRP16(request);spanishVerifiedRP83=true;player.volume=1f}
                     } else {spanishVerifiedRP83=false;player.volume=0f}
                 }
                 if(!strictSpanishRP83 && !restoredSeriesAudio && savedSeriesTracks!=null && value.groups.any {it.type==C.TRACK_TYPE_AUDIO}) {
@@ -2582,7 +2610,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             }
 
             override fun onIsPlayingChanged(value:Boolean) {retry404RP144.onPlaying(value)}
-            override fun onRenderedFirstFrame() {if(state.playerRequest?.playbackId!=request.playbackId) return;if(!firstFrame && state.localExtrasScope()==assistantOwnerRP158) com.miflix.native2.data.AssistantLocalRP158.recordWatch(context,assistantOwnerRP158,request.item,request.season,request.episode,request.playbackId);if(!firstFrame && (!strictSpanishRP83 || spanishVerifiedRP83)) state.rememberSuccessfulPlaybackRP16(request);state.recordSuccessfulLiveChannel(request);if(!firstFrame) LiveHubPlaybackRP41.remember(context,state,request);state.socialPlaybackStarted(request,player.currentPosition,player.duration);if(!firstFrame) state.markLidomSourceWorking(request);firstFrame=true;state.finishPlaybackLoading(request.playbackId)}
+            override fun onRenderedFirstFrame() {if(state.playerRequest?.playbackId!=request.playbackId) return;if(!firstFrame && state.localExtrasScope()==assistantOwnerRP158) com.miflix.native2.data.AssistantLocalRP158.recordWatch(context,assistantOwnerRP158,request.item,request.season,request.episode,request.playbackId);if(!firstFrame && (mobileRP133 || request.resumeMs<=0) && (!strictSpanishRP83 || spanishVerifiedRP83)) state.rememberSuccessfulPlaybackRP16(request);state.recordSuccessfulLiveChannel(request);if(!firstFrame) LiveHubPlaybackRP41.remember(context,state,request);state.socialPlaybackStarted(request,player.currentPosition,player.duration);if(!firstFrame) state.markLidomSourceWorking(request);firstFrame=true;state.finishPlaybackLoading(request.playbackId)}
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if(state.playerRequest?.playbackId!=request.playbackId) return
                 if(playbackState==Player.STATE_READY) state.socialPlaybackReady(request,player.currentPosition,player.duration)
@@ -2606,7 +2634,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                 playbackView.keepScreenOn=previousKeepScreenOn
                 player.removeListener(listener)
                 if(replacing) player.pause() else parkCurrentPlayback()
-                val lastPosition=skipGuard.bookmark(player.currentPosition)
+                val lastPosition=resumeGuard.bookmark(skipGuard.bookmark(player.currentPosition))
                 val lastDuration=player.duration.coerceAtLeast(0)
                 if(!strictSpanishRP83 || spanishVerifiedRP83) state.updateProgress(request,lastPosition,lastDuration)
                 if(!replacing && !state.isSourceFallbackReplacement(request)) {
@@ -2659,7 +2687,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             if(player.isPlaying && state.appForeground) state.recordViewing(request,(now-lastTick).coerceIn(0,6000))
             lastTick=now
             val d = player.duration
-            if (d > 0 && (!strictSpanishRP83 || spanishVerifiedRP83)) state.updateProgress(request, skipGuard.bookmark(player.currentPosition), d)
+            if (d > 0 && (!strictSpanishRP83 || spanishVerifiedRP83)) state.updateProgress(request, resumeGuard.bookmark(skipGuard.bookmark(player.currentPosition)), d)
             if (d > 0 && player.currentPosition.toDouble()/d>=0.8) state.launch { state.traktMarkWatched(request,player.currentPosition,d) }
         }
     }
@@ -2972,6 +3000,15 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             Column(Modifier.width(600.dp).background(Color(0xEE171717),RoundedCornerShape(18.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
                 Text(if(!mobileRP133 && !request.live && firstFrame) tr("Reproducción interrumpida","Playback interrupted") else tr("No se pudo reproducir este enlace","This link could not be played"),color=Color.White,fontSize=22.sp,lineHeight=27.sp)
                 Text(playbackError.orEmpty(),color=Muted)
+                if(cleanResume && state.watchParty==null) {
+                    FocusButton(tr("Reproducir desde el inicio","Play from beginning")) {
+                        playbackError=null
+                        resumeGuard.manualSeek()
+                        pictureGuard=PartyFramesRP265()
+                        player.reopenResumeRP272(0L)
+                        userPlayback(true)
+                    }
+                }
                 Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                     FocusButton(tr("Reintentar","Retry"),modifier=Modifier.focusRequester(retryFocus)) {
                         playbackError=null
@@ -2982,7 +3019,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                         } else player.prepare()
                         if(!mobileRP133 && !request.live && state.watchParty==null) userPlayback(true)
                     }
-                    if(!state.easyModeRP79) FocusButton(if(request.liveProvider=="lidom") tr("Probar otra fuente","Try another source") else tr("Otro enlace","Another link")) { playbackError=null; state.launch { state.playerSources(request,player.currentPosition) } }
+                    if(!state.easyModeRP79) FocusButton(if(request.liveProvider=="lidom") tr("Probar otra fuente","Try another source") else tr("Otro enlace","Another link")) { playbackError=null; state.launch { state.playerSources(request,resumeGuard.bookmark(player.currentPosition)) } }
                     FocusButton(tr("Salir","Exit")) { parkCurrentPlayback();onClose() }
                 }
             }
@@ -2994,7 +3031,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         }
         if(playerMenu in listOf("content","speed","audio","subtitles")) PlayerOptionsDialog(playerMenu!!, player, tracks, speed,
             onSpeed={ speed=it; player.setPlaybackSpeed(it) },spanishOnlyRP83=strictSpanishRP83,
-            externalSubtitles=externalSubtitles.filter { extra -> request.stream.subtitles.none { it.url==extra.url } }, subtitleLoading=subtitleLoading,
+            externalSubtitles=if(cleanResume) (request.stream.subtitles+externalSubtitles).distinctBy {it.url} else externalSubtitles.filter { extra -> request.stream.subtitles.none { it.url==extra.url } }, subtitleLoading=subtitleLoading,
             onExternalSubtitle={ selected ->
                 player.currentMediaItem?.let { media ->
                     val label="BruniO · ${selected.label}"
@@ -3068,7 +3105,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                 onInteraction={ controlInteraction++ },
                 onPlay={ userPlayback(!player.playWhenReady) },
                 onResize={ resizeMode=if(resizeMode == androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT) androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM else androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT },
-                onMenu={ playerMenu=it }, onLinks={ if(request.live && (request.liveProvider=="sports" || request.liveProvider==com.miflix.native2.data.NuvioTestConfigRP49.PROVIDER)) playerMenu="sports_links" else state.launch { state.playerSources(request,player.currentPosition) } },
+                onMenu={ playerMenu=it }, onLinks={ if(request.live && (request.liveProvider=="sports" || request.liveProvider==com.miflix.native2.data.NuvioTestConfigRP49.PROVIDER)) playerMenu="sports_links" else state.launch { state.playerSources(request,resumeGuard.bookmark(player.currentPosition)) } },
                 onSeek={ if(player.isCurrentMediaItemSeekable) { if(state.partyRole==PartyRole.GUEST && state.watchParty?.hostOnlyControls==true) state.partyFollowHost=false;positionMs=it; player.seekTo(it) } }, seekable=player.isCurrentMediaItemSeekable && durationMs>0,
                 party=state.watchParty!=null,onParty={ openPlayerParty() },
                 onChat={ if(state.watchParty==null) openPlayerParty() else playerMenu="party-chat" },

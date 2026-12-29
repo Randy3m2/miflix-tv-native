@@ -50,7 +50,7 @@ internal fun MobileLiveRP133(state:AppState,select:((PlayerRequest)->Unit)?=null
                 if(remote!=null) MobileTopBarRP274(state,back=back,title=tr("En vivo","Live"),remote=remote)
                 leagues(side)
             }
-            Box(Modifier.weight(1f)) {
+            Box(Modifier.weight(1f).arriveRP285(league,16.dp,overflow=true)) {
                 if(league=="TV" || league=="Tirso 24/7") MobileChannelsRP133(state,select,side,bottom,featured=page)
                 else MobileSportsRP133(state,league,select,side,bottom)
             }

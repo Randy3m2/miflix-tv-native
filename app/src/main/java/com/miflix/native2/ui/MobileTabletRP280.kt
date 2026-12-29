@@ -75,8 +75,9 @@ internal fun Modifier.sideFadeRP280(vararg stops:Pair<Float,Color>)=
 private fun MobileTabletArtRP280(item:MediaSummary,alignment:Alignment) {
     val pixels=with(LocalDensity.current) {LocalConfiguration.current.screenWidthDp.dp.roundToPx()}
     val base=item.backdrop ?: item.poster
-    AsyncImage(base,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop,alignment=alignment)
-    MobileTabletRP280.fullArt(base,pixels)?.let {AsyncImage(it,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop,alignment=alignment)}
+    val art=Modifier.fillMaxSize().settleRP285(item.cloudId).arriveRP285(item.cloudId)
+    AsyncImage(base,null,art,contentScale=ContentScale.Crop,alignment=alignment)
+    MobileTabletRP280.fullArt(base,pixels)?.let {AsyncImage(it,null,art,contentScale=ContentScale.Crop,alignment=alignment)}
 }
 
 @Composable
@@ -109,7 +110,7 @@ internal fun MobileTabletHeroRP280(state:AppState,hero:MediaSummary?,filter:Stri
         if(hero!=null) {
             MobileTabletWideArtRP280(hero,height,list)
             Box(Modifier.matchParentSize().combinedClickable(onClickLabel=tr("Ver detalles","View details"),onClick={state.launch {state.open(hero)}},onLongClick={state.titleActions(hero)}).semantics {contentDescription=hero.title})
-            Column(Modifier.heightIn(min=height).padding(start=margin,end=margin,top=100.dp).widthIn(max=600.dp),verticalArrangement=Arrangement.Bottom) {
+            Column(Modifier.heightIn(min=height).padding(start=margin,end=margin,top=100.dp).widthIn(max=600.dp).arriveRP285(hero.cloudId,14.dp),verticalArrangement=Arrangement.Bottom) {
                 MobileTabletTitleRP280(hero.title,MobileHomeFormatRP274.meta(hero,title=false))
                 if(hero.overview.isNotBlank()) Text(hero.overview,color=MobileLookRP274.ink,fontSize=17.sp,lineHeight=25.sp,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(top=12.dp))
                 FlowRow(Modifier.padding(top=22.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {

@@ -2,6 +2,9 @@
 package com.miflix.native2.ui
 
 import androidx.compose.foundation.*
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -22,6 +25,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -113,7 +117,9 @@ internal fun MobileHeroRP274(state:AppState,hero:MediaSummary?,filter:String,cho
                     Box(Modifier.fillMaxWidth().height(artHeight).combinedClickable(onClickLabel=tr("Ver detalles","View details"),
                         onClick={state.launch {state.open(hero)}},onLongClick={state.titleActions(hero)})) {
                         AsyncImage(MobileHomeFormatRP274.largePoster(poster) ?: hero.backdrop ?: hero.poster,hero.title,
-                            Modifier.fillMaxSize().mobileFadeRP274(0f to Color.Black,.8f to Color.Black,.88f to Color.Black.copy(alpha=.72f),.95f to Color.Black.copy(alpha=.28f),1f to Color.Transparent),
+                            Modifier.fillMaxSize().mobileFadeRP274(0f to Color.Black,.8f to Color.Black,.88f to Color.Black.copy(alpha=.72f),.95f to Color.Black.copy(alpha=.28f),1f to Color.Transparent)
+                                // Trails the page a little while scrolling; the fade above clips it.
+                                .graphicsLayer {translationY=if(list.firstVisibleItemIndex>0) 0f else list.firstVisibleItemScrollOffset*.3f}.settleRP285(hero.cloudId).arriveRP285(hero.cloudId),
                             contentScale=ContentScale.Crop,alignment=BiasAlignment(0f,.35f))
                         // Posters carry their own title. Backdrops do not.
                         if(poster==null) Text(hero.title,color=Color.White,fontSize=32.sp,lineHeight=38.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.03).em,
@@ -149,8 +155,9 @@ internal fun MobileHeroRP274(state:AppState,hero:MediaSummary?,filter:String,cho
 @Composable
 internal fun MobilePosterRP274(state:AppState,item:MediaSummary,modifier:Modifier,rank:Int?=null,fill:Boolean=false) {
     val shape=RoundedCornerShape(if(rank==null) 10.dp else 12.dp)
-    Box((if(fill) modifier else modifier.aspectRatio(2f/3f)).clip(shape).background(MobilePanelRP133).semantics(mergeDescendants=true) {if(rank!=null) contentDescription="$rank. ${item.title}"}
-        .combinedClickable(onClick={state.launch {state.open(item)}},onLongClick={state.titleActions(item,false)})) {
+    val touch=remember {MutableInteractionSource()}
+    Box((if(fill) modifier else modifier.aspectRatio(2f/3f)).pressRP285(touch).clip(shape).background(MobilePanelRP133).semantics(mergeDescendants=true) {if(rank!=null) contentDescription="$rank. ${item.title}"}
+        .combinedClickable(touch,LocalIndication.current,onClick={state.launch {state.open(item)}},onLongClick={state.titleActions(item,false)})) {
         LoadingArtworkRP58(item.poster,if(rank==null) item.title else null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
         if(item.poster==null) Text(item.title,color=Color.White,fontSize=14.sp,fontWeight=FontWeight.Medium,maxLines=4,overflow=TextOverflow.Ellipsis,modifier=Modifier.align(Alignment.BottomStart).padding(12.dp))
         if(rank!=null) {
@@ -179,8 +186,9 @@ private fun MobileContinueCardRP274(state:AppState,item:MediaSummary,width:Dp=30
         if(item.type=="series" && progress!=null && progress.season>0 && progress.episode>0) tr("T","S")+progress.season+" E"+progress.episode else null,
         left?.let {"$it min"},
     ).joinToString(" · ")
-    Box(Modifier.width(width).aspectRatio(16f/9f).clip(shape).background(MobilePanelRP133)
-        .combinedClickable(onClick={state.launch {state.open(item)}},onLongClick={state.titleActions(item,true)})) {
+    val touch=remember {MutableInteractionSource()}
+    Box(Modifier.width(width).aspectRatio(16f/9f).pressRP285(touch,.97f).clip(shape).background(MobilePanelRP133)
+        .combinedClickable(touch,LocalIndication.current,onClick={state.launch {state.open(item)}},onLongClick={state.titleActions(item,true)})) {
         LoadingArtworkRP58(item.backdrop ?: item.poster,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.62f).background(Brush.verticalGradient(0f to Color.Transparent,.38f to Color.Black.copy(alpha=.29f),.72f to Color.Black.copy(alpha=.64f),1f to Color.Black.copy(alpha=.86f))))
         Column(Modifier.align(Alignment.BottomStart).padding(horizontal=16.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -283,7 +291,11 @@ internal fun MobileFranchisesRP274(state:AppState) {
             }
         }
         Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-            repeat(brands.size) {index->Box(Modifier.size(if(index==pager.currentPage) 16.dp else 5.dp,5.dp).clip(CircleShape).background(Color.White.copy(alpha=if(index==pager.currentPage) .9f else .3f)))}
+            repeat(brands.size) {index->
+                val on=index==pager.currentPage
+                val long by animateDpAsState(if(on) 16.dp else 5.dp,label="dot");val light by animateFloatAsState(if(on) .9f else .3f,label="dot")
+                Box(Modifier.size(long,5.dp).clip(CircleShape).background(Color.White.copy(alpha=light)))
+            }
         }
     }
 }

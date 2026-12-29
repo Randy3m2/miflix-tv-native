@@ -76,7 +76,7 @@ internal fun MobilePlayerControlsRP133(request:PlayerRequest,paused:Boolean,posi
             if(!easy) item {MobileSheetRowRP274(tr("Información de reproducción","Playback information"),"info") {choose(onInfo)}}
         }
     }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize().arriveRP285(Unit,first=true,millis=180)) {
         val room=maxWidth/LocalDensity.current.fontScale
         val low=maxHeight<330.dp
         val tablet=mobileTabletRP280()

@@ -163,7 +163,7 @@ private fun MobileDetailHeroRP275(state:AppState,item:MediaSummary,detail:MediaD
         Column(horizontalAlignment=Alignment.CenterHorizontally) {
             Box(Modifier.fillMaxWidth().height(height)) {
                 AsyncImage(MobileHomeFormatRP274.largePoster(poster) ?: item.backdrop ?: item.poster,item.title,
-                    Modifier.fillMaxSize().mobileFadeRP274(0f to Color.Black,.8f to Color.Black,.88f to Color.Black.copy(alpha=.72f),.95f to Color.Black.copy(alpha=.28f),1f to Color.Transparent),
+                    Modifier.fillMaxSize().mobileFadeRP274(0f to Color.Black,.8f to Color.Black,.88f to Color.Black.copy(alpha=.72f),.95f to Color.Black.copy(alpha=.28f),1f to Color.Transparent).settleRP285(item.cloudId),
                     onSuccess={posterReady=true},contentScale=ContentScale.Crop,alignment=BiasAlignment(0f,.35f))
                 Box(Modifier.fillMaxWidth().height(130.dp).background(topShadeRP275))
                 if(poster==null || !posterReady) Text(item.title,color=Color.White,fontSize=32.sp,lineHeight=38.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.03).em,textAlign=TextAlign.Center,

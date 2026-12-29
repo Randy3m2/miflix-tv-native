@@ -153,7 +153,7 @@ internal fun MobileGameFaceRP277(away:LidomTeam,home:LidomTeam,logo:Dp,glow:Floa
 @Composable
 internal fun MobileLiveDotRP277() {
     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-        Box(Modifier.size(6.dp).background(Color(0xFFFF5A5F),CircleShape))
+        Box(Modifier.size(6.dp).pulseRP285().background(Color(0xFFFF5A5F),CircleShape))
         Text(tr("En vivo","Live"),color=Color(0xFFFF8184),fontSize=13.sp,fontWeight=FontWeight.Medium,maxLines=1)
     }
 }

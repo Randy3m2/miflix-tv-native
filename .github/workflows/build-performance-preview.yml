@@ -1,0 +1,70 @@
+name: Build optimized BruniO performance previews
+on:
+  workflow_dispatch:
+  push:
+    branches: [release-performance]
+permissions:
+  contents: read
+concurrency:
+  group: brunio-performance-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - module: app
+            edition: TV
+            package: com.miflix.native2.performance
+          - module: mobile
+            edition: Mobile
+            package: com.brunio.mobile.performance
+          - module: lite
+            edition: Lite
+            package: com.brunio.lite.performance
+    runs-on: ubuntu-latest
+    env:
+      MIFLIX_TMDB_TOKEN: ${{ secrets.MIFLIX_TMDB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+      - run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - name: Build and test optimized non-debug variant
+        run: |
+          set -o pipefail
+          if [ -z "$MIFLIX_TMDB_TOKEN" ]; then echo "::warning::Catalog token missing; catalog runtime not verified."; fi
+          gradle :${{ matrix.module }}:testPerformanceUnitTest :${{ matrix.module }}:assemblePerformance --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.jvmargs="-Xmx5g -Dfile.encoding=UTF-8" --console=plain 2>&1 | tee "$RUNNER_TEMP/performance.log"
+      - name: Verify APK is signed, non-debuggable, and separately installable
+        run: |
+          set -eu
+          apk="${{ matrix.module }}/build/outputs/apk/performance/${{ matrix.module }}-performance.apk"
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/apksigner" verify "$apk"
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/performance-badging.txt"
+          grep -F "package: name='${{ matrix.package }}'" "$RUNNER_TEMP/performance-badging.txt"
+          if grep -q '^application-debuggable' "$RUNNER_TEMP/performance-badging.txt"; then echo "APK is debuggable; refusing artifact"; exit 1; fi
+          test -s "${{ matrix.module }}/build/outputs/mapping/performance/mapping.txt"
+          mkdir -p performance-dist
+          cp "$apk" "performance-dist/BruniO-${{ matrix.edition }}-Performance.apk"
+          wc -c "performance-dist/"*.apk
+          { echo "### ${{ matrix.edition }} optimized preview"; echo 'Non-debuggable, R8 mapping present, separate test package.'; echo 'APK bytes:'; wc -c performance-dist/*.apk; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BruniO-${{ matrix.edition }}-Performance
+          path: performance-dist/*.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: Performance-${{ matrix.module }}-diagnostics
+          path: ${{ runner.temp }}/performance.log

@@ -7,8 +7,9 @@ import androidx.media3.exoplayer.LoadControl
 import com.miflix.native2.data.WarmVideoPolicyRP91
 import com.miflix.native2.player.SubtitleTiming
 
-internal fun tvVodLoadControl(lowMemory:Boolean=false):LoadControl = DefaultLoadControl.Builder()
-    .setBufferDurationsMs(10000,30000,500,1500)
+internal fun tvVodLoadControl(lowMemory:Boolean=false,compatibilityRP274:Boolean=false):LoadControl = DefaultLoadControl.Builder()
+    .setBufferDurationsMs(10000,30000,
+        if(compatibilityRP274) 2500 else 500,if(compatibilityRP274) 3500 else 1500)
     .setTargetBufferBytes(WarmVideoPolicyRP91.bufferBytes(lowMemory))
     .setPrioritizeTimeOverSizeThresholds(false).build()
 

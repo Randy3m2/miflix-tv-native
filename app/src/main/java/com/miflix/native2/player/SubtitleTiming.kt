@@ -15,10 +15,15 @@ class SubtitleTiming {
 }
 
 @UnstableApi
-class TimedTextRenderers(context: Context, private val timing: SubtitleTiming) : DefaultRenderersFactory(context) {
+class TimedTextRenderers(context: Context, private val timing: SubtitleTiming,
+    private val tvCompatibilityRP274: Boolean = false) : DefaultRenderersFactory(context) {
     override fun buildAudioSink(context: Context, enableFloatOutput: Boolean,
-        enableAudioOutputPlaybackParams: Boolean): androidx.media3.exoplayer.audio.AudioSink =
-        headphoneAwareAudioSink(context,timing.autoSyncRP206)
+        enableAudioOutputPlaybackParams: Boolean): androidx.media3.exoplayer.audio.AudioSink? =
+        if (tvCompatibilityRP274) {
+            // Avoid the custom mixer/voice capture pipeline on the affected TV source.
+            // Keep normal Media3 audio playback and manual subtitle timing.
+            super.buildAudioSink(context, false, false)
+        } else headphoneAwareAudioSink(context,timing.autoSyncRP206)
 
     override fun buildTextRenderers(context: Context, output: TextOutput, outputLooper: Looper,
         extensionRendererMode: Int, out: ArrayList<Renderer>) {

@@ -92,22 +92,6 @@ internal fun MobileTitleActionsRP133(state:AppState,item:MediaSummary,continuing
 }
 
 @Composable
-internal fun MobileEpisodesRP133(state:AppState,request:PlayerRequest,close:()->Unit) {
-    MobileSheetRP133(tr("Episodios","Episodes"),close) {
-        LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            if(com.miflix.native2.data.AbsoluteEpisodeRP102.enabled(request.item.id)) item {Text(tr("Serie completa","Complete series"),color=Color.White)} else items((1..(state.details?.seasonCount ?: 1).coerceAtLeast(1)).toList()) {season->MobileButtonRP133("S$season",selected=season==state.currentSeason) {state.launch {state.loadSeason(season)}}}
-        }
-        LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            items(state.episodes,key={"${it.season}:${it.episode}"}) {ep->
-                MobileButtonRP133("${if(state.episodeWatched(request.item,ep)) "✓ " else ""}E${ep.absoluteEpisodeRP102.takeIf {it>0} ?: ep.displayEpisode} · ${ep.title}",modifier=Modifier.fillMaxWidth(),selected=ep.season==request.season && ep.episode==request.episode) {
-                    close();state.launch {state.switchPlayerEpisode(ep)}
-                }
-            }
-        }
-    }
-}
-
-@Composable
 internal fun MobileUpdateRP133(state:AppState,close:()->Unit) {
     val context=androidx.compose.ui.platform.LocalContext.current
     if(com.miflix.native2.BuildConfig.DEBUG) {
@@ -140,10 +124,10 @@ internal fun MobileYoutubeRP133(state:AppState,request:PlayerRequest,close:()->U
     val video=com.miflix.native2.data.LidomRepository.youtubeId(request.stream.url)
     androidx.activity.compose.BackHandler {close()}
     Column(Modifier.fillMaxSize().background(Color.Black)) {
-        Row(Modifier.fillMaxWidth().padding(10.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            MobileIconButtonRP133("back",tr("Volver","Back"),click=close)
-            Text(request.item.title,color=Color.White,modifier=Modifier.weight(1f))
-            MobileIconButtonRP133("grid","SplitScreen") {state.launch {state.leaveWatchParty();state.beginMultiView(request)}}
+        Row(Modifier.fillMaxWidth().padding(start=8.dp,end=12.dp,top=4.dp,bottom=4.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+            MobileGlyphButtonRP274("back",tr("Volver","Back"),click=close)
+            Text(request.item.title,color=Color.White,fontSize=17.sp,lineHeight=21.sp,fontWeight=androidx.compose.ui.text.font.FontWeight.SemiBold,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,modifier=Modifier.weight(1f).padding(horizontal=6.dp))
+            MobileGlyphButtonRP274("split","SplitScreen") {state.launch {state.leaveWatchParty();state.beginMultiView(request)}}
         }
         if(video!=null) Box(Modifier.weight(1f).fillMaxWidth()) {
             NativeYoutubeRP200(video, caption=request.item.title, close=close, preview=false, embedded=true,

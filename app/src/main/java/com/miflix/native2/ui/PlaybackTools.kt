@@ -28,6 +28,7 @@ import java.util.Locale
 @Composable
 fun SubtitleTimingDialog(value: Long, apply: (Long) -> Unit, close: () -> Unit) {
     var draft by remember { mutableStateOf(value) }
+    if(LocalMobileBrunioRP133.current) {MobileTimingRP279(draft,{draft=it},{apply(draft);close()},close);return}
     val first=remember { FocusRequester() }
     LaunchedEffect(Unit) { withFrameNanos { };first.requestFocus() }
     PlayerMenuDialog(onDismissRequest=close) {
@@ -68,6 +69,29 @@ fun PlaybackInfoDialog(player: ExoPlayer, request: PlayerRequest, close: () -> U
     fun rate(f: Format?): String {
         val bitrate=f?.averageBitrate?.takeIf { it>0 } ?: f?.peakBitrate?.takeIf { it>0 }
         return bitrate?.let { String.format(Locale.US,"%.2f Mbps",it/1_000_000.0) } ?: "—"
+    }
+    if(LocalMobileBrunioRP133.current) {
+        MobilePanelRP279(tr("Información de reproducción","Playback information"),close) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom=18.dp)) {
+                MobileNoteRP276(request.item.title+MobilePlayerFormatRP279.code(request).let {if(it.isBlank()) "" else " · $it"},Modifier.padding(horizontal=20.dp))
+                MobileFactsRP279(listOf(tr("Origen","Source") to presentation.heading,
+                    tr("Tamaño del archivo","File Size") to (request.stream.videoSize.takeIf {it>0}?.let {String.format(Locale.US,"%.2f GiB",it/1073741824.0)} ?: tr("No informado","Not reported")),
+                    tr("Motor de reproducción","Playback engine") to "Media3 · ExoPlayer",tr("Búfer","Buffer") to String.format(Locale.US,"%.1f s",buffer/1000.0)))
+                Spacer(Modifier.height(14.dp))
+                Column(Modifier.padding(horizontal=20.dp)) {
+                    Text(tr("Nombre del archivo","File name"),color=MobileLookRP274.soft,fontSize=13.sp)
+                    Text(com.miflix.native2.data.PartySourcePolicy.label(request.stream.filename).ifBlank {"—"},color=Color.White,fontSize=15.sp,lineHeight=20.sp)
+                }
+                MobileGroupRP279("Video")
+                MobileFactsRP279(listOf(tr("Resolución","Resolution") to (video?.takeIf {it.width>0 && it.height>0}?.let {"${it.width} × ${it.height}"} ?: "—"),tr("Tasa de bits","Bitrate") to rate(video),
+                    tr("Códec","Codec") to listOfNotNull(video?.sampleMimeType,video?.codecs).joinToString(" · ").ifBlank {"—"}))
+                MobileGroupRP279("Audio")
+                MobileFactsRP279(listOf(tr("Idioma","Language") to (audio?.language ?: "—"),tr("Canales","Channels") to (audio?.channelCount?.takeIf {it>0}?.toString() ?: "—"),
+                    tr("Frecuencia","Sample rate") to (audio?.sampleRate?.takeIf {it>0}?.let {"${it/1000.0} kHz"} ?: "—"),tr("Códec","Codec") to (audio?.sampleMimeType ?: "—"),
+                    tr("Subtítulos","Subtitles") to listOfNotNull(subtitle?.label,subtitle?.language).joinToString(" · ").ifBlank {tr("Desactivados","Off")}))
+            }
+        }
+        return
     }
     PlayerMenuDialog(fullScreen=true,onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         val view=androidx.compose.ui.platform.LocalView.current

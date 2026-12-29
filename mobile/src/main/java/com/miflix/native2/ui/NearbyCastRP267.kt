@@ -98,13 +98,13 @@ internal fun NearbyCastRP267(request:PlayerRequest,player:ExoPlayer?,close:()->U
             finally {busy=false}
         }
     }
-    MobileSheetRP133(tr("Transmitir","Cast"),close) {
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            item {Text(tr("Buscando en tu red Wi-Fi · Google Cast, DLNA y AirPlay","Searching your Wi-Fi · Google Cast, DLNA and AirPlay"),color=Muted)}
-            if(unavailable) item {Text(tr("Google Cast no está disponible. Verifica Google Play Services.","Google Cast unavailable. Check Google Play Services."),color=Muted)}
-            if(message.isNotBlank()) item {Text(message,color=MobileTintRP133)}
+    MobilePanelRP279(tr("Transmitir","Cast"),close) {
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(bottom=14.dp)) {
+            item {MobileNoteRP276(tr("Buscando en tu red Wi-Fi · Google Cast, DLNA y AirPlay","Searching your Wi-Fi · Google Cast, DLNA and AirPlay"),Modifier.padding(horizontal=20.dp))}
+            if(unavailable) item {MobileNoteRP276(tr("Google Cast no está disponible. Verifica Google Play Services.","Google Cast unavailable. Check Google Play Services."),Modifier.padding(horizontal=20.dp))}
+            if(message.isNotBlank()) item {Text(message,color=androidx.compose.ui.graphics.Color.White,modifier=Modifier.padding(horizontal=20.dp,vertical=6.dp))}
             items(routes,key={it.id}) {route->
-                MobileButtonRP133("${route.name} · Google Cast","cast",Modifier.fillMaxWidth(),enabled=!busy) {
+                MobileChoiceRP279(route.name,"Google Cast",enabled=!busy,icon="cast") {
                     send {at->
                         val sessions=checkNotNull(cast).sessionManager
                         val router=MediaRouter.getInstance(ctx)
@@ -140,16 +140,16 @@ internal fun NearbyCastRP267(request:PlayerRequest,player:ExoPlayer?,close:()->U
                 }
             }
             items(targets.values.sortedBy {it.name},key={it.id}) {device->
-                MobileButtonRP133("${device.name} · ${device.kind}","cast",Modifier.fillMaxWidth(),enabled=!busy) {
+                MobileChoiceRP279(device.name,device.kind.toString(),enabled=!busy,icon="cast") {
                     send {at-> device.play(stream.url,at,player?.duration ?: 0L)}
                 }
             }
             if(targets.values.any {it.kind=="AirPlay"}) item {
-                Text(tr("AirPlay requiere un receptor que acepte enlaces directos sin emparejamiento protegido.",
-                    "AirPlay requires a receiver accepting direct links without protected pairing."),color=Muted)
+                MobileNoteRP276(tr("AirPlay requiere un receptor que acepte enlaces directos sin emparejamiento protegido.",
+                    "AirPlay requires a receiver accepting direct links without protected pairing."),Modifier.padding(horizontal=20.dp))
             }
-            item {MobileButtonRP133("Roku Media Player","cast",Modifier.fillMaxWidth(),enabled=!busy) {roku=true}}
-            item {MobileButtonRP133(tr("Buscar de nuevo","Scan again"),"refresh",Modifier.fillMaxWidth(),enabled=!busy) {message="";revision++}}
+            item {MobileChoiceRP279("Roku Media Player",enabled=!busy,icon="cast") {roku=true}}
+            item {MobileChoiceRP279(tr("Buscar de nuevo","Scan again"),enabled=!busy,icon="refresh") {message="";revision++}}
         }
     }
 }

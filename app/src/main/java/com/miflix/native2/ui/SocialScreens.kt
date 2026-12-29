@@ -201,6 +201,12 @@ fun AccessRequests(state: AppState) {
 
 @Composable
 fun PartyActionsDialog(state: AppState, close: () -> Unit) {
+    if(LocalMobileBrunioRP133.current) {
+        MobilePanelRP279(tr("Frases de la sala","Party phrases"),close) {
+            LazyColumn(Modifier.weight(1f)) {items(state.partyPhrases) {phrase->MobileSheetRowRP274(phrase,indent=false) {state.launch {state.sendPartyEvent("phrase",phrase)};close()}}}
+        }
+        return
+    }
     val first=remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(100); first.requestFocus() }
     Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {

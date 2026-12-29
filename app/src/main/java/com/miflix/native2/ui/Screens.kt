@@ -2844,11 +2844,11 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                 else if(statsOpenRP95 && !mini) Modifier.fillMaxHeight().fillMaxWidth(.64f).align(Alignment.CenterStart)
                 else if(maximized) Modifier.fillMaxSize() else Modifier.fillMaxSize().padding(horizontal=40.dp,vertical=24.dp)
         ) }
-        if(sportsRecoveringRP137) Text(tr("Probando otro enlace…","Trying another link…"),color=Color.White,modifier=Modifier.align(Alignment.TopStart).padding(24.dp).background(Color(0xDD171717),RoundedCornerShape(14.dp)).padding(16.dp))
+        if(sportsRecoveringRP137) Text(tr("Probando otro enlace…","Trying another link…"),color=Color.White,modifier=(if(mobilePlayer) Modifier.align(Alignment.TopCenter).padding(top=62.dp) else Modifier.align(Alignment.TopStart).padding(24.dp)).background(Color(0xDD171717),RoundedCornerShape(14.dp)).padding(16.dp))
         if(!firstFrame && !hadPlaybackError && playbackError==null && state.playbackLoading==null) PlaybackArtwork(state,request)
-        if(liveRetryAttemptRP144!=null) Text(tr("Reconectando canal","Reconnecting channel")+" · ${liveRetryAttemptRP144}/4",color=Color.White,modifier=Modifier.align(Alignment.TopStart).padding(24.dp).background(Color.Black.copy(alpha=.7f),RoundedCornerShape(12.dp)).padding(14.dp))
+        if(liveRetryAttemptRP144!=null) Text(tr("Reconectando canal","Reconnecting channel")+" · ${liveRetryAttemptRP144}/4",color=Color.White,modifier=(if(mobilePlayer) Modifier.align(Alignment.TopCenter).padding(top=62.dp) else Modifier.align(Alignment.TopStart).padding(24.dp)).background(Color.Black.copy(alpha=.7f),RoundedCornerShape(12.dp)).padding(14.dp))
         if(!state.easyModeRP79) ContentWarningOverlayRP31(state,request,firstFrame,visible=!mini && state.appForeground && playerMenu==null && !showEpisodes && !showPartyActions,
-            modifier=Modifier.align(Alignment.TopStart).padding(start=28.dp,top=24.dp))
+            modifier=Modifier.align(Alignment.TopStart).padding(start=if(mobilePlayer) 14.dp else 28.dp,top=if(mobilePlayer) 62.dp else 24.dp))
         if(mini) {
             Row(Modifier.align(Alignment.BottomCenter).background(Color(0xEE171717)).padding(6.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                 if(!request.live) FocusButton(if(paused) "▶" else "Ⅱ",horizontalPadding=12.dp) { userPlayback(!player.playWhenReady) }
@@ -2868,14 +2868,14 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                 if(!sportsExhaustedRP137 && playbackError==errorMessage) playbackError=null
             }
             // Inline notice: no Dialog/window, no focus target, no key interception.
-            Column(Modifier.align(Alignment.TopStart).padding(24.dp).widthIn(max=470.dp)
+            Column(Modifier.align(Alignment.TopStart).padding(start=if(mobilePlayer) 14.dp else 24.dp,top=if(mobilePlayer) 62.dp else 24.dp,end=if(mobilePlayer) 14.dp else 24.dp,bottom=24.dp).widthIn(max=470.dp)
                 .background(Color(0xEE171717),RoundedCornerShape(14.dp)).padding(18.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 Text(if(sportsExhaustedRP137) tr("No hay enlaces disponibles para este juego","No links available for this game") else tr("No se pudo reproducir este canal","This channel could not be played"),color=Color.White,fontSize=18.sp)
                 Text(request.item.title,color=Muted,fontSize=14.sp,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 if(LocalMobileBrunioRP133.current) {
                     Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                        MobileButtonRP133(if(request.liveProvider=="sports") tr("Otro juego","Another game") else tr("Otro canal","Another channel"),"grid",Modifier.fillMaxWidth()) {playerMenu=if(request.liveProvider=="sports") "games" else "channels"}
-                        if(request.liveProvider=="sports") MobileButtonRP133(tr("Cambiar fuente","Change source"),"link",Modifier.fillMaxWidth()) {playerMenu="sports_links"}
+                        MobilePillRP274(if(request.liveProvider=="sports") tr("Otro juego","Another game") else tr("Otro canal","Another channel"),Modifier.fillMaxWidth(),"live") {playerMenu=if(request.liveProvider=="sports") "games" else "channels"}
+                        if(request.liveProvider=="sports") MobilePillRP274(tr("Cambiar fuente","Change source"),Modifier.fillMaxWidth(),"link",primary=false) {playerMenu="sports_links"}
                     }
                 } else Text(if(request.liveProvider=="sports") tr("↑ / ↓ Cambiar juego · OK Ver juegos · ← / → Controles","↑ / ↓ Change game · OK Games · ← / → Controls") else tr("↑ / ↓ Cambiar canal · OK Ver canales","↑ / ↓ Change channel · OK Channel list"),color=Color.White,fontSize=12.sp)
             }
@@ -2886,7 +2886,11 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                 delay(5000)
                 if(playbackError==errorMessage) { playbackError=null;controlsVisible=true;controlInteraction++ }
             }
-            PlayerMenuDialog(onDismissRequest={ playbackError=null;controlsVisible=true },properties=DialogProperties(usePlatformDefaultWidth=false)) {
+            if(mobilePlayer) MobilePlayerAskRP279(tr("No se pudo reproducir este enlace","This link could not be played"),playbackError.orEmpty(),{ playbackError=null;controlsVisible=true }) {
+                MobilePillRP274(tr("Reintentar","Retry"),Modifier.fillMaxWidth(),"refresh") { playbackError=null; surfaceGeneration++; player.prepare() }
+                if(!state.easyModeRP79) MobilePillRP274(if(request.liveProvider=="lidom") tr("Probar otra fuente","Try another source") else tr("Otro enlace","Another link"),Modifier.fillMaxWidth(),"link",primary=false) { playbackError=null; state.launch { state.playerSources(request,player.currentPosition) } }
+                MobilePillRP274(tr("Salir","Exit"),Modifier.fillMaxWidth(),"logout",primary=false) { parkCurrentPlayback();onClose() }
+            } else PlayerMenuDialog(onDismissRequest={ playbackError=null;controlsVisible=true },properties=DialogProperties(usePlatformDefaultWidth=false)) {
             val retryFocus=remember { FocusRequester() }
             LaunchedEffect(Unit) { withFrameNanos { };runCatching { retryFocus.requestFocus() } }
             Column(Modifier.width(600.dp).background(Color(0xEE171717),RoundedCornerShape(18.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
@@ -3001,7 +3005,20 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         }
         if(showMomentComposer) MomentComposer(state,request,momentStart,momentEnd,
             position={player.currentPosition},onStart={momentStart=it;momentEnd=null},onEnd={momentEnd=it},close={showMomentComposer=false})
-        if(momentNotice) PlayerMenuDialog(onDismissRequest={momentNotice=false},properties=DialogProperties(usePlatformDefaultWidth=false)) {
+        if(momentNotice && mobilePlayer) MobilePlayerAskRP279(if(momentUnavailable) tr("Esta versión no coincide con los tiempos del momento.","This version does not match the moment's timestamps.") else tr("Aquí termina el momento","The moment ends here"),
+            if(request.momentSender.isNotBlank()) tr("Compartido por ","Shared by ")+request.momentSender else "",{momentNotice=false}) {
+            if(!momentUnavailable) MobilePillRP274(tr("Repetir momento","Replay moment"),Modifier.fillMaxWidth(),"refresh") {
+                momentNotice=false;ended=false;player.seekTo(request.momentStartMs);player.play()
+            }
+            MobilePillRP274(tr("Continuar película / episodio","Continue movie / episode"),Modifier.fillMaxWidth(),"play",primary=false) {
+                momentNotice=false;ended=player.playbackState==Player.STATE_ENDED;cancelAutoplay=false
+                state.playerRequest=state.playerRequest?.copy(momentStartMs=0L,momentEndMs=0L,momentSender="")
+                player.play()
+            }
+            MobilePillRP274(tr("Elegir otro enlace","Choose another source"),Modifier.fillMaxWidth(),"link",primary=false) {
+                momentNotice=false;state.launch {state.playerSources(request,request.momentStartMs)}
+            }
+        } else if(momentNotice) PlayerMenuDialog(onDismissRequest={momentNotice=false},properties=DialogProperties(usePlatformDefaultWidth=false)) {
             Column(Modifier.width(470.dp).background(Panel,RoundedCornerShape(20.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                 Text(if(momentUnavailable) tr("Esta versión no coincide con los tiempos del momento.","This version does not match the moment's timestamps.")
                     else tr("Aquí termina el momento","The moment ends here"),color=Color.White,fontSize=24.sp)
@@ -3030,7 +3047,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             }
         }
         if(firstFrame && (controlsVisible || state.partyPlaybackNotice!=null) && !mini && state.watchParty!=null && playerMenu==null && !showPartyActions && !showEpisodes) {
-            PartyMembersOverlay(state,Modifier.align(Alignment.TopCenter).padding(top=20.dp),playing=player.playWhenReady) {openPlayerParty()}
+            PartyMembersOverlay(state,Modifier.align(Alignment.TopCenter).padding(top=if(mobilePlayer) 56.dp else 20.dp),playing=player.playWhenReady) {openPlayerParty()}
         }
         if(controlsVisible && state.accessRequests.isNotEmpty() && !showEpisodes && !showPartyActions) {
             Box(Modifier.align(Alignment.CenterEnd).padding(26.dp)) {
@@ -3038,7 +3055,10 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             }
         }
         if(!momentNotice && !showMomentComposer && pauseSynopsis && !pauseInfoDismissed && !showEpisodes && !showPartyActions && playerMenu == null && !quickReactions && state.sourceSelection == null && !ended) {
-            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xC9000000),Color(0x22000000))))) {
+            if(mobilePlayer) MobilePauseRP279(request.item.title,if(request.item.type=="series") listOf(MobilePlayerFormatRP279.code(request),episodeInfo?.title.orEmpty()).filter {it.isNotBlank()}.joinToString(" · ") else "",
+                episodeInfo?.overview?.takeIf { it.isNotBlank() } ?: request.item.overview,
+                com.miflix.native2.player.PlaybackClockRP63.format(clockNow)+if(request.live) " · "+tr("En vivo","Live") else if(durationMs<=0) "" else " · "+tr("Termina ","Ends ")+com.miflix.native2.player.PlaybackClockRP63.format(clockNow+((durationMs-positionMs).coerceAtLeast(0)/speed.coerceAtLeast(0.1f)).toLong()))
+            else Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xC9000000),Color(0x22000000))))) {
                 Column(Modifier.align(Alignment.CenterStart).padding(60.dp).widthIn(max=680.dp)) {
                     Text(tr("Estás viendo","You're watching"),color=Muted,fontSize=18.sp, lineHeight=22.sp)
                     Text(request.item.title,color=Color.White,fontSize=38.sp, lineHeight=45.sp,fontWeight=FontWeight.Bold)
@@ -3049,7 +3069,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
 
             }
         }
-        if(!state.easyModeRP79 && !momentNotice && !showMomentComposer && paused && !pauseInfoDismissed && !ended && !showEpisodes && !showPartyActions && playerMenu == null && !quickReactions && state.sourceSelection == null) {
+        if(!mobilePlayer && !state.easyModeRP79 && !momentNotice && !showMomentComposer && paused && !pauseInfoDismissed && !ended && !showEpisodes && !showPartyActions && playerMenu == null && !quickReactions && state.sourceSelection == null) {
             val clock = com.miflix.native2.player.PlaybackClockRP63.format(clockNow)
             val remaining = (durationMs - positionMs).coerceAtLeast(0L) / 1000
             val remainingText = when {
@@ -3065,7 +3085,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             }
         }
         if(!request.live && !postNoticeDismissedRP151 && postSceneRP151!=null && positionMs<postSceneRP151.startMs && (positionMs>=durationMs-300_000L || segments.outro?.let {positionMs>=it.startMs}==true) && !mini && playerMenu==null && !showPartyActions && !showEpisodes) {
-            Row(Modifier.align(Alignment.TopEnd).padding(24.dp).background(Color(0xf0191725),RoundedCornerShape(18.dp)).padding(14.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {
+            Row(Modifier.align(Alignment.TopEnd).padding(start=24.dp,end=if(mobilePlayer) 14.dp else 24.dp,top=if(mobilePlayer) 60.dp else 24.dp,bottom=24.dp).background(if(mobilePlayer) Color(0xF2161619) else Color(0xf0191725),RoundedCornerShape(18.dp)).padding(14.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {
                 Column {Text(tr("No te vayas todavía","Stay for one more scene"),color=Color.White,fontSize=18.sp);Text(tr("Hay una escena después de los créditos","There is a post-credits scene"),color=Accent,fontSize=13.sp)}
                 FocusButton(tr("Entendido","Got it")) {postNoticeDismissedRP151=true}
             }
@@ -3073,7 +3093,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         if(skipSegmentsVisibleRP257) {
             val intro = introSegmentRP257
             val credits = creditsSegmentRP257
-            if(intro != null || credits != null) Box(Modifier.align(Alignment.BottomEnd).padding(end=30.dp,bottom=100.dp)) {
+            if(intro != null || credits != null) Box(Modifier.align(Alignment.BottomEnd).padding(end=if(mobilePlayer) 16.dp else 30.dp,bottom=if(mobilePlayer && !controlsVisible) 28.dp else 100.dp)) {
                 if(intro != null && !introDismissed) SkipIntroDialog(com.miflix.native2.data.SkipFillPolicyRP191.fraction(positionMs,intro.startMs,intro.endMs),{ introDismissed=true;player.seekTo(intro.endMs) }) { introDismissed=true }
                 else if(credits != null) SegmentSkipButtonRP191(if(postSceneRP151!=null && positionMs<postSceneRP151.startMs) tr("Ir a escena poscréditos","Go to post-credits scene") else tr("Saltar créditos","Skip Credits"),com.miflix.native2.data.SkipFillPolicyRP191.fraction(positionMs,credits.startMs,credits.endMs.coerceAtMost(durationMs)),
                     modifier=if(tvCreditsNextRP257) Modifier.focusRequester(creditsFocusRP257).onFocusChanged { creditsFocusedRP257=it.isFocused } else Modifier) {
@@ -3115,8 +3135,20 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                 episodes={episodesResumeAfterClose=player.isPlaying;player.pause();showEpisodes=true},dismiss={previewDismissedRP167=true},
                 onFocusChanged={nextEpisodePreviewFocused=it})
         }
-        if(!state.easyModeRP79 && rateAtEnd) RatingDialog(state,request.item) { rateAtEnd=false; state.launch { recommendations=state.recommendationsFor(request.item) } }
-        if(state.easyModeRP79 && ended && state.playbackLoading==null) PlayerMenuDialog(onDismissRequest={cancelAutoplay=true;onClose()}) {
+        if(!state.easyModeRP79 && rateAtEnd) {val rated={ rateAtEnd=false; state.launch { recommendations=state.recommendationsFor(request.item) };Unit };if(mobilePlayer) MobileRatingRP164(state,request.item,rated) else RatingDialog(state,request.item,rated)}
+        if(mobilePlayer && state.easyModeRP79 && ended && state.playbackLoading==null) MobilePlayerAskRP279(tr("Terminaste este episodio","Episode finished").takeIf {request.item.type=="series"} ?: tr("Terminó la reproducción","Playback ended"),
+            upcoming?.let {"${tr("Siguiente","Next")}: ${it.displayEpisode}. ${it.title}"} ?: if(nextEpisodeLoadingRP89) tr("Buscando el siguiente episodio…","Finding the next episode…") else "",{cancelAutoplay=true;onClose()}) {
+            upcoming?.let {next->MobilePillRP274(tr("Siguiente episodio","Next episode")+if(state.autoplayNext && !cancelAutoplay) " · ${countdown}s" else "",Modifier.fillMaxWidth(),"play") {
+                cancelAutoplay=true;state.launch {state.socialAction {state.playNext(request,next)}}
+            }}
+            if(nextEpisodeErrorRP89) MobilePillRP274(tr("Reintentar siguiente episodio","Retry next episode"),Modifier.fillMaxWidth(),"refresh") {
+                if(!nextEpisodeLoadingRP89) state.launch {
+                    nextEpisodeLoadingRP89=true
+                    try {upcoming=state.nextEpisode(request);nextEpisodeErrorRP89=false} catch(e:kotlinx.coroutines.CancellationException) {throw e} catch(_:Exception) {nextEpisodeErrorRP89=true} finally {nextEpisodeLoadingRP89=false}
+                }
+            }
+            MobilePillRP274(tr("Volver","Back"),Modifier.fillMaxWidth(),"back",primary=false) {cancelAutoplay=true;onClose()}
+        } else if(state.easyModeRP79 && ended && state.playbackLoading==null) PlayerMenuDialog(onDismissRequest={cancelAutoplay=true;onClose()}) {
             val endFocusRP89=remember {FocusRequester()}
             LaunchedEffect(upcoming,nextEpisodeLoadingRP89,nextEpisodeErrorRP89) {withFrameNanos {};runCatching {endFocusRP89.requestFocus()}}
             Column(Modifier.width(580.dp).background(Color(0xFA101010),RoundedCornerShape(24.dp)).padding(30.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
@@ -3139,7 +3171,24 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             }
         }
         if(!state.easyModeRP79 && request.momentEndMs<=0 && ended && state.playbackLoading==null && state.partyRole != PartyRole.GUEST && !rateAtEnd && !showQueue && !showPartyActions) {
-            PlayerMenuDialog(onDismissRequest={ cancelAutoplay=true; onClose() },properties=DialogProperties(usePlatformDefaultWidth=false)) {
+            if(mobilePlayer) {
+                val queued=queueNext;val following=upcoming
+                val count=if(!cancelAutoplay && (queued!=null || state.autoplayNext)) " · ${countdown}s" else ""
+                val hidden=following!=null && state.hideEpisodeSpoilersRP20(request.item,following)
+                val card=if(queued!=null) MobileEndNextRP279(tr("Siguiente en tu cola","Next in your queue"),queued.title+if(queued.season>0) " · "+tr("T","S")+"${queued.season} E${queued.episode}" else "",queueSynopsis,null)
+                    else if(randomMode) MobileEndNextRP279(tr("Siguiente episodio aleatorio","Next random episode"),request.item.title,"",request.item.backdrop)
+                    else following?.let {next->MobileEndNextRP279(tr("Siguiente episodio","Next episode")+" · "+tr("T","S")+"${next.displaySeason} E${next.displayEpisode}",if(hidden) tr("No visto","Not watched") else next.title,
+                        if(hidden) tr("Sinopsis oculta para evitar spoilers","Synopsis hidden to avoid spoilers") else next.overview,(if(hidden) null else next.still) ?: request.item.backdrop)}
+                val start:Pair<String,()->Unit>?=if(queued!=null) (tr("Reproducir cola","Play queue")+count) to { cancelAutoplay=true;state.launch { state.socialAction { state.playQueued(request,queued) } } }
+                    else if(randomMode) (tr("Reproducir aleatorio","Play random")+count) to { cancelAutoplay=true;state.launch { state.playRandomEpisode(request.item) } }
+                    else following?.let {next->(tr("Reproducir","Play")+count) to { cancelAutoplay=true; state.launch { state.playNext(request,next) } }}
+                val others=buildList<Pair<String,()->Unit>> {
+                    if(count.isNotBlank() && start!=null) add(tr("Cancelar cuenta","Cancel countdown") to { cancelAutoplay=true })
+                    if(queued!=null) add(tr("Editar cola","Edit queue") to { cancelAutoplay=true;showQueue=true })
+                    else if(randomMode) add(tr("Detener aleatorio","Stop shuffle") to { cancelAutoplay=true;state.stopRandomEpisodes() })
+                }
+                MobileEndRP279(request.item,card,start,others,recommendations,{item->cancelAutoplay=true; state.launch { state.open(item) }},{ cancelAutoplay=true; rateAtEnd=true },{ cancelAutoplay=true; onClose() }) { cancelAutoplay=true; onClose() }
+            } else PlayerMenuDialog(onDismissRequest={ cancelAutoplay=true; onClose() },properties=DialogProperties(usePlatformDefaultWidth=false)) {
                 Column(Modifier.width(850.dp).heightIn(max=600.dp).verticalScroll(rememberScrollState()).background(Color(0xF00B0B0B),RoundedCornerShape(20.dp)).padding(25.dp)) {
                     Text("${tr("Terminaste","You finished")} ${request.item.title}",color=Color.White,fontSize=26.sp, lineHeight=31.sp)
                     queueNext?.let { entry ->

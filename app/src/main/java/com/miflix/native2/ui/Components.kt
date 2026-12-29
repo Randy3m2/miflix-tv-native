@@ -200,6 +200,7 @@ fun FocusButton(
     destructive: Boolean = false,
     onClick: () -> Unit
 ) {
+    if(LocalMobileBrunioRP133.current) {MobileFocusButtonRP279(text,modifier,primary,onFocused,onLongClick,horizontalPadding,destructive,onClick);return}
     var focused by remember { mutableStateOf(false) }
     val actionFocused=actionFocusVisibleRP64(focused)
     val actionShape=themeShapeRP181(if(ThemeRuntimeRP177.id.isBlank()) 50.dp else 16.dp)

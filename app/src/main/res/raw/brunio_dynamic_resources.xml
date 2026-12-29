@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Logo names are provided by catalogue data and looked up using Resources.getIdentifier. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@drawable/lidom_*,@drawable/sports_*,@drawable/calendar_*,@drawable/score_league_*,@drawable/team_*,@drawable/mlb_*,@drawable/nba_*"/>

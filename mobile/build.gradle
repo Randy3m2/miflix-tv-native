@@ -61,8 +61,18 @@ android {
     buildTypes {
         debug { applicationIdSuffix '.preview'; manifestPlaceholders = [mobileAppLabel: 'BruniO Mobile Preview'] }
         release {
-            minifyEnabled false
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), rootProject.file('config/brunio-keep.pro')
             if (hasStableSigning) signingConfig signingConfigs.stable
+        }
+        performance {
+            initWith release
+            debuggable false
+            applicationIdSuffix '.performance'
+            signingConfig signingConfigs.debug
+            matchingFallbacks = ['release']
+            manifestPlaceholders = [mobileAppLabel: 'BruniO Mobile Performance']
         }
     }
 }
@@ -74,6 +84,7 @@ gradle.taskGraph.whenReady { graph ->
 }
 
 dependencies {
+    implementation 'androidx.profileinstaller:profileinstaller:1.4.1'
     implementation 'com.google.android.gms:play-services-cast-framework:22.3.1'
     implementation 'androidx.tvprovider:tvprovider:1.1.0'
     implementation 'androidx.work:work-runtime-ktx:2.10.1'

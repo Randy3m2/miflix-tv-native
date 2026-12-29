@@ -57,7 +57,7 @@ internal fun MobileRailRP133(state:AppState,title:String,rows:List<MediaSummary>
 }
 
 @Composable
-internal fun MobileHomeRP133(state:AppState) {
+internal fun MobileHomeRP133(state:AppState,remote:()->Unit) {
     var showHomeStudioRP205 by remember {mutableStateOf(false)}
     if(showHomeStudioRP205) HomeStudioMobileRP205(state) {showHomeStudioRP205=false}
     var filter by rememberSaveable {mutableStateOf("")}
@@ -144,68 +144,37 @@ internal fun MobileHomeRP133(state:AppState) {
         }}.awaitAll()
         extra.putAll(pages)
     }
-    LazyColumn(verticalArrangement=Arrangement.spacedBy(22.dp),contentPadding=PaddingValues(bottom=24.dp)) {
-        if(!kids && !state.easyModeRP79) item("home-studio-rp205") {
-            MobileButtonRP133(tr("✦ Personalizar Home","✦ Customize Home"),"grid",
-                Modifier.fillMaxWidth().padding(horizontal=16.dp)) {showHomeStudioRP205=true}
-        }
-        item("filters") {LazyRow(contentPadding=PaddingValues(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            items(listOf("" to tr("Todo","All"),"movie" to tr("Películas","Movies"),"series" to tr("Series","Series"))) {(key,label)->
-                MobileButtonRP133(label,selected=filter==key) {filter=key}
+    val featuresRP274=!kids && !easy
+    // Both rows keep a fixed place near the top, or close the page when fewer shelves are visible.
+    val franchiseSlot=minOf(2,feed.rows.size)
+    val platformSlot=minOf(3,feed.rows.size)
+    val systemBottom=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    Box(Modifier.fillMaxSize()) {
+        MobileAmbientRP274(hero?.poster ?: hero?.backdrop)
+        LazyColumn(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+            verticalArrangement=Arrangement.spacedBy(40.dp),contentPadding=PaddingValues(bottom=systemBottom+MobileLookRP274.dockSpace+24.dp)) {
+            // Always the first item, even while empty: late metadata cannot anchor the list below it.
+            item("hero") {MobileHeroRP274(state,hero,filter,{filter=it},if(featuresRP274) ({showHomeStudioRP205=true}) else null,remote)}
+            if(continueRows.isNotEmpty()) item("continue") {
+                MobileShelfRP274(state,tr("Seguir viendo","Continue Watching"),continueRows,continuing=true,
+                    loadMore=if(state.canLoadMoreContinue) {{state.launch {state.loadMoreContinue()}}} else null,
+                    loadingMore=state.continueLoadingMore)
+            } else if("continue" !in hidden && !state.continueHomeReadyRP129 && !kids) item("continue") {
+                Text(tr("Preparando Seguir viendo…","Loading Continue Watching…"),color=MobileLookRP274.soft,fontSize=14.sp,modifier=Modifier.padding(horizontal=20.dp))
             }
-        }}
-        if(playing.isNotEmpty()) item("now-playing-rp162") {MobileNowPlayingRowRP162(state,playing)}
-        // Reserved first shelf: late metadata cannot anchor the list below Continue Watching.
-        item("continue") {
-            if(continueRows.isNotEmpty()) MobileRailRP133(state,tr("Seguir viendo","Continue Watching"),continueRows,true,
-                loadMore=if(state.canLoadMoreContinue) {{state.launch {state.loadMoreContinue()}}} else null,
-                loadingMore=state.continueLoadingMore)
-            else if("continue" !in hidden && !state.continueHomeReadyRP129 && !kids) Text(tr("Preparando Seguir viendo…","Loading Continue Watching…"),color=Muted,modifier=Modifier.padding(horizontal=16.dp))
-        }
-        if(hero!=null) item("hero") {
-            Box(Modifier.padding(horizontal=16.dp).fillMaxWidth().height(280.dp).clip(RoundedCornerShape(18.dp)).background(MobilePanelRP133)) {
-                AsyncImage(hero.backdrop ?: hero.poster,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color(0xF0080A0F)))))
-                Column(Modifier.align(Alignment.BottomStart).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    Text(hero.title,color=Color.White,fontSize=28.sp,lineHeight=31.sp,fontWeight=FontWeight.Bold,maxLines=2)
-                    Text(hero.year+" · ★ "+String.format("%.1f",hero.rating),color=Muted,fontSize=12.sp)
-                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        MobileButtonRP133(tr("Ver","Watch"),"play",Modifier.weight(1f),selected=true) {state.launch {state.open(hero)}}
-                        MobileIconButtonRP133("plus",tr("Mi lista","My list"),selected=hero.cloudId in state.favorites) {state.toggleFavorite(hero)}
-                    }
-                }
+            if(playing.isNotEmpty()) item("now-playing-rp162") {MobileNowPlayingRowRP162(state,playing)}
+            fun features(slot:Int) {
+                if(featuresRP274 && slot==franchiseSlot) item("franchises") {MobileFranchisesRP274(state)}
+                if(featuresRP274 && slot==platformSlot) item("platforms") {MobilePlatformsRP274(state)}
             }
-        }
-        if(!kids && !state.easyModeRP79) item("platforms") {
-            Column(verticalArrangement=Arrangement.spacedBy(9.dp)) {
-                Text(tr("Tus plataformas","Your platforms"),color=Color.White,fontSize=19.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(horizontal=16.dp))
-                LazyRow(contentPadding=PaddingValues(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-                    items(listOf("netflix" to "Netflix","disney" to "Disney+","prime" to "Prime Video","hbo" to "Max","apple" to "Apple TV+","hulu" to "Hulu","paramount" to "Paramount+","amcplus" to "AMC+")) {(id,title)->
-                        val tile=StreamingTiles.firstOrNull {it.id==id}
-                        Box(Modifier.width(112.dp).height(70.dp).mobileGlassRP133().clickable {state.launch {state.openPlatform(id,title)}},contentAlignment=Alignment.Center) {
-                            if(id=="amcplus") Image(androidx.compose.ui.res.painterResource(com.miflix.native2.R.drawable.streaming_amcplus_rp48),title,Modifier.fillMaxSize().padding(12.dp),contentScale=ContentScale.Fit)
-                            else if(tile!=null && tile.coverUrl.isNotBlank()) AsyncImage(tile.coverUrl,title,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
-                            else Text(title,color=Color.White,fontWeight=FontWeight.Bold)
-                        }
-                    }
-                }
+            feed.rows.forEachIndexed {index,(key,title,items)->
+                features(index)
+                if(key=="live_favorites") item(key) {LiveFavoritesHomeRP205(state,mobile=true)}
+                else item(key) {MobileShelfRP274(state,title,items,topTen=key=="ranked_movies" || key=="best_series")}
             }
+            features(feed.rows.size)
+            if(feed.hasMore) item("more") {MobilePillRP274(tr("Cargar más","Load more"),Modifier.padding(horizontal=20.dp).fillMaxWidth(),"plus",primary=false) {more+=5}}
         }
-        feed.rows.forEach { (key,title,items)->
-            if(key=="live_favorites") item(key) {LiveFavoritesHomeRP205(state,mobile=true)}
-            else item(key) {MobileRailRP133(state,title,items,topTen=key=="ranked_movies" || key=="best_series")}
-        }
-        if(!kids && !state.easyModeRP79) item("franchises") {
-            Column(Modifier.padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                Text(tr("Franquicias","Franchises"),color=Color.White,fontSize=19.sp,fontWeight=FontWeight.Bold)
-                LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    items(com.miflix.native2.data.FranchiseCatalogRP29.brands) {(id,title)->
-                        MobileButtonRP133(title) {state.launch {state.openFranchise(id)}}
-                    }
-                }
-            }
-        }
-        if(feed.hasMore) item("more") {MobileButtonRP133(tr("Cargar más","Load more"),"plus",Modifier.padding(horizontal=16.dp).fillMaxWidth()) {more+=5}}
     }
 }
 

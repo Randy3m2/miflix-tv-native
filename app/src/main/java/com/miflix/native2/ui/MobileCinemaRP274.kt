@@ -1,0 +1,220 @@
+package com.miflix.native2.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Text
+import com.miflix.native2.R
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/** Phone look: neutral black, white actions, brand blue only for progress. TV screens never use it. */
+internal object MobileLookRP274 {
+    /** Packaged by :mobile only. The TV APK can also run on a phone, so every use has a fallback. */
+    const val ASSETS="brunio_mobile"
+    val ground=Color(0xFF060608)
+    val dark=Color(0xFF0A0A0C)
+    val ink=Color.White.copy(alpha=.92f)
+    val soft=Color.White.copy(alpha=.68f)
+    val line=Color.White.copy(alpha=.1f)
+    val glass=Color.White.copy(alpha=.14f)
+    val progress:Color get()=if(ThemeRuntimeRP177.id.isBlank()) Color(0xFF5B8DFF) else Accent
+    /** Space the floating bar needs above the system navigation area. */
+    val dockSpace=78.dp
+
+    private val fonts=listOf("geist_regular.ttf" to FontWeight.Normal,"geist_medium.ttf" to FontWeight.Medium,"geist_semibold.ttf" to FontWeight.SemiBold)
+    fun assets(context:android.content.Context):Set<String> =
+        runCatching {context.assets.list(ASSETS)?.toSet()}.getOrNull().orEmpty()
+    fun font(context:android.content.Context):FontFamily {
+        val packaged=assets(context)
+        if(!fonts.all {it.first in packaged}) return FontFamily.Default
+        return FontFamily(fonts.map {(file,weight)->Font("$ASSETS/$file",context.assets,weight)})
+    }
+}
+
+@Composable
+internal fun rememberMobileFontRP274():FontFamily {
+    val context=LocalContext.current.applicationContext
+    return remember(context) {MobileLookRP274.font(context)}
+}
+
+internal object MobileDockPolicyRP274 {
+    private val all=listOf(Screen.HOME,Screen.SEARCH,Screen.LIVE_TV,Screen.MY_LIST,Screen.FRIENDS)
+    /** My List and Downloads share the library tab. Kids and Easy mode keep their existing limits. */
+    fun screens(kids:Boolean,easy:Boolean)=all.filter {
+        !(kids && it in setOf(Screen.LIVE_TV,Screen.FRIENDS)) && !(easy && it==Screen.FRIENDS)
+    }
+    fun active(destination:Screen,detailsReturn:Screen):Screen?=when(destination) {
+        Screen.DETAILS->if(detailsReturn==Screen.DETAILS) null else active(detailsReturn,detailsReturn)
+        Screen.WATCH_PARTY->Screen.FRIENDS
+        Screen.DOWNLOADS->Screen.MY_LIST
+        Screen.LIDOM->Screen.LIVE_TV
+        Screen.PLATFORM_DETAIL,Screen.FRANCHISE,Screen.GENRE_DETAIL,Screen.COLLECTION_DETAIL,Screen.MOVIES,Screen.SERIES->Screen.HOME
+        else->destination.takeIf {it in all}
+    }
+}
+
+private val mobileGlyphsRP274=mapOf(
+    "home" to "M3.5 10.8L12 4L20.5 10.8V20H14.5V14.5H9.5V20H3.5Z",
+    "search" to "M20.5 20.5L16 16M18 10.75A7.25 7.25 0 1 1 3.5 10.75A7.25 7.25 0 0 1 18 10.75Z",
+    "live" to "M3.5 6H20.5V17.5H3.5ZM8.5 21H15.5",
+    "library" to "M4 9.5H20V20H4ZM6 6.25H18M8 3H16",
+    "friends" to "M15.5 20V18.5C15.5 16.3 12.9 15 9.75 15S4 16.3 4 18.5V20M13 8.5A3.25 3.25 0 1 1 6.5 8.5A3.25 3.25 0 0 1 13 8.5ZM20.5 20V18.5C20.5 16.9 19.5 15.8 17.8 15.3M16 5.5A3.25 3.25 0 0 1 16 11.5",
+    "bell" to "M6 16.5V11A6 6 0 0 1 18 11V16.5L19.5 18H4.5ZM10 21H14",
+    "remote" to "M9 2.5H15A1.5 1.5 0 0 1 16.5 4V20A1.5 1.5 0 0 1 15 21.5H9A1.5 1.5 0 0 1 7.5 20V4A1.5 1.5 0 0 1 9 2.5ZM12 6V10M10 8H14M10.5 14H13.5M10.5 17H13.5",
+    "back" to "M15 5L8 12L15 19",
+    "plus" to "M12 5V19M5 12H19",
+    "check" to "M5 12.5L9.5 17L19 7.5",
+    "trailer" to "M4 5.5H20V18.5H4ZM10.5 9.5L14.5 12L10.5 14.5Z",
+    "tune" to "M4 7H13M17 7H20M4 17H7M11 17H20M15 9.5A2.5 2.5 0 1 0 15 4.5A2.5 2.5 0 0 0 15 9.5ZM9 19.5A2.5 2.5 0 1 0 9 14.5A2.5 2.5 0 0 0 9 19.5Z",
+    "play" to "M7 4.5V19.5L20 12Z",
+)
+
+@Composable
+internal fun MobileGlyphRP274(name:String,modifier:Modifier=Modifier,tint:Color=Color.White,filled:Boolean=false,size:Dp=22.dp) {
+    val path=remember(name) {PathParser().parsePathString(mobileGlyphsRP274.getValue(name)).toPath()}
+    Canvas(modifier.size(size)) {
+        scale(this.size.minDimension/24f,pivot=Offset.Zero) {
+            if(filled) drawPath(path,tint)
+            drawPath(path,tint,style=Stroke(1.6f,cap=StrokeCap.Round,join=StrokeJoin.Round))
+        }
+    }
+}
+
+/** Bare 44 dp icon target; [glass] adds the round surface used beside the main action. */
+@Composable
+internal fun MobileGlyphButtonRP274(icon:String,label:String,modifier:Modifier=Modifier,glass:Boolean=false,click:()->Unit) {
+    Box(modifier.size(if(glass) 50.dp else 44.dp).clip(CircleShape)
+        .then(if(glass) Modifier.background(MobileLookRP274.glass).border(1.dp,Color.White.copy(alpha=.08f),CircleShape) else Modifier)
+        .clickable(onClickLabel=label,role=Role.Button,onClick=click).semantics {contentDescription=label},
+        contentAlignment=Alignment.Center) {MobileGlyphRP274(icon)}
+}
+
+@Composable
+internal fun MobilePillRP274(label:String,modifier:Modifier=Modifier,icon:String?=null,primary:Boolean=true,click:()->Unit) {
+    val tint=if(primary) MobileLookRP274.dark else Color.White
+    Row(modifier.heightIn(min=50.dp).clip(CircleShape).background(if(primary) Color.White else MobileLookRP274.glass)
+        .clickable(role=Role.Button,onClick=click).padding(horizontal=22.dp,vertical=12.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp,Alignment.CenterHorizontally)) {
+        if(icon!=null) MobileGlyphRP274(icon,tint=tint,filled=icon=="play",size=if(icon=="play") 14.dp else 18.dp)
+        Text(label,color=tint,fontSize=16.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.01).em,maxLines=1,overflow=TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+internal fun MobileTextTabRP274(label:String,selected:Boolean,click:()->Unit) {
+    Box(Modifier.heightIn(min=44.dp).selectable(selected=selected,role=Role.Tab,onClick=click),contentAlignment=Alignment.Center) {
+        Text(label,color=if(selected) Color.White else Color.White.copy(alpha=.62f),fontSize=16.sp,fontWeight=FontWeight.Medium,letterSpacing=(-.01).em,maxLines=1)
+    }
+}
+
+/** Fades drawn content itself, so artwork dissolves into whatever is behind it. */
+internal fun Modifier.mobileFadeRP274(vararg stops:Pair<Float,Color>)=
+    graphicsLayer(compositingStrategy=CompositingStrategy.Offscreen).drawWithContent {
+        drawContent()
+        drawRect(Brush.verticalGradient(*stops),blendMode=BlendMode.DstIn)
+    }
+
+@Composable
+internal fun MobileTopBarRP274(state:AppState,back:(()->Unit)?=null,remote:()->Unit) {
+    val latestState by rememberUpdatedState(state)
+    Row(Modifier.fillMaxWidth().padding(start=if(back==null) 14.dp else 6.dp,end=9.dp,top=6.dp,bottom=if(state.screen==Screen.HOME) 0.dp else 8.dp),verticalAlignment=Alignment.CenterVertically) {
+        if(back!=null) MobileGlyphButtonRP274("back",tr("Volver","Back"),click=back)
+        // Holding the logo for 15 seconds is the only way out of Easy mode.
+        Box(Modifier.size(44.dp).pointerInput(state.easyModeRP79) {
+            detectTapGestures(onPress={
+                coroutineScope {
+                    val timer=launch {delay(15_000);if(latestState.easyModeRP79) latestState.launch {latestState.setEasyModeRP79(false)}}
+                    try {tryAwaitRelease()} finally {timer.cancel()}
+                }
+            })
+        },contentAlignment=Alignment.Center) {
+            Image(painterResource(R.drawable.brunio_icon),if(state.easyModeRP79) tr("Mantén 15 segundos para salir del modo fácil","Hold 15 seconds to exit Easy mode") else "BruniO",
+                Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)))
+        }
+        Spacer(Modifier.weight(1f))
+        if(!state.kidsMode && !state.easyModeRP79) {
+            MobileGlyphButtonRP274("remote",tr("Control remoto TV","TV remote"),click=remote)
+            MobileGlyphButtonRP274("bell",tr("Notificaciones","Notifications")) {state.screen=Screen.NOTIFICATIONS}
+        }
+        // The profile page holds the settings; Kids mode only offers switching profiles, as before.
+        val label=if(state.kidsMode) tr("Cambiar perfil","Switch profile") else tr("Perfil y ajustes","Profile and settings")
+        Box(Modifier.size(44.dp).clip(CircleShape).clickable(enabled=!state.easyModeRP79,role=Role.Button) {
+            state.screen=if(state.kidsMode) Screen.PROFILES else Screen.SETTINGS
+        }.semantics {contentDescription=label},contentAlignment=Alignment.Center) {
+            Box(Modifier.size(31.dp).border(1.5.dp,Color.White.copy(alpha=.85f),CircleShape).padding(1.5.dp).clip(CircleShape)) {
+                ProfileAvatar(state.activeProfile,Modifier.fillMaxSize(),cornerRadius=16.dp)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun MobileLibraryTabsRP274(state:AppState,destination:Screen) {
+    Row(Modifier.fillMaxWidth().padding(horizontal=20.dp).selectableGroup(),horizontalArrangement=Arrangement.spacedBy(24.dp)) {
+        MobileTextTabRP274(tr("Mi lista","My list"),destination==Screen.MY_LIST) {state.screen=Screen.MY_LIST}
+        MobileTextTabRP274(tr("Descargas","Downloads"),destination==Screen.DOWNLOADS) {state.screen=Screen.DOWNLOADS}
+    }
+}
+
+@Composable
+internal fun MobileDockRP274(screens:List<Screen>,active:Screen?,modifier:Modifier=Modifier,select:(Screen)->Unit) {
+    BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal=10.dp),contentAlignment=Alignment.Center) {
+        val narrow=maxWidth<350.dp
+        val shape=RoundedCornerShape(30.dp)
+        Row(Modifier.shadow(18.dp,shape).clip(shape).background(Color(0xFA161619)).border(1.dp,MobileLookRP274.line,shape)
+            .height(60.dp).padding(horizontal=6.dp).selectableGroup(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)) {
+            screens.forEach {screen->
+                val on=screen==active
+                val (icon,title)=when(screen) {
+                    Screen.SEARCH->"search" to tr("Buscar","Search")
+                    Screen.LIVE_TV->"live" to tr("En vivo","Live")
+                    Screen.MY_LIST->"library" to tr("Biblioteca","Library")
+                    Screen.FRIENDS->"friends" to tr("Amigos","Friends")
+                    else->"home" to tr("Inicio","Home")
+                }
+                Row((if(on) Modifier.weight(1f,fill=false) else Modifier).height(48.dp).widthIn(min=if(narrow) 44.dp else 54.dp)
+                    .clip(CircleShape).background(if(on) Color.White else Color.Transparent)
+                    .selectable(selected=on,role=Role.Tab) {select(screen)}.semantics {contentDescription=title}
+                    .padding(horizontal=if(!on) 0.dp else if(narrow) 11.dp else 17.dp),
+                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp,Alignment.CenterHorizontally)) {
+                    MobileGlyphRP274(icon,tint=if(on) Color.Black else Color(0xFFD8D8DE),filled=on && screen in setOf(Screen.HOME,Screen.MY_LIST))
+                    if(on) Text(title,color=Color.Black,fontSize=14.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis,
+                        modifier=Modifier.weight(1f,fill=false).clearAndSetSemantics {})
+                }
+            }
+        }
+    }
+}

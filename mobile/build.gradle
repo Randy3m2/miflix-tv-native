@@ -32,7 +32,7 @@ android {
     }
 
     sourceSets {
-        main { manifest.srcFile 'src/main/AndroidManifest.xml'; java.srcDirs = ['../app/src/main/java','src/main/java']; res.srcDirs = ['../app/src/main/res']; assets.srcDirs = ['../app/src/main/assets']; jniLibs.srcDirs = ['../app/src/main/jniLibs'] }
+        main { manifest.srcFile 'src/main/AndroidManifest.xml'; java.srcDirs = ['../app/src/main/java','src/main/java']; res.srcDirs = ['../app/src/main/res']; assets.srcDirs = ['../app/src/main/assets','src/main/assets']; jniLibs.srcDirs = ['../app/src/main/jniLibs'] }
         test { java.srcDirs = ['../app/src/test/java','src/test/java']; resources.srcDirs = ['../app/src/test/resources'] }
     }
     buildFeatures {

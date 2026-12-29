@@ -628,10 +628,12 @@ internal object UpdateNotes {
             "Choose Load more at the end of the Series or Movies row. Press Right or OK to see the next titles."
     )
     val changes=if(mobileReleaseRP135) listOf(
-        "RP267: Transmitir busca automáticamente Google Cast, DLNA y receptores AirPlay compatibles. Roku sigue disponible." to
-            "RP267: Cast scans for Google Cast, DLNA and compatible AirPlay receivers. Roku remains available.",
-        "Mi lista recibe avisos de cambios en otros dispositivos del mismo perfil." to
-            "My List listens for changes from other devices on the same profile."
+        "RP284: Nuevo diseño de BruniO para teléfonos y tabletas, incluidos Inicio, detalles, búsqueda, En vivo y reproductor." to
+            "RP284: Redesigned BruniO for phones and tablets, including Home, details, search, Live and player.",
+        "Comparte enlaces de reproducción con portada y sinopsis; mantén pulsado Reproducir para elegir un reproductor externo." to
+            "Share playback links with artwork and synopsis; long-press Play to choose an external player.",
+        "Integración de cuenta TorBox, búsqueda progresiva de fuentes, reconocimiento de audio latino y datos de partidos MLB y NBA." to
+            "TorBox account integration, progressive source lookup, Latin American Spanish audio recognition and MLB/NBA matchup data."
     ) else listOf(
         "RP273: La TV vuelve a usar la lógica de RP265 para abrir películas y episodios, reanudar y cambiar de enlace." to
             "RP273: TV restores RP265 playback for starting movies and episodes, resuming and switching sources."
@@ -670,7 +672,12 @@ internal object UpdateNotes {
         "RP268: Al entrar a una Party desde la TV, el reproductor evita los saltos repetidos mientras carga tu enlace." to
             "RP268: When joining a Party on TV, the player avoids repeated jumps while your stream loads."
     )
-    private val previousRp267Changes=if(mobileReleaseRP135) emptyList() else listOf(
+    private val previousRp267Changes=if(mobileReleaseRP135) listOf(
+        "RP267: Transmitir busca automáticamente Google Cast, DLNA y receptores AirPlay compatibles. Roku sigue disponible." to
+            "RP267: Cast scans for Google Cast, DLNA and compatible AirPlay receivers. Roku remains available.",
+        "Mi lista recibe avisos de cambios en otros dispositivos del mismo perfil." to
+            "My List listens for changes from other devices on the same profile."
+    ) else listOf(
         "RP267: Mi lista se actualiza al recibir cambios del mismo perfil en móvil o PC, incluso fuera de Mi lista." to
             "RP267: My List updates on changes from mobile or PC on the same profile, even outside My List."
     )

@@ -101,4 +101,36 @@ class NativeSourceRepositoryTest {
         } else cached() }
         assertEquals(1,repo.search("a","key",listOf("Example Show","Ejemplo"),"series","2020",1,1,0).size)
     }
+
+    @Test fun filtersWrongShowBeforeCacheAndWrongFilesInsideValidPack() = runBlocking {
+        val wrong="b".repeat(40)
+        var checked=""
+        val repo=NativeSourceRepository { url,service,_,_,_ ->
+            if(service=="Knaben") """{"hits":[{"hash":"$hash","title":"Example.Show.S01.1080p"},{"hash":"$wrong","title":"Example.Show.Spin.Off.S01E02.2160p"}]}"""
+            else {
+                checked=url
+                """{"success":true,"data":{"$hash":{"files":[{"name":"Example.Show.Spin.Off.S01E02.2160p.mkv","size":9000},{"name":"Example.Show.S02E02.mkv","size":5000},{"name":"Example.Show.S01E02.1080p.mkv","size":2000}]}}}"""
+            }
+        }
+        val row=repo.search("a","key",listOf("Example Show"),"series","2020",1,2,0).single()
+        assertEquals("Example.Show.S01E02.1080p.mkv",row.filename)
+        assertTrue(checked.contains(hash))
+        assertFalse(checked.contains(wrong))
+    }
+
+    @Test fun movieReleaseCannotSubstituteAnUnrelatedOnlyVideo() = runBlocking {
+        val repo=NativeSourceRepository { _,service,_,_,_ ->
+            if(service=="Knaben") """{"hits":[{"hash":"$hash","title":"Example.Movie.2020.1080p"}]}"""
+            else """{"success":true,"data":{"$hash":{"files":[{"name":"Example.Movie.Sequel.2020.1080p.mkv","size":9000}]}}}"""
+        }
+        assertTrue(repo.search("a","key",listOf("Example Movie"),"movie","2020",0,0,0).isEmpty())
+    }
+
+    @Test fun moviePackOnlyReturnsMatchingTitleAndYear() = runBlocking {
+        val repo=NativeSourceRepository { _,service,_,_,_ ->
+            if(service=="Knaben") """{"hits":[{"hash":"$hash","title":"Example.Movie.2020.1080p"}]}"""
+            else """{"success":true,"data":{"$hash":{"files":[{"name":"Example.Movie.1990.2160p.mkv","size":9000},{"name":"Example.Movie.2020.1080p.mkv","size":2000}]}}}"""
+        }
+        assertEquals("Example.Movie.2020.1080p.mkv",repo.search("a","key",listOf("Example Movie"),"movie","2020",0,0,0).single().filename)
+    }
 }

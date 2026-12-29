@@ -37,9 +37,9 @@ class MobileNativeSourcePresentationTest {
         val other=source("Comet",30_000_000_000,"Comet")
         val rows=listOf(other,a,b,c,unknown)
         with(MobileNativeSourcePresentation) {
-            assertEquals(listOf(c,a,b,unknown,other),visible(rows,Sort.QUALITY))
-            assertEquals(listOf(c,b,a,unknown,other),visible(rows,Sort.SIZE_DESC))
-            assertEquals(listOf(a,b,c,unknown,other),visible(rows,Sort.SIZE_ASC))
+            assertEquals(listOf(c,a,b,unknown,other),visible(rows,MobileNativeSourcePresentation.Sort.QUALITY))
+            assertEquals(listOf(c,b,a,unknown,other),visible(rows,MobileNativeSourcePresentation.Sort.SIZE_DESC))
+            assertEquals(listOf(a,b,c,unknown,other),visible(rows,MobileNativeSourcePresentation.Sort.SIZE_ASC))
             assertEquals(listOf("BruniO Native","Comet","Other"),addons(listOf("Comet","BruniO Native","Other","Comet")))
         }
     }

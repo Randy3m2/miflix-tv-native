@@ -51,7 +51,8 @@ class NativeSourceRepository(private val cacheResolvedLinks:Boolean=false,privat
     }
     private fun fileName(file: JSONObject)=file.optString("name").ifBlank { file.optString("short_name") }
     suspend fun search(owner: String,token: String,titles: List<String>,type: String,year: String,season: Int,episode: Int,maxBytes: Long,preferredAudio: String = "",spanishOnly:Boolean=false,sizeAscending:Boolean=false): List<StreamChoice> = lock.withLock {
-        val names=titles.filter { it.isNotBlank() }.distinctBy { NativeSourceMatching.normalize(it) }.take(2)
+        val names=titles.filter { it.isNotBlank() }.distinctBy { NativeSourceMatching.normalize(it) }.take(6)
+        val identity=NativeSourceMatching.Identity(names,type,year,season,episode)
         val fingerprint=java.security.MessageDigest.getInstance("SHA-256").digest(token.toByteArray()).joinToString("") { "%02x".format(it) }
         val cacheKey=listOf(fingerprint,names.joinToString("|"),type,year,season,episode,maxBytes,preferredAudio,spanishOnly,sizeAscending).joinToString(":")
         if(lastOwner==owner && lastQuery==cacheKey && System.currentTimeMillis()-lastAt<120_000) return@withLock lastResults
@@ -77,8 +78,7 @@ class NativeSourceRepository(private val cacheResolvedLinks:Boolean=false,privat
         }
         val candidates=hits.filter { h ->
             val name=h.optString("title")
-            h.optString("hash").matches(Regex("(?i)[a-f0-9]{40}")) && NativeSourceMatching.titleMatches(name,names) &&
-                (type!="movie" || names.any { StreamFilters.releaseYear(name,it)==year.take(4).toIntOrNull() })
+            h.optString("hash").matches(Regex("(?i)[a-f0-9]{40}")) && identity.releaseMatches(name)
         }.distinctBy { it.optString("hash").lowercase(Locale.ROOT) }
             .sortedWith(compareBy<JSONObject> {if(StreamLanguagePriority.prefersSpanish(preferredAudio)) StreamLanguagePriority.rank("",it.optString("title"))
                 else if(StreamLanguagePriority.prefersKorean(preferredAudio)) {if(StreamLanguagePriority.hasAudio("",it.optString("title"),"ko")) 0 else if(StreamLanguagePriority.rank("",it.optString("title"))==2) 1 else 2} else 0}
@@ -89,9 +89,7 @@ class NativeSourceRepository(private val cacheResolvedLinks:Boolean=false,privat
         val results=candidates.mapNotNull { hit ->
             val hash=hit.getString("hash").lowercase(Locale.ROOT)
             val data=cached.optJSONObject(hash) ?: cached.optJSONObject(hash.uppercase(Locale.ROOT)) ?: return@mapNotNull null
-            val videos=files(data).filter { NativeSourceMatching.video(fileName(it)) }
-            val matching=if(type=="series") videos.filter { NativeSourceMatching.episodeMatches(fileName(it),season,episode) }
-                else if(videos.size==1) videos else videos.filter { NativeSourceMatching.titleMatches(fileName(it).substringAfterLast('/'),names) }
+            val matching=files(data).filter { identity.fileMatches(fileName(it)) }
             val options=matching.filter { it.optLong("size")>0 && (maxBytes<=0 || it.optLong("size")<=maxBytes) }.map {file ->
                 val name=fileName(file);val size=file.optLong("size")
                 StreamChoice("BruniO Native · TorBox","brunio-native://$hash/${enc(name)}",hit.getString("title")+"\n"+String.format(Locale.US,"%.2f GB",size/1_000_000_000.0),
@@ -100,7 +98,7 @@ class NativeSourceRepository(private val cacheResolvedLinks:Boolean=false,privat
             StreamOrdering.sorted(options,preferredAudio,nativeSizeAscending=sizeAscending,nativeSpanishOnly=spanishOnly).firstOrNull()
 
         }
-        val sorted=StreamOrdering.sorted(results.filter { StreamFilters.allowed(it,type,year,maxBytes,names.firstOrNull()) }, preferredAudio,nativeSizeAscending=sizeAscending,nativeSpanishOnly=spanishOnly)
+        val sorted=StreamOrdering.sorted(results, preferredAudio,nativeSizeAscending=sizeAscending,nativeSpanishOnly=spanishOnly)
         lastOwner=owner;lastQuery=cacheKey;lastAt=System.currentTimeMillis();lastResults=sorted
         sorted
     }
@@ -129,7 +127,9 @@ class NativeSourceRepository(private val cacheResolvedLinks:Boolean=false,privat
             ?: error("TorBox · file list unavailable; retry")
         check(torrent.optBoolean("download_present")) { "TorBox · file not ready; choose another link" }
         val file=files(torrent).firstOrNull { fileName(it)==source.fileName && it.optLong("size")==source.fileSize }
-            ?: files(torrent).filter { fileName(it).substringAfterLast('/')==source.fileName.substringAfterLast('/') && it.optLong("size")==source.fileSize }.singleOrNull()
+            ?: files(torrent).filter {
+                NativeSourceMatching.sameFilePath(fileName(it),source.fileName) && it.optLong("size")==source.fileSize
+            }.singleOrNull()
             ?: error("TorBox · selected file unavailable")
         val fileId=file.optLong("id",-1);check(fileId>=0 && stillValid()) { "Playback changed" }
         val link=api("torrents/requestdl?token=${enc(token)}&torrent_id=$id&file_id=$fileId&redirect=false",token).optString("data")

@@ -1833,7 +1833,7 @@ class AppState(context: Context) {
             kotlinx.coroutines.withTimeout(10000) { nativeSources.search(owner!!,token,listOf(detail.originalTitle,
                 if(com.miflix.native2.data.StreamLanguagePriority.prefersSpanish(audioLanguage))
                     try {tmdb.spanishTitle(item).ifBlank {item.title}} catch(e: CancellationException) {throw e} catch(_: Exception) {item.title}
-                else item.title),item.type,item.year,season,episode,streamSizeBytes,audioLanguage,spanishOnly=nativeSpanishOnlyRP77,sizeAscending=nativeSizeAscendingRP77) }
+                else item.title,item.title,detail.summary.title),item.type,item.year,season,episode,streamSizeBytes,audioLanguage,spanishOnly=nativeSpanishOnlyRP77,sizeAscending=nativeSizeAscendingRP77) }
         } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
             failure=tr("Motor nativo: tiempo agotado","Native engine: timed out")

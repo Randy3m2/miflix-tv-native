@@ -66,8 +66,15 @@ android {
         release {
             minifyEnabled true
             shrinkResources true
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), rootProject.file('config/brunio-keep.pro')
             if (hasStableSigning) signingConfig signingConfigs.stable
+        }
+        performance {
+            initWith release
+            debuggable false
+            applicationIdSuffix '.performance'
+            signingConfig signingConfigs.debug
+            matchingFallbacks = ['release']
         }
     }
 }
@@ -79,6 +86,7 @@ gradle.taskGraph.whenReady { graph ->
 }
 
 dependencies {
+    implementation 'androidx.profileinstaller:profileinstaller:1.4.1'
     implementation 'androidx.tvprovider:tvprovider:1.1.0'
     implementation 'androidx.work:work-runtime-ktx:2.10.1'
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'

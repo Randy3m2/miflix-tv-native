@@ -727,6 +727,14 @@ class AppState(context: Context) {
         val imdb = tmdb.details(req.item).imdbId ?: return@runCatching PlaybackSegments()
         introRepo.segments(imdb,req.season,req.episode,req.item.type == "movie")
     }.getOrDefault(PlaybackSegments())
+    internal fun forgetStalledLinkRP270(req:PlayerRequest) {
+        if(req.live || playerRequest?.playbackId!=req.playbackId) return
+        if(req.sourceMemoryKeyRP16.isNotBlank()) lastSourceRP16.remove(req.sourceMemoryKeyRP16)
+        val imdb=details?.takeIf {it.summary.cloudId==req.item.cloudId}?.imdbId
+            ?: rememberedStartRP16?.takeIf {it.playbackId==req.playbackId}?.imdb ?: return
+        val key=playbackCacheKey(req.item,imdb,req.season,req.episode)
+        playbackLinkCache.remove(key)
+    }
     suspend fun playerSources(req: PlayerRequest, position: Long) {
         if(easyModeRP79) return
         if(req.liveProvider=="lidom") {showLidomSources(req);return}
@@ -1867,6 +1875,8 @@ class AppState(context: Context) {
     internal var liveAutoEntryRP83 by mutableStateOf(false)
     internal var livePanelPlaybackRP83:String?=null
     private var currentScreen by mutableStateOf(Screen.SPLASH)
+    internal var searchVisitRP270 by mutableIntStateOf(0)
+        private set
     var screen: Screen
         get()=currentScreen
         set(value) {
@@ -1876,6 +1886,11 @@ class AppState(context: Context) {
                 else {normalLiveEntryRP85=true;liveAutoEntryRP83=false}
             }
             if(destination!=Screen.LIVE_TV && destination!=Screen.PLAYER) liveAutoEntryRP83=false
+            if(currentScreen==Screen.SEARCH && destination!=Screen.SEARCH) {
+                searchQuery=""
+                remoteSearchRP167=null
+                searchVisitRP270++
+            }
             currentScreen=destination
             if(destination==Screen.FRIENDS) refreshFriendsTab()
         }

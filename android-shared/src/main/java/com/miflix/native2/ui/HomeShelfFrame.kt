@@ -20,6 +20,13 @@ internal val LocalHomeShelfPaging=staticCompositionLocalOf {false}
 internal val LocalHomeShelfKey=staticCompositionLocalOf {""}
 internal val LocalHomeShelfMore=staticCompositionLocalOf<((String,String,List<com.miflix.native2.model.MediaSummary>)->Unit)?> {null}
 
+internal val LocalShortcutHeightRP270=staticCompositionLocalOf {100.dp}
+internal val shortcutKeysRP270=listOf("explore-shortcuts","mood-selector","genres_home")
+internal fun shortcutOrderRP270(keys:List<String>):List<String> {
+    val content=keys.filterNot {it in shortcutKeysRP270}.toMutableList()
+    content.addAll(minOf(6,content.size),shortcutKeysRP270.filter {it in keys})
+    return content
+}
 internal val LocalHomeCardRowHeight=staticCompositionLocalOf {188.dp}
 
 @Composable
@@ -59,11 +66,12 @@ internal fun HomeShelfFrame(@Suppress("UNUSED_PARAMETER") index:Int,@Suppress("U
         if(!active || position==null) return@LaunchedEffect
         // Let focus search finish before aligning the whole item, including its heading.
         withFrameNanos { }
-        val target=position.sectionKeys.indexOf(rowKey)
-        if(active && target>=1 && position.rowKey==rowKey && target<scroll.layoutInfo.totalItemsCount)
-            scroll.animateScrollToItem(target)
+        val keys=position.sectionKeys
+        val target=if(rowKey in shortcutKeysRP270) keys.indexOfFirst {it in shortcutKeysRP270} else keys.indexOf(rowKey)
+        if(active && target>=0 && position.rowKey==rowKey && target<scroll.layoutInfo.totalItemsCount)
+            if(scroll.firstVisibleItemIndex!=target || scroll.firstVisibleItemScrollOffset!=0) scroll.animateScrollToItem(target)
     }
-    BoxWithConstraints(modifier.padding(vertical=8.dp).onFocusChanged {
+    BoxWithConstraints(modifier.padding(vertical=if(rowKey in shortcutKeysRP270) 3.dp else 8.dp).onFocusChanged {
         active=it.hasFocus
         if(active) position?.rowKey=rowKey
     }.focusGroup()) {
@@ -102,12 +110,12 @@ internal fun <T> HomeShortcutRail(
     val first=remember(key) {FocusRequester()}
     HomeHorizontalRail {
         androidx.compose.foundation.lazy.LazyRow(
-            modifier=Modifier.fillMaxWidth().height(LocalHomeCardRowHeight.current)
+            modifier=Modifier.fillMaxWidth().height(LocalShortcutHeightRP270.current+12.dp)
                 .smoothHorizontalDpad {!scroll.isScrollInProgress}
                 .firstCardOnDown(scroll,first,
                     restoreIndex={rows.indexOfFirst {id(it)==savedId}.coerceAtLeast(0)},
                     restoreFocus={index -> rows.getOrNull(index)?.let {focus[id(it)]}}),
-            state=scroll,contentPadding=androidx.compose.foundation.layout.PaddingValues(horizontal=34.dp,vertical=6.dp)
+            state=scroll,horizontalArrangement=androidx.compose.foundation.layout.Arrangement.spacedBy(18.dp),contentPadding=androidx.compose.foundation.layout.PaddingValues(horizontal=34.dp,vertical=6.dp)
         ) {
             items(minOf(limit,rows.size),key={id(rows[it])}) {index ->
                 val row=rows[index]
@@ -122,7 +130,7 @@ internal fun <T> HomeShortcutRail(
                 })
             }
             if(limit<rows.size) item(key="more:$key") {
-                LoadMoreTile(Modifier.width(160.dp).height(LocalHomeCardRowHeight.current-12.dp)) {limit+=20}
+                LoadMoreTile(Modifier.width(BrowseTileWidth).height(LocalShortcutHeightRP270.current)) {limit+=20}
             }
         }
     }

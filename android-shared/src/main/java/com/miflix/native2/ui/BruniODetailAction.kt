@@ -22,10 +22,10 @@ import androidx.tv.material3.Text
 @Composable
 internal fun BruniODetailAction(
     label:String,icon:String,modifier:Modifier=Modifier,onFocus:(Boolean)->Unit={},
-    onHold:(()->Unit)?=null,onClick:()->Unit
+    onHold:(()->Unit)?=null,selected:Boolean=false,onClick:()->Unit
 ) {
     var focused by remember {mutableStateOf(false)}
-    val fill by animateColorAsState(if(focused) Color(0xFFF5F5F5) else Color.Transparent,
+    val fill by animateColorAsState(if(focused) Color(0xFFF5F5F5) else if(selected) Color(0xFF373941) else Color.Transparent,
         tween(130),label="details-action-fill")
     val ink=if(focused) Color(0xFF161616) else Color(0xFFF4F4F4)
     val shape=RoundedCornerShape(50)

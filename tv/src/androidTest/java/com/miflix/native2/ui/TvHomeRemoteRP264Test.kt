@@ -74,6 +74,12 @@ class TvHomeRemoteRP264Test {
         device.onNodeWithText("Zombie Land").assertIsDisplayed()
         device.onNodeWithContentDescription("s").performClick()
         device.onNodeWithText("zombies").assertIsDisplayed()
+        device.runOnIdle {
+            state.screen=Screen.HOME
+            state.screen=Screen.SEARCH
+            assertEquals("",state.searchQuery)
+        }
+        device.onNodeWithText("zombies").assertDoesNotExist()
     }
 
     @Test fun reloadRetainsTheSameMovieAndPosition() {
@@ -96,11 +102,69 @@ class TvHomeRemoteRP264Test {
                 assertEquals(21_000L,player.currentPosition)
             }
             device.waitUntil(12000L) {device.runOnIdle {player.isPlaying && player.currentPosition>21_300L}}
-            device.runOnIdle {assertEquals(movie,player.currentMediaItem)}
+            device.runOnIdle {
+                val guard=com.miflix.native2.player.IntroSeekRP270()
+                val before=player.currentPosition
+                assertTrue(guard.begin(before,42_000,player.duration,player.isCurrentMediaItemSeekable))
+                player.seekTo(42_000)
+                assertNull(guard.sample(0,true,42_000,false,false))
+                val rollback=guard.sample(10_000,true,42_000,false,false)
+                assertEquals(before,rollback)
+                player.stop()
+                player.seekTo(rollback!!)
+                player.prepare()
+                assertEquals(movie,player.currentMediaItem)
+            }
+            device.waitUntil(12_000L) {device.runOnIdle {player.isPlaying && player.currentPosition in 21_300L..40_000L}}
         } finally {
             device.runOnIdle {player.release()}
             clip.delete()
         }
+    }
+
+    @Test fun openListReflectsSyncedMovieAndSeriesWithoutReentry() {
+        val state=newState()
+        device.runOnIdle {state.screen=Screen.MY_LIST}
+        device.setContent {ModernMyListScreenRP63(state) {}}
+        val movie="tmdb:movie:701"
+        val series="tmdb:series:702"
+        device.runOnIdle {state.favorites.add(0,movie)}
+        device.waitUntil(5000L) {state.myListRows(state.myListKey).any {it.cloudId==movie}}
+        device.runOnIdle {state.favorites.add(0,series)}
+        device.waitUntil(5000L) {state.myListRows(state.myListKey).map {it.cloudId}.containsAll(listOf(movie,series))}
+        device.runOnIdle {state.favorites.remove(movie)}
+        device.waitUntil(5000L) {state.myListRows(state.myListKey).none {it.cloudId==movie}}
+        device.runOnIdle {assertTrue(state.myListRows(state.myListKey).any {it.cloudId==series})}
+    }
+
+    @Test fun shortcutGroupIsContiguousAndStable() {
+        val keys=listOf("continue","streaming","explore-shortcuts","mood-selector","a","b","genres_home","c","d","e")
+        val order=shortcutOrderRP270(keys)
+        assertEquals(keys.toSet(),order.toSet())
+        assertEquals(shortcutKeysRP270,order.subList(6,9))
+        assertEquals(order,shortcutOrderRP270(order))
+    }
+
+    @Test fun collectionFiltersNavigateToCarouselAndBack() {
+        val state=newState()
+        device.setContent {
+            AppShell(state,Screen.COLLECTIONS,{}) {
+                CatalogListRP270(state,"test") {
+                    item("filter") {CatalogFilterRP270("Filtro",true) {}}
+                    item("test-films") {SpotlightRail("Catálogo",listOf(film(1),film(2)),onClick={})}
+                }
+            }
+        }
+        device.onNodeWithText("Inicio").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+        device.onNodeWithText("Inicio").checkFocus()
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        device.onNodeWithText("Filtro").checkFocus()
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        device.onNodeWithContentDescription("Pelicula 1").checkFocus()
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        device.onNodeWithContentDescription("Pelicula 2").checkFocus()
+        press(KeyEvent.KEYCODE_DPAD_UP)
+        device.onNodeWithText("Filtro").checkFocus()
     }
 
     @Test fun coldStartUpWithEmptyHistoryBeforeAndAfterLateHero() {

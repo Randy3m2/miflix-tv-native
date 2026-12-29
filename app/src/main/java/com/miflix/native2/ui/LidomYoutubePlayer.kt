@@ -127,7 +127,7 @@ internal fun LidomYoutubePlayer(video:String,onWorking:()->Unit,close:()->Unit,
         RemoteDialogInputRP167()
         Column(Modifier.fillMaxSize().background(Color.Black).then(remoteController)) {
             if(preview && !embedded && trailerChromeRP200) {
-                Text(caption,color=Color.White,fontSize=20.sp,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.fillMaxWidth().padding(start=24.dp,end=24.dp,top=10.dp,bottom=4.dp))
+                Text(caption,color=Color.White,fontSize=20.sp,fontWeight=tvHeadRP287,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.fillMaxWidth().padding(start=24.dp,end=24.dp,top=10.dp,bottom=4.dp))
             }
             if(status.startsWith("error:") || status=="blocked") Row(Modifier.padding(10.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                 Text(youtubeMessageRP165(status),color=Color.White,modifier=Modifier.weight(1f))

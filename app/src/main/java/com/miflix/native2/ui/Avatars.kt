@@ -65,7 +65,7 @@ fun ProfileAvatar(profile: Profile, modifier: Modifier = Modifier, cornerRadius:
         ?: ProfileAvatars[(profile.id.hashCode() and Int.MAX_VALUE) % 4]
     Box(modifier.clip(RoundedCornerShape(cornerRadius)).background(Panel)) {
         if(profile.avatarValue=="none") {
-            Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) { Text(profile.name.take(1).uppercase(),color=Color.White,fontSize=24.sp, lineHeight=29.sp) }
+            Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) { Text(profile.name.take(1).uppercase(),color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287, lineHeight=29.sp) }
         } else if(character!=null) {
             CharacterAvatarImage(character,Modifier.fillMaxSize())
         } else if(profile.avatarValue?.startsWith("https://")==true) {
@@ -96,7 +96,7 @@ fun AvatarPickerDialog(selected: String?, choose: (String) -> Unit, close: () ->
         Column(Modifier.widthIn(max=820.dp).fillMaxWidth(.94f).height(440.dp)
             .background(Panel,RoundedCornerShape(22.dp)).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                Text(tr("Editar foto del perfil","Edit profile picture"),color=Color.White,fontSize=24.sp,modifier=Modifier.weight(1f))
+                Text(tr("Editar foto del perfil","Edit profile picture"),color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287,modifier=Modifier.weight(1f))
                 FocusButton(tr("Cerrar","Close"),horizontalPadding=14.dp) { close() }
             }
             Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(18.dp)) {
@@ -127,7 +127,7 @@ fun AvatarPickerDialog(selected: String?, choose: (String) -> Unit, close: () ->
                                 Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)) {
                                     Column(Modifier.fillMaxWidth().onFocusChanged { focused=it.isFocused }
                                         .tvClick { choose(option.key) }.clickable { choose(option.key) }
-                                        .border(if(focused) 2.dp else 1.dp,if(focused) Accent else if(option.key==selected) Accent else PanelBorder,RoundedCornerShape(14.dp))
+                                        .border(if(focused) 2.dp else 1.dp,if(focused) TvInkRP287 else if(option.key==selected) Accent else PanelBorder,RoundedCornerShape(14.dp))
                                         .padding(8.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                                         ProfileAvatar(Profile("preview-${option.key}",option.label,avatarValue=option.key),Modifier.size(92.dp))
                                         Text(option.label,color=Color.White,fontSize=13.sp,lineHeight=17.sp,maxLines=1,overflow=TextOverflow.Ellipsis,
@@ -195,7 +195,7 @@ fun AvatarUploadDialog(state: AppState) {
     Dialog(onDismissRequest=state::closeAvatarUpload) {
         Column(Modifier.width(440.dp).background(Panel,RoundedCornerShape(24.dp)).padding(24.dp),
             horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)) {
-            Text(tr("Tu avatar","Your avatar")+" · "+profile.name,color=Color.White,fontSize=24.sp)
+            Text(tr("Tu avatar","Your avatar")+" · "+profile.name,color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287)
             state.avatarUploadRequest?.let { QrCode(it.url,220.dp) }
             Text(noticeRP264(state.avatarUploadStatus),color=Color.White,fontSize=15.sp)
             FocusButton(tr("Nuevo QR","New QR")) { state.launch { state.socialAction { state.startAvatarUpload(profile) } } }

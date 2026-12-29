@@ -71,8 +71,11 @@ internal fun MobileDetailsRP133(state:AppState) {
     if(externalAllowed) externalRequest?.let {request->MobileExternalPlaybackSheet(state,item,request) {externalRequest=null}}
 
     LaunchedEffect(item.cloudId,state.watchedFriendsOwnerRP93) {friends=runCatching {state.friendsWhoWatchedRP93(item.cloudId)}.getOrDefault(emptyList())}
+    LaunchedEffect(item.cloudId,resume?.season,resume?.episode,(resume?.percent ?: 0.0)>=96.0,detail?.imdbId) {state.refreshPrimaryEpisodeRP292(item)}
     val warmup=state.detailsWarmupKeyRP90(item)
     LaunchedEffect(warmup) {if(warmup!=null) state.prefetchDetailsRP90(item,warmup)}
+    DisposableEffect(warmup) {onDispose {state.endVideoWarmupRP91(warmup)}}
+    DisposableEffect(item.cloudId) {onDispose {state.leaveDetailsWarmupRP90(item.cloudId)}}
 
     person?.let {MobileFilmographyRP141(state,it) {person=null}}
     LaunchedEffect(sheet) {if(sheet=="external-player" || sheet=="external-share") {external(sheet=="external-player");sheet=""}}
@@ -204,7 +207,9 @@ private val topShadeRP275=Brush.verticalGradient(0f to Color.Black.copy(alpha=.6
 
 internal fun mobilePlayLabelRP275(state:AppState,item:MediaSummary,resume:PlaybackProgress?):String {
     if(state.selectedUpcoming) return tr("Próximamente","Coming soon")
-    val target=if(item.type=="series" && resume!=null && resume.episode>0) state.tmdb.displayEpisode(item.id,resume.season,resume.episode) else 1 to 1
+    val canonical=state.primaryEpisodeRP292(item)
+    val target=if(item.type=="series" && canonical!=null) state.tmdb.displayEpisode(item.id,canonical.first,canonical.second) else 1 to 1
+    if(item.type=="series" && (resume?.percent ?: 0.0)>=96.0 && canonical!=null) return tr("Reproducir T","Play S")+"${target.first} E${target.second}"
     return MobileDetailFormatRP275.playLabel(item.type=="series",resume,target.first,target.second)
 }
 

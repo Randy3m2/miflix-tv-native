@@ -129,7 +129,7 @@ private fun MobileQueueEpisodesRP291(state:AppState,item:MediaSummary,close:()->
 }
 
 @Composable
-internal fun MobileUpdateRP133(state:AppState,close:()->Unit) {
+internal fun MobileUpdateRP133(state:AppState,beta:Boolean=false,close:()->Unit) {
     val context=androidx.compose.ui.platform.LocalContext.current
     if(com.miflix.native2.BuildConfig.DEBUG) {
         MobileSheetRP274(tr("Versión de prueba","Preview version"),close) {
@@ -137,22 +137,24 @@ internal fun MobileUpdateRP133(state:AppState,close:()->Unit) {
         }
         return
     }
-    LaunchedEffect(Unit) {state.checkForUpdates()}
-    MobileSheetRP274(tr("Actualizaciones","Updates"),close) {Column(Modifier.padding(horizontal=20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+    LaunchedEffect(beta) {state.checkForUpdates(beta)}
+    val info=state.updateInfo.takeIf {state.updateIsBeta==beta}
+    MobileSheetRP274(if(beta) tr("Actualizar versión beta","Update Beta Version") else tr("Actualizaciones","Updates"),close) {Column(Modifier.padding(horizontal=20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         Text("BruniO Mobile · "+com.miflix.native2.BuildConfig.VERSION_NAME,color=MobileLookRP274.soft,fontSize=14.sp)
+        if(beta) Text(tr("Canal de pruebas · puede contener errores","Beta channel · may contain bugs"),color=MobileLookRP274.soft,fontSize=14.sp)
         Text(when {
             state.updateChecking->tr("Buscando actualizaciones…","Checking for updates…")
             state.updateDownloading->tr("Descargando…","Downloading…")
-            state.downloadedUpdate!=null->tr("Lista para instalar","Ready to install")
+            info?.isNewer==true && state.downloadedUpdate!=null->tr("Lista para instalar","Ready to install")
             state.updateCheckFailed->tr("No se pudo comprobar. Reintenta en unos minutos.","Couldn't check. Retry in a few minutes.")
-            state.updateInfo?.isNewer==true->tr("Disponible: ","Available: ")+state.updateInfo?.version
+            info?.isNewer==true->tr("Disponible: ","Available: ")+info.version
             state.error!=null->tr("No se pudo comprobar. Puedes reintentar.","Couldn't check. You can retry.")
             else->tr("BruniO está al día","BruniO is up to date")
         },color=Color.White,fontSize=17.sp,lineHeight=23.sp)
         if(state.updateDownloading) Text(if(state.updateTotal>0) "${state.updateBytes*100/state.updateTotal}%" else "${state.updateBytes/1024/1024} MB",color=Color.White)
-        MobilePillRP274(tr("Comprobar","Check"),Modifier.fillMaxWidth(),"refresh",primary=false,enabled=!state.updateChecking && !state.updateDownloading) {state.launch {state.checkForUpdates()}}
-        if(state.updateInfo?.isNewer==true && state.downloadedUpdate==null) MobilePillRP274(tr("Descargar","Download"),Modifier.fillMaxWidth(),"download",enabled=!state.updateDownloading) {state.launch {state.downloadUpdate()}}
-        if(state.downloadedUpdate!=null) MobilePillRP274(tr("Instalar","Install"),Modifier.fillMaxWidth(),"check") {state.installUpdate(context)}
+        MobilePillRP274(tr("Comprobar","Check"),Modifier.fillMaxWidth(),"refresh",primary=false,enabled=!state.updateChecking && !state.updateDownloading) {state.launch {state.checkForUpdates(beta)}}
+        if(info?.isNewer==true && state.downloadedUpdate==null && !state.updateChecking) MobilePillRP274(tr("Descargar","Download"),Modifier.fillMaxWidth(),"download",enabled=!state.updateDownloading) {state.launch {state.downloadUpdate()}}
+        if(state.downloadedUpdate!=null && info?.isNewer==true && !state.updateChecking) MobilePillRP274(tr("Instalar","Install"),Modifier.fillMaxWidth(),"check") {state.installUpdate(context)}
     }}
 }
 

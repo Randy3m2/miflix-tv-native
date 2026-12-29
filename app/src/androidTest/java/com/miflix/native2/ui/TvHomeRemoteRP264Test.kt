@@ -2,6 +2,7 @@ package com.miflix.native2.ui
 
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.*
@@ -196,6 +197,36 @@ class TvHomeRemoteRP264Test {
         device.onNodeWithText("Filtro").checkFocus()
     }
 
+    /** The bar sits in the middle now: Up must not depend on what happens to be above the content. */
+    @Test fun upFromEitherSideOfAPageReachesItsOwnTab() {
+        val state=newState()
+        device.runOnIdle {state.activeProfile=state.activeProfile.copy(id="own-tab")}
+        HeaderNavigationRP108.policy.navigate("own-tab",Screen.LIVE_TV.name)
+        device.setContent {
+            AppShell(state,Screen.LIVE_TV,{}) {
+                androidx.compose.foundation.layout.Row(androidx.compose.ui.Modifier.fillMaxWidth(),
+                    horizontalArrangement=androidx.compose.foundation.layout.Arrangement.SpaceBetween) {
+                    FocusButton("Izquierda") {}
+                    FocusButton("Derecha") {}
+                }
+            }
+        }
+        val tab=device.onNodeWithText("En vivo")
+        tab.checkFocus()
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        device.onNodeWithText("Izquierda").checkFocus()
+        press(KeyEvent.KEYCODE_DPAD_UP)
+        tab.checkFocus()
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        device.onNodeWithText("Derecha").checkFocus()
+        press(KeyEvent.KEYCODE_DPAD_UP)
+        tab.checkFocus()
+        // Left and Right never fall out of the bar into the page.
+        repeat(6) {press(KeyEvent.KEYCODE_DPAD_LEFT)}
+        device.onNodeWithText("Inicio").checkFocus()
+    }
+
     @Test fun coldStartUpWithEmptyHistoryBeforeAndAfterLateHero() {
         val state=newState()
         // Avoid network discovery while holding the hero empty, as on the first frame of startup.
@@ -291,7 +322,7 @@ class TvHomeRemoteRP264Test {
         device.onNodeWithText("Inicio").checkFocus()
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         if(withHero) {
-            device.onNodeWithText("▶  Reproducir").checkFocus()
+            device.onNodeWithText("Reproducir").checkFocus()
             press(KeyEvent.KEYCODE_DPAD_DOWN)
         }
         device.onNodeWithContentDescription("Pelicula 1").checkFocus()
@@ -315,7 +346,7 @@ class TvHomeRemoteRP264Test {
         remove(3)
         device.onNodeWithContentDescription("Pelicula 1").checkFocus()
         remove(1)
-        val expected=if(withHero) "▶  Reproducir" else "Inicio"
+        val expected=if(withHero) "Reproducir" else "Inicio"
         device.waitUntil(timeoutMillis=3000) {
             device.onAllNodes(hasText(expected) and isFocused()).fetchSemanticsNodes().isNotEmpty()
         }

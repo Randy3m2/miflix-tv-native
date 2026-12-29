@@ -39,7 +39,7 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.tv.material3.Text
 import com.miflix.native2.model.SubtitleChoice
 
-private fun playbackTime(ms: Long): String {
+internal fun playbackTime(ms: Long): String {
     val seconds=ms.coerceAtLeast(0)/1000
     return if(seconds>=3600) "%d:%02d:%02d".format(seconds/3600,seconds/60%60,seconds%60)
     else "%02d:%02d".format(seconds/60,seconds%60)
@@ -67,7 +67,7 @@ internal fun CompactPlayerControls(
             Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .background(Brush.verticalGradient(listOf(Color.Transparent,Color(0xF0000000))))
                 .padding(30.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
-                Text(request.item.title,color=Color.White,fontSize=28.sp,maxLines=2)
+                Text(request.item.title,color=Color.White,fontSize=28.sp,fontWeight=tvHeadRP287,maxLines=2)
                 if(!request.live || request.sportsRecordingRP72) {
                     Text(tr("Usa ← y → en la barra para retroceder o adelantar","Use ← and → on the bar to seek"),color=Muted,fontSize=18.sp)
                     PlayerSeekBar(position,duration,seekable,easySeekFocusRP89,playFocus,onInteraction,onSeek,largeRP89=true)
@@ -78,10 +78,50 @@ internal fun CompactPlayerControls(
                     if(com.miflix.native2.data.LiteEdition.enabled) {
                         if(!request.live) FocusButton(if(liteSubtitlesEnabled) "Subtítulos: Sí" else "Subtítulos: No") {onInteraction();onLiteSubtitles()}
                     } else FocusButton(tr("Idioma de audio","Audio language")) {onInteraction();onMenu("audio")}
-                    if(!request.live && duration>0) Text(playbackTime(position)+" / "+playbackTime(duration),color=Color.White,fontSize=20.sp)
+                    if(!request.live && duration>0) Text(playbackTime(position)+" / "+playbackTime(duration),color=Color.White,fontSize=20.sp,fontWeight=tvHeadRP287)
                 }
             }
         }
+        return
+    }
+    if(TvSkinRP287.on) {
+        val vod=!request.live || request.sportsRecordingRP72
+        val row=buildList {
+            if(!vod) {
+                if(request.liveProvider!="sports") add(TvPlayerItemRP287("channels","live",tr("Canales","Channels")) {onMenu(TvPlayerActionsRP287.liveMenu(request.liveProvider))})
+                add(TvPlayerItemRP287("queue","calendar",tr("Juegos","Games"),name=tr("Juegos · Todos los deportes","Games · All sports")) {onMenu("games")})
+                if(previousChannelVisible && previousChannelAvailable) add(TvPlayerItemRP287("previous","refresh",tr("Canal anterior","Previous channel"),name=tr("Canal anterior","Previous channel")+previousChannelName.takeIf {it.isNotBlank()}?.let {" · $it"}.orEmpty()) {onPreviousChannel()})
+                add(TvPlayerItemRP287("score","stats",tr("Marcador","Score"),name=tr("Fijar marcador en vivo","PIN Live score")) {onScores()})
+            }
+            if(request.item.type=="series" && !request.live) add(TvPlayerItemRP287("episodes","episodes",tr("Episodios","Episodes")) {onEpisodes()})
+            if(vod) {
+                add(TvPlayerItemRP287("cc","cc",tr("Subtítulos","Subtitles")) {onMenu("subtitles")})
+                add(TvPlayerItemRP287("audio","audio",tr("Audio","Audio"),name=tr("Pista de audio","Audio track")) {onMenu("audio")})
+            }
+            if(!request.live || (request.liveProvider=="sports" || request.liveProvider==com.miflix.native2.data.NuvioTestConfigRP49.PROVIDER)) add(TvPlayerItemRP287("links","link",tr("Fuentes","Sources"),name=if(request.liveProvider=="sports") tr("Cambiar fuente","Change source") else tr("Enlaces de reproducción","Playback links")) {onLinks()})
+            if(!vod) add(TvPlayerItemRP287("grid","split",tr("Dividir","Split"),name=if(request.liveProvider=="lidom") tr("Pantalla dividida · LIDOM","SplitScreen · LIDOM") else tr("Hasta 4 canales","Up to 4 channels")) {onMultiView()})
+            if(vod) add(TvPlayerItemRP287("party","friends",tr("Sala","Party"),name=tr("Sala compartida","Watch Party")) {onParty()})
+            if(request.item.type=="series" && !request.live && nextAvailable) add(TvPlayerItemRP287("next","skip",tr("Siguiente","Next"),name=tr("Siguiente episodio","Next episode")) {onNext()})
+        }
+        val more=buildList {
+            if(!vod) add(TvPlayerItemRP287("party","friends",tr("Sala compartida","Watch Party")) {onParty()})
+            add(TvPlayerItemRP287("chat","chat",tr("Chat de la sala","Party chat")) {onChat()})
+            add(TvPlayerItemRP287("reactions","heart",tr("Emojis · Mantén pulsado para frases","Emojis · Hold for phrases"),hold={onReactions()}) {onQuickReactions()})
+            if(!request.live) add(TvPlayerItemRP287("queue","library",tr("Cola","Queue")) {onQueue()})
+            if(!request.live && seekable) add(TvPlayerItemRP287("moment","share",tr("Grabar momento","Mark a moment")) {onMoment()})
+            if(vod) add(TvPlayerItemRP287("score","stats",tr("Fijar marcador en vivo","PIN Live score")) {onScores()})
+            if(com.miflix.native2.data.SportsStatsRP95.available(request.live,request.sportsRecordingRP72,request.liveProvider,request.item.title+" "+request.item.overview)) add(TvPlayerItemRP287("stats","stats",tr("Estadísticas NBA / MLB","NBA / MLB stats")) {onStatsRP95()})
+            if(assistantEnabledRP158) {
+                add(TvPlayerItemRP287("ai","spark",tr("Asistente de BruniO","BruniO Assistant")) {onAssistantRP158()})
+                if(!request.live && seekable) add(TvPlayerItemRP287("scenejump","skip",tr("Saltar a escena indexada","Jump to indexed scene")) {onSceneJumpRP158()})
+            }
+            add(TvPlayerItemRP287("pip","pip",tr("Ventana flotante","Picture in Picture")) {onPip()})
+            if(vod && request.live) add(TvPlayerItemRP287("grid","split",tr("Hasta 4 canales","Up to 4 channels")) {onMultiView()})
+            if(!request.live) add(TvPlayerItemRP287("info","info",tr("Información técnica","Playback info")) {onInfo()})
+        }
+        val status=if(duration>0) "${tr("Finaliza","Ends")} "+com.miflix.native2.player.PlaybackClockRP63.format(System.currentTimeMillis()+((duration-position).coerceAtLeast(0)/speed.coerceAtLeast(0.1f)).toLong())
+            else if(request.liveProvider=="lidom") tr("Transmisión","Stream") else if(request.sportsRecordingRP72) tr("Grabación","Recording") else if(request.live) tr("En vivo","Live") else ""
+        TvPlayerControlsRP287(request,paused,position,duration,speed,seekable,playFocus,onInteraction,onPlay,onSeek,{onMenu("content")},status,row,more,channelFavoriteRP36) {PlaybackBadgesRP26(badgePlayerRP26,request)}
         return
     }
     val seekFocus=remember { FocusRequester() }
@@ -112,7 +152,7 @@ internal fun CompactPlayerControls(
             .padding(start=24.dp,end=24.dp,top=30.dp,bottom=16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
             var titleFocused by remember { mutableStateOf(false) }
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            Text(request.item.title,color=if(titleFocused) Color.White else Color.White,fontSize=22.sp,lineHeight=26.sp,maxLines=1,
+            Text(request.item.title,color=if(titleFocused) Color.White else Color.White,fontSize=22.sp,fontWeight=tvHeadRP287,lineHeight=26.sp,maxLines=1,
                 modifier=Modifier.weight(1f,fill=false).tvFocusAnchorRP163("player:title").onFocusChanged { titleFocused=it.isFocused; if(it.isFocused) onInteraction() }
                     .background(GlassActionBrushRP108(titleFocused),RoundedCornerShape(6.dp))
                     .semantics { contentDescription=request.item.title+" · "+tr("Opciones de contenido y Sala","Content and Party options") }
@@ -220,7 +260,7 @@ private fun PlayerGlyph(icon: String, color: Color, modifier: Modifier) {
 
 /** Left/right seeks ten seconds while this bar has focus; up/down uses normal TV navigation. */
 @Composable
-private fun PlayerSeekBar(position: Long, duration: Long, enabled: Boolean, seekFocus: FocusRequester, playFocus: FocusRequester, onInteraction: () -> Unit, onSeek: (Long) -> Unit,largeRP89:Boolean=false) {
+internal fun PlayerSeekBar(position: Long, duration: Long, enabled: Boolean, seekFocus: FocusRequester, playFocus: FocusRequester, onInteraction: () -> Unit, onSeek: (Long) -> Unit,largeRP89:Boolean=false) {
     var focused by remember {mutableStateOf(false)}
     var dragging by remember {mutableStateOf(false)}
     var preview by remember {mutableStateOf<Long?>(null)}
@@ -251,12 +291,24 @@ private fun PlayerSeekBar(position: Long, duration: Long, enabled: Boolean, seek
                 onDrag={change,_ -> if(enabled && size.width>0) {change.consume();interaction();preview=(change.position.x/size.width*duration).toLong().coerceIn(0L,duration)}}
             )
         }) {
+        if(TvSkinRP287.on && !largeRP89) {
+            // The times stand beside the bar; the bubble shows where a jump will land.
+            if(preview!=null) Text(playbackTime(shown),color=Color.White,fontSize=14.sp,lineHeight=18.sp,modifier=Modifier.align(androidx.compose.ui.BiasAlignment(fraction*2f-1f,-1f)).offset(y=(-22).dp)
+                .background(Color(0xE61A1A1D),RoundedCornerShape(8.dp)).padding(horizontal=9.dp,vertical=3.dp))
+            Canvas(Modifier.align(Alignment.Center).fillMaxWidth().height(if(focused || dragging) 7.dp else 5.dp)) {
+                val round=androidx.compose.ui.geometry.CornerRadius(size.height)
+                drawRoundRect(Color.White.copy(alpha=.3f),cornerRadius=round)
+                if(fraction>0) drawRoundRect(MobileLookRP274.progress,size=Size(size.width*fraction,size.height),cornerRadius=round)
+                if(enabled) drawCircle(Color.White,(if(focused || dragging) 10.dp else 7.dp).toPx(),Offset(size.width*fraction,size.height/2))
+            }
+        } else {
         Text(playbackTime(shown)+" / "+playbackTime(duration),color=Color.White,fontSize=if(largeRP89) 19.sp else 12.sp,lineHeight=if(largeRP89) 24.sp else 16.sp,
             modifier=Modifier.align(Alignment.TopEnd).background(Color(0xA0000000),RoundedCornerShape(5.dp)).padding(horizontal=7.dp,vertical=2.dp))
         Canvas(Modifier.align(Alignment.BottomCenter).padding(bottom=2.dp).fillMaxWidth().height(if(largeRP89) {if(focused || dragging) 12.dp else 8.dp} else if(focused || dragging) 8.dp else 5.dp)) {
             drawRoundRect(Color(0xFF555555),cornerRadius=androidx.compose.ui.geometry.CornerRadius(size.height))
             if(fraction>0) drawRoundRect(Color.White,size=Size(size.width*fraction,size.height),cornerRadius=androidx.compose.ui.geometry.CornerRadius(size.height))
             if((focused || dragging) && enabled) drawCircle(Color.White,7.dp.toPx(),Offset(size.width*fraction,size.height/2))
+        }
         }
     }
 }
@@ -285,8 +337,8 @@ internal fun PlayerOptionsDialog(menu: String, player: Player, tracks: Tracks, s
     LaunchedEffect(menu) { withFrameNanos { }; runCatching {first.requestFocus()} }
     val title=when(menu) { "content" -> tr("Contenido / Sala","Content / Party"); "speed" -> tr("Velocidad","Speed"); "audio" -> tr("Pista de audio","Audio track"); else -> tr("Subtítulos","Subtitles") }
     PlayerMenuDialog(onDismissRequest=onClose,properties=DialogProperties(usePlatformDefaultWidth=false)) {
-        Column(Modifier.width(550.dp).heightIn(max=460.dp).background(Color(0xF0181818),RoundedCornerShape(18.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
-            Text(title,color=Color.White,fontSize=24.sp,lineHeight=29.sp)
+        Column(Modifier.width(550.dp).heightIn(max=460.dp).background(tvSurfaceRP287(Color(0xF0181818)),RoundedCornerShape(18.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+            Text(title,color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287,lineHeight=29.sp)
             if(menu=="audio" && audioStatus.isNotBlank()) Text(audioStatus,color=Color.White,fontSize=14.sp)
             LazyColumn(Modifier.weight(1f,false),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(4.dp)) {
                 when(menu) {

@@ -78,7 +78,7 @@ internal fun AccentColorTvRP182(state:AppState,close:()->Unit) {
     var color by remember {mutableStateOf("#B792FF")}
     Dialog(close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Column(Modifier.widthIn(max=660.dp).background(Panel,RoundedCornerShape(20.dp)).padding(26.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-            Text(tr("Color del selector","Focus color"),color=Color.White,fontSize=24.sp)
+            Text(tr("Color del selector","Focus color"),color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287)
             NativeTextField(color,{color=it.take(7)},"#RRGGBB")
             FocusButton(tr("Aplicar color","Apply color")) {
                 if(color.matches(Regex("#[0-9a-fA-F]{6}"))) state.saveFocusColor(android.graphics.Color.parseColor(color))

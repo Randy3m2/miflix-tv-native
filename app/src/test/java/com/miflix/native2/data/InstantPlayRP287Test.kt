@@ -26,6 +26,15 @@ class InstantPlayRP287Test {
         assertTrue(InstantPlayRP287.earlyRows(listOf(wrong),"es").isEmpty())
         assertEquals(listOf(unknown),InstantPlayRP287.earlyRows(listOf(wrong,unknown),"es"))
     }
+    @Test fun nativeDescriptorIsWarmableButNeverDirectAndCacheHitIsRecorded() {
+        val hash="a".repeat(40)
+        val row=StreamChoice("BruniO Native","brunio-native://$hash/file","1080p",nativeSource=NativeSource(hash,"file",100))
+        assertTrue(InstantPlayRP287.nativeWarmable(row))
+        assertFalse(InstantPlayRP287.direct(row))
+        val trace=InstantPlayTraceRP287(1000)
+        trace.sourcesReady(1000);trace.markWarm();trace.linkReady(1010,false)
+        assertTrue(trace.snapshot().warmed)
+    }
     @Test fun subtitleSidecarsAreBoundedAndCanBeDisabled() {
         val spanish=SubtitleChoice("https://example.invalid/es","es","Español")
         val english=SubtitleChoice("https://example.invalid/en","en","English")
@@ -57,6 +66,15 @@ class InstantPlayRP287Test {
         assertFalse(InstantPlayRP287.canPrebuffer(true,false,256,200*mib,60*mib,true))
         assertFalse(InstantPlayRP287.canPrebuffer(false,false,128,200*mib,60*mib,true))
         assertFalse(InstantPlayRP287.canPrebuffer(false,false,256,200*mib,60*mib,false))
+    }
+    @Test fun tvCanWarmLinksWithoutEnoughMemoryForTwoDecoders() {
+        val mib=1024L*1024
+        assertTrue(InstantPlayRP287.canWarmTvLink(false,96*mib,24*mib,true))
+        assertFalse(InstantPlayRP287.canWarmTvLink(true,96*mib,24*mib,true))
+        assertFalse(InstantPlayRP287.canWarmTvLink(false,96*mib,24*mib,false))
+        assertFalse(InstantPlayRP287.canPrebufferTvNext(true,false,256,300*mib,80*mib))
+        assertFalse(InstantPlayRP287.canPrebufferTvNext(false,false,256,200*mib,80*mib))
+        assertTrue(InstantPlayRP287.canPrebufferTvNext(false,false,256,300*mib,80*mib))
     }
     @Test fun startupTraceMeasuresStagesWithoutOverwritingFirstFrame() {
         val trace=InstantPlayTraceRP287(1000)

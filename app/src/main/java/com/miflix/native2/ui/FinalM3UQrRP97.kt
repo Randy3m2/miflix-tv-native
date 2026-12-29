@@ -45,7 +45,7 @@ internal fun FinalM3UQrRP97(state:AppState,saved:(String)->Unit,close:()->Unit) 
     PlayerMenuDialog(onDismissRequest=close,fullScreen=true) {
         BoxWithConstraints(Modifier.fillMaxSize().consumeOpeningPress()) {
             Column(Modifier.align(Alignment.CenterEnd).fillMaxWidth(if(maxWidth<700.dp) .82f else .49f).fillMaxHeight(.94f)
-                .background(Color(0xFC101010),RoundedCornerShape(18.dp)).padding(22.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                .background(tvSurfaceRP287(Color(0xFC101010)),RoundedCornerShape(18.dp)).padding(22.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 FinalM3UPairingRP97(state,saved,Modifier.weight(1f))
                 FocusButton(tr("Volver","Back")) {close()}
             }
@@ -100,7 +100,7 @@ private fun FinalM3UPairingRP97(state:AppState,saved:(String)->Unit,modifier:Mod
         onDispose {alive.set(false);server?.close()}
     }
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)) {
-        Text(tr("TV en vivo · Lista M3U por QR","Live TV · M3U URL by QR"),color=Color.White,fontSize=22.sp)
+        Text(tr("TV en vivo · Lista M3U por QR","Live TV · M3U URL by QR"),color=Color.White,fontSize=22.sp,fontWeight=tvHeadRP287)
         Text(tr("Escanea el QR y pega el enlace Raw HTTPS de la lista M3U. TV y celular deben estar en la misma red.","Scan the QR and paste the Raw HTTPS M3U URL. TV and phone must use the same network."),color=Muted,fontSize=13.sp)
         receiver?.let {server ->
             if(now<server.until) {QrCode(server.url,180.dp);Text(tr("QR válido por ","QR valid for ")+((server.until-now)/1000).coerceAtLeast(0)+"s",color=Muted,fontSize=12.sp)}

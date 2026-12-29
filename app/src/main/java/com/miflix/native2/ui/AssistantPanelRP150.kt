@@ -251,7 +251,7 @@ internal fun AssistantPanelRP150(state:AppState,close:()->Unit,guest:()->Unit,sh
                     if(busy) AssistantActionRP152(tr("Cancelar","Cancel")) {cancelledKey="$query:$budget";requestGeneration++;job?.cancel();busy=false}
                 }}
                 items(sceneHitsRP156,key={"scene:${it.show.cloudId}:${it.episode.season}:${it.episode.episode}"}) {hit ->
-                    Column(Modifier.fillMaxWidth().background(Color(0xff151515),RoundedCornerShape(14.dp)).padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.fillMaxWidth().background(tvSurfaceRP287(Color(0xff151515)),RoundedCornerShape(14.dp)).padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                         Text(hit.show.title+" · S${hit.episode.season} E${hit.episode.episode} · "+hit.episode.title,color=Color.White,fontSize=17.sp)
                         Text(if(hit.suggested) tr("Sugerencia de Gemini · episodio comprobado en el catálogo; escena sin confirmar.","Gemini suggestion · catalog episode checked; scene unconfirmed.") else tr("Coincidencia en título o sinopsis.","Title or synopsis match."),color=Muted,fontSize=12.sp)
                         Text(hit.episode.overview,color=Muted,fontSize=13.sp,maxLines=4)
@@ -319,7 +319,7 @@ internal fun GeminiSetupRP150(state:AppState,ai:GeminiAssistantRP150,close:()->U
     }
     PlayerMenuDialog(onDismissRequest=close,fullScreen=true) {
         LazyColumn(Modifier.fillMaxSize().consumeOpeningPress().background(Color.Black).padding(28.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-            item(key="assistant-static-rp150-9") {Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {Text(tr("Gemini · Clave de API personal","Gemini · Personal API key"),color=Color.White,fontSize=26.sp,modifier=Modifier.weight(1f));FocusButton("×",onClick=close)}}
+            item(key="assistant-static-rp150-9") {Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {Text(tr("Gemini · Clave de API personal","Gemini · Personal API key"),color=Color.White,fontSize=26.sp,fontWeight=tvHeadRP287,modifier=Modifier.weight(1f));FocusButton("×",onClick=close)}}
             item(key="assistant-static-rp150-10") {Text(tr("Opcional. Escanea el QR y pega tu propia clave de Google AI Studio. Usa un proyecto del nivel gratuito sin facturación: BruniO no puede convertir una clave de pago en gratuita. La clave se cifra en este dispositivo y no se sincroniza.","Optional. Scan and paste your own Google AI Studio key. Use a Free Tier project without billing: BruniO cannot make a paid key free. The key is encrypted on this device and never synced."),color=Muted,fontSize=15.sp)}
             item(key="assistant-static-rp150-11") {Text(tr("Solo se envía la consulta que escribas. Google puede usar solicitudes del nivel gratuito para mejorar sus productos. Límite local: 20 consultas al día, una cada 20 segundos; las cuotas de Google son independientes.","Only your submitted request is sent. Google may use free-tier requests to improve products. Local cap: 20 requests/day, one per 20 seconds; Google quotas are separate."),color=Muted,fontSize=13.sp)}
             if(qr.isNotBlank()) item(key="assistant-static-rp150-12") {QrCode(qr,190.dp)}
@@ -355,7 +355,7 @@ private fun AssistantTextQrRP150(state:AppState,received:(String)->Unit,close:()
     }
     PlayerMenuDialog(onDismissRequest=close,fullScreen=true) {
         LazyColumn(Modifier.fillMaxSize().consumeOpeningPress().background(Color.Black).padding(30.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
-            item(key="assistant-static-rp150-15") {Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {Text(tr("Escribe o dicta desde tu celular","Type or dictate from your phone"),color=Color.White,fontSize=26.sp,modifier=Modifier.weight(1f));FocusButton("×",onClick=close)}}
+            item(key="assistant-static-rp150-15") {Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {Text(tr("Escribe o dicta desde tu celular","Type or dictate from your phone"),color=Color.White,fontSize=26.sp,fontWeight=tvHeadRP287,modifier=Modifier.weight(1f));FocusButton("×",onClick=close)}}
             item(key="assistant-static-rp150-16") {Text(tr("Escanea el QR. Puedes usar el micrófono del teclado del celular. El texto llegará al campo de Asistente de BruniO; después cierra este panel y pulsa Buscar. No se consulta Gemini mientras escribes.","Scan the QR and use your phone keyboard microphone if desired. Text fills BruniO Assistant; then close this panel and select Find. Typing never calls Gemini."),color=Muted,fontSize=15.sp)}
             if(url.isNotBlank()) item(key="assistant-static-rp150-17") {QrCode(url,190.dp)}
             if(status.isNotBlank()) item(key="assistant-static-rp150-18") {Text(status,color=Muted)}

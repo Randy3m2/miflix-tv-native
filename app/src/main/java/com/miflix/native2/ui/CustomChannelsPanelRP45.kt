@@ -53,7 +53,7 @@ internal fun CustomChannelsPanelRP45(state:AppState,initialEditRP48:CustomChanne
     PlayerMenuDialog(onDismissRequest=dismiss,fullScreen=true) {
         BoxWithConstraints(Modifier.fillMaxSize().consumeOpeningPress()) {
             Column(Modifier.align(Alignment.CenterEnd).fillMaxWidth(if(maxWidth<700.dp) .82f else .49f).fillMaxHeight(.92f)
-                .background(Color(0xFC101010),RoundedCornerShape(18.dp)).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                .background(tvSurfaceRP287(Color(0xFC101010)),RoundedCornerShape(18.dp)).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 Text(tr("OTROS · MIS CANALES","OTHERS · MY CHANNELS"),color=Muted,fontSize=12.sp)
                 if(adding) {
                     CustomChannelPairingRP45(state,editing,{revision++},Modifier.weight(1f))
@@ -76,7 +76,7 @@ internal fun CustomChannelsPanelRP45(state:AppState,initialEditRP48:CustomChanne
                             val edit={actionsRP48=channel}
                             Column(Modifier.fillMaxWidth().onFocusChanged {focused=it.isFocused}.tvPlaybackClick(play,edit).clickable(onClick=play)
                                 .background(GlassActionBrushRP108(focused),RoundedCornerShape(12.dp))
-                                .border(if(focused) 2.dp else 1.dp,if(focused) Accent else PanelBorder,RoundedCornerShape(12.dp)).padding(15.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                                .border(if(focused) 2.dp else 1.dp,if(focused) TvInkRP287 else PanelBorder,RoundedCornerShape(12.dp)).padding(15.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                                     AsyncImage(channel.logo,channel.name,Modifier.size(48.dp),contentScale=ContentScale.Fit)
                                     Text(CustomChannelsRP45.labelRP50(channel),color=Color.White,fontSize=16.sp,fontWeight=FontWeight.Bold)
@@ -138,7 +138,7 @@ private fun CustomChannelPairingRP45(state:AppState,editing:CustomChannelRP45?,s
         onDispose {alive.set(false);server?.close()}
     }
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)) {
-        Text(if(editing==null) tr("Agregar canal","Add channel") else tr("Editar canal","Edit channel"),color=Color.White,fontSize=22.sp)
+        Text(if(editing==null) tr("Agregar canal","Add channel") else tr("Editar canal","Edit channel"),color=Color.White,fontSize=22.sp,fontWeight=tvHeadRP287)
         Text(tr("Escanea el QR en la misma red que tu TV. Pega la URL; deja el nombre vacío para detectarlo.","Scan the QR on the same network as your TV. Paste the URL; leave the name blank to detect it."),color=Muted,fontSize=13.sp)
         receiver?.let {server ->
             if(now<server.until) {QrCode(server.url,180.dp);Text(tr("QR válido por ","QR valid for ")+((server.until-now)/1000).coerceAtLeast(0)+"s",color=Muted,fontSize=12.sp)}

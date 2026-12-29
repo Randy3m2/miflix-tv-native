@@ -51,7 +51,7 @@ internal fun SearchPhoneKeyboardRP136(state:AppState,visible:Boolean,received:(S
     }
     if(visible) Column(Modifier.fillMaxWidth().padding(8.dp),verticalArrangement=Arrangement.spacedBy(6.dp),horizontalAlignment=androidx.compose.ui.Alignment.CenterHorizontally) {
         if(url.isNotEmpty()) SearchPhoneQrImageRP136(url)
-        Text(if(message.isNotEmpty()) message else tr("Escanea y escribe · Misma red","Scan and type · Same network"),fontSize=12.sp)
+        Text(if(message.isNotEmpty()) message else tr("Escanea y escribe · Misma red","Scan and type · Same network"),color=if(TvSkinRP287.on) TvLookRP286.ink else androidx.compose.ui.graphics.Color.Unspecified,fontSize=if(TvSkinRP287.on) 14.sp else 12.sp)
     }
 }
 
@@ -65,5 +65,5 @@ private fun SearchPhoneQrImageRP136(url:String) {
             android.graphics.Bitmap.createBitmap(pixels,size,size,android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
         }
     }
-    image?.let {androidx.compose.foundation.Image(it,contentDescription=tr("QR · Teclado del celular","QR · Phone keyboard"),modifier=Modifier.size(144.dp))}
+    image?.let {androidx.compose.foundation.Image(it,contentDescription=tr("QR · Teclado del celular","QR · Phone keyboard"),modifier=Modifier.size(if(TvSkinRP287.on) 190.dp else 144.dp))}
 }

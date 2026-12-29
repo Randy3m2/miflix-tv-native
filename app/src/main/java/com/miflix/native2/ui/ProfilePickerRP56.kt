@@ -96,6 +96,7 @@ internal fun ProfilePickerRP56(
             drift.animateTo(1f, tween(12_000, easing = LinearEasing))
         }
     }
+    if(TvSkinRP287.on) {TvProfilePickerRP287(state.profiles,picking,current,{drift.value},first,onSelect,onManage,onEdit);return}
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).clipToBounds()) {
         val avatarSize = ((maxHeight.value - 108f) / (state.profiles.size + 1).coerceAtLeast(1) - 12f)
             .coerceIn(70f, 120f).dp
@@ -173,7 +174,7 @@ internal fun ProfilePickerRP56(
                                 .onFocusChanged { addFocused = it.isFocused; if (it.isFocused) selectedProfile = null }
                                 .semantics { contentDescription = tr("Agregar perfil", "Add profile") }
                                 .tvClick { onManage() }.clickable { onManage() }, contentAlignment = Alignment.Center) {
-                                Text("+", color = if (addActive) Color.White else Color(0xFF999999), fontSize = 29.sp)
+                                Text("+", color = if (addActive) Color.White else Color(0xFF999999), fontSize = 29.sp,fontWeight=tvHeadRP287)
                             }
                         }
                     }

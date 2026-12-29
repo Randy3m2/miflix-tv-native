@@ -21,8 +21,8 @@ fun RatingDialog(state: AppState,item: MediaSummary,close: () -> Unit) {
     var saving by remember { mutableStateOf(false) }
     PlayerMenuDialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Column(Modifier.width(600.dp).heightIn(max=460.dp).verticalScroll(rememberScrollState()).background(Panel,RoundedCornerShape(22.dp)).padding(28.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
-            Text(item.title,color=Color.White,fontSize=26.sp, lineHeight=31.sp,maxLines=2)
-            Text("${tr("Tu puntuación","Your rating")} · $score / 10 ${tr("estrellas","stars")}",color=Color.White,fontSize=20.sp, lineHeight=24.sp)
+            Text(item.title,color=Color.White,fontSize=26.sp,fontWeight=tvHeadRP287, lineHeight=31.sp,maxLines=2)
+            Text("${tr("Tu puntuación","Your rating")} · $score / 10 ${tr("estrellas","stars")}",color=Color.White,fontSize=20.sp,fontWeight=tvHeadRP287, lineHeight=24.sp)
             Text(tr("Solo para tus recomendaciones en BruniO","Only for your recommendations in BruniO"),color=Muted)
             (1..10).toList().chunked(if(LocalPlayerMenuSide.current) 3 else 5).forEach { row ->
                 Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) { row.forEach { value -> FocusButton("★ $value",primary=score==value) { score=value } } }

@@ -25,7 +25,7 @@ private fun ActionSurface(modifier:Modifier,onClick:()->Unit,content:@Composable
     val active=actionFocusVisibleRP64(focused)
     Box(modifier.onFocusChanged {focused=it.isFocused}.tvClick(onClick).clickable(onClick=onClick)
         .background(GlassActionBrushRP108(active),RoundedCornerShape(20.dp))
-        .border(2.dp,if(active) Accent else Accent.copy(alpha=.3f),RoundedCornerShape(20.dp))) {content(active)}
+        .border(2.dp,if(active) TvInkRP287 else Accent.copy(alpha=.3f),RoundedCornerShape(20.dp))) {content(active)}
 }
 
 @Composable
@@ -52,7 +52,7 @@ internal fun FeatureActionCard(title:String,subtitle:String,glyph:String="+",mod
                 Text(title,color=if(active) Color.White else Color.White,fontSize=16.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
                 Text(subtitle,color=if(active) Color.White else Muted,fontSize=12.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
             }
-            Text("›",color=if(active) Color.White else Accent,fontSize=25.sp)
+            Text("›",color=if(active) Color.White else Accent,fontSize=25.sp,fontWeight=tvHeadRP287)
         }
     }
 }

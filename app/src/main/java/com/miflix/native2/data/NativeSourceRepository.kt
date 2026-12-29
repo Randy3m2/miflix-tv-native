@@ -102,13 +102,24 @@ class NativeSourceRepository(private val cacheResolvedLinks:Boolean=false,privat
         lastOwner=owner;lastQuery=cacheKey;lastAt=System.currentTimeMillis();lastResults=sorted
         sorted
     }
-    suspend fun materialize(stream: StreamChoice,token: String,stillValid: () -> Boolean): StreamChoice = playbackLock.withLock {
+    /** Inspect only the in-memory, exact-file cache; never contact the provider. */
+    internal fun cachedMaterialized(stream:StreamChoice,token:String):StreamChoice? {
+        val source=stream.nativeSource ?: return null
+        if(!cacheResolvedLinks) return null
+        return resolvedLinks.get(resolvedLinks.key(token,source))?.let {link->
+            stream.copy(url=link,nativeSource=null,sourceUrl=stream.sourceUrl.ifBlank {stream.url})
+        }
+    }
+    suspend fun materialize(stream: StreamChoice,token: String,stillValid: () -> Boolean): StreamChoice =
+        materializeTracked(stream,token,stillValid,{})
+    internal suspend fun materializeTracked(stream:StreamChoice,token:String,stillValid:()->Boolean,onCacheHit:()->Unit):StreamChoice = playbackLock.withLock {
         val source=stream.nativeSource ?: return@withLock stream
         currentCoroutineContext().ensureActive();check(stillValid()) { "Playback changed" }
         val generation=resolvedLinks.generation()
         val linkKey=if(cacheResolvedLinks) resolvedLinks.key(token,source) else null
         linkKey?.let {key->resolvedLinks.get(key)?.let {link->
             check(stillValid()) { "Playback changed" }
+            onCacheHit()
             return@withLock stream.copy(url=link,nativeSource=null,sourceUrl=stream.sourceUrl.ifBlank {stream.url})
         }}
         // Recheck availability immediately before registering only the selected cached torrent.

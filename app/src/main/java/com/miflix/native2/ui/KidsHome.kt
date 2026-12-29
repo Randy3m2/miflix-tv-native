@@ -26,7 +26,7 @@ internal fun KidsHomeScreen(state: AppState) {
     AppShell(state,Screen.HOME,{state.screen=it}) {
         LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(top=22.dp,bottom=40.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
             item {
-                Column(Modifier.padding(horizontal=40.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.padding(horizontal=tvMarginRP286(40.dp)),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Text(tr("BruniO Infantil","BruniO Kids"),color=Accent,fontSize=32.sp,fontWeight=FontWeight.Black)
                     Text(tr("Historias para los más pequeños","Little viewers. Big adventures."),color=Color.White,fontSize=19.sp)
                     if(state.kidsLoading) Text(tr("Preparando Infantil…","Preparing Kids…"),color=Muted,fontSize=14.sp)
@@ -47,7 +47,7 @@ internal fun KidsHomeScreen(state: AppState) {
                 SpotlightRail(tr("Series · Infantil","Series · Kids"),feed.getValue("series"),loadMore={pager.more("series")},loadingMore="series" in pager.loading) {state.launch {state.open(it)} }
             }
             item {
-                FocusButton(tr("Mi lista","My List"),modifier=Modifier.padding(horizontal=40.dp)) {state.screen=Screen.MY_LIST}
+                FocusButton(tr("Mi lista","My List"),modifier=Modifier.padding(horizontal=tvMarginRP286(40.dp))) {state.screen=Screen.MY_LIST}
             }
         }
     }

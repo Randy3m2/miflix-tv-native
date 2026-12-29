@@ -75,7 +75,7 @@ internal fun MobileTabletFriendsRP283(poster:String?,header:@Composable ()->Unit
 
 /** Settings as two columns: the list stays on the left while the chosen page opens on the right. */
 @Composable
-internal fun MobileTabletSettingsRP283(state:AppState,signIn:Boolean,remote:()->Unit,login:@Composable ()->Unit,playback:@Composable ()->Unit,sheet:(String)->Unit,update:()->Unit) {
+internal fun MobileTabletSettingsRP283(state:AppState,signIn:Boolean,remote:()->Unit,login:@Composable ()->Unit,playback:@Composable ()->Unit,sheet:(String)->Unit,update:(Boolean)->Unit) {
     val context=LocalContext.current
     val margin=mobileMarginRP280()
     var chosen by rememberSaveable {mutableStateOf("")}
@@ -151,7 +151,8 @@ internal fun MobileTabletSettingsRP283(state:AppState,signIn:Boolean,remote:()->
                         MobileLineRP277(Modifier.padding(horizontal=20.dp))
                     }}
                     else->MobileSubPageRP278(state,tr("Mantenimiento","Maintenance"),{}) {item("care") {
-                        MobileSettingRP278(tr("Buscar actualizaciones","Check updates"),"refresh",click=update)
+                        MobileSettingRP278(tr("Buscar actualizaciones","Check updates"),"refresh") {update(false)}
+                        MobileSettingRP278(tr("Actualizar versión beta","Update Beta Version"),"refresh") {update(true)}
                         MobileLineRP277(Modifier.padding(horizontal=20.dp))
                         MobileSettingRP278(tr("Limpiar caché de imágenes","Clear artwork cache"),"trash") {state.launch {state.clearCache()}}
                         MobileLineRP277(Modifier.padding(horizontal=20.dp))

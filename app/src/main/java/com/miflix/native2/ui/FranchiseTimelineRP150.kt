@@ -52,9 +52,9 @@ internal fun FranchiseTimelineRP150(state:AppState,catalog:()->Unit) {
     var spotlight by remember(brand) {mutableStateOf<MediaSummary?>(null)}
     BackHandler {state.screen=state.franchiseReturnScreen}
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xff17263c),Bg))).padding(horizontal=32.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xff17263c),Bg))).padding(horizontal=tvMarginRP286(32.dp),vertical=12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                Column(Modifier.weight(1f)) {Text(com.miflix.native2.data.FranchiseCatalogRP29.title(brand),fontSize=32.sp,color=Color.White);Text(tr("Cada historia, conectada","Every story, connected"),fontSize=14.sp,color=Muted)}
+                Column(Modifier.weight(1f)) {Text(com.miflix.native2.data.FranchiseCatalogRP29.title(brand),fontSize=32.sp,fontWeight=tvHeadRP287,color=Color.White);Text(tr("Cada historia, conectada","Every story, connected"),fontSize=14.sp,color=Muted)}
                 if(ranks.values.any {it!=null}) FocusButton(tr("Cronología","Story order"),primary=story) {if(!story) scope.launch {list.scrollToItem(0)};chronological=true;state.saveCinemaJourneyChronological(true)}
                 FocusButton(tr("Estreno","Release order"),primary=!story) {if(story) scope.launch {list.scrollToItem(0)};chronological=false;state.saveCinemaJourneyChronological(false)}
                 FocusButton(tr("Catálogo","Catalog"),onClick=catalog)
@@ -70,7 +70,7 @@ internal fun FranchiseTimelineRP150(state:AppState,catalog:()->Unit) {
             }
             val featured=spotlight ?: rows.firstOrNull()
             if(featured!=null) Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                Text(featured.title,color=Color.White,fontSize=20.sp,maxLines=1)
+                Text(featured.title,color=Color.White,fontSize=20.sp,fontWeight=tvHeadRP287,maxLines=1)
                 Text(featured.overview.ifBlank {tr("Selecciona una carátula para ver detalles y reproducir.","Select a poster for details and playback.")},color=Muted,fontSize=12.sp,maxLines=1)
             }
         }
@@ -92,7 +92,7 @@ private fun TimelineCardRP150(state:AppState,item:MediaSummary,index:Int,positio
             Box(Modifier.size(28.dp).background(Accent.copy(alpha=.22f),RoundedCornerShape(50)).border(1.dp,Accent,RoundedCornerShape(50)),contentAlignment=Alignment.Center) {Text(if(position==null) "?" else index.toString(),color=Color.White,fontSize=14.sp)}
             Box(Modifier.weight(1f).height(2.dp).background(Accent.copy(alpha=.5f)))
         }
-        Box(Modifier.fillMaxWidth().weight(1f).heightIn(max=240.dp).onFocusChanged {focused=it.isFocused;if(it.isFocused) onSpotlight(art)}.tvClick(open).clickable(onClick=open).background(Panel,RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp)).border(if(focused) 3.dp else 1.dp,if(focused) Accent else Color.White.copy(alpha=.1f),RoundedCornerShape(16.dp))) {
+        Box(Modifier.fillMaxWidth().weight(1f).heightIn(max=240.dp).onFocusChanged {focused=it.isFocused;if(it.isFocused) onSpotlight(art)}.tvClick(open).clickable(onClick=open).background(Panel,RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp)).border(if(focused) 3.dp else 1.dp,if(focused) TvInkRP287 else Color.White.copy(alpha=.1f),RoundedCornerShape(16.dp))) {
             AsyncImage(art.poster ?: art.backdrop,item.title,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
         }
         Text(art.title,color=Color.White,fontSize=14.sp,maxLines=2,minLines=2)

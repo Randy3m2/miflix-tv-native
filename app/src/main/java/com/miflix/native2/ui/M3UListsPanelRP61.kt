@@ -48,7 +48,7 @@ internal fun M3UListsPanelRP61(state:AppState,close:()->Unit) {
     PlayerMenuDialog(onDismissRequest=close,fullScreen=true) {
         BoxWithConstraints(Modifier.fillMaxSize().consumeOpeningPress()) {
             Column(Modifier.align(Alignment.CenterEnd).fillMaxWidth(if(maxWidth<700.dp) .82f else .49f).fillMaxHeight(.94f)
-                .background(Color(0xFC101010),RoundedCornerShape(18.dp)).padding(22.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                .background(tvSurfaceRP287(Color(0xFC101010)),RoundedCornerShape(18.dp)).padding(22.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 Text(tr("TV EN VIVO · TUS LISTAS","LIVE TV · YOUR PLAYLISTS"),color=Muted,fontSize=12.sp)
                 if(adding) M3UPairingRP61(state,{},Modifier.weight(1f))
                 else LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -117,7 +117,7 @@ private fun M3UPairingRP61(state:AppState,saved:()->Unit,modifier:Modifier) {
         onDispose {alive.set(false);server?.close()}
     }
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)) {
-        Text(tr("Agregar lista M3U","Add M3U playlist"),color=Color.White,fontSize=22.sp)
+        Text(tr("Agregar lista M3U","Add M3U playlist"),color=Color.White,fontSize=22.sp,fontWeight=tvHeadRP287)
         Text(tr("Escanea el QR en la misma red que tu TV. Elige un archivo M3U o pega su URL y ponle un nombre.","Scan the QR on the same network as your TV. Choose an M3U file or URL and name your list."),color=Muted,fontSize=13.sp)
         receiver?.let {server ->
             if(now<server.until) {QrCode(server.url,180.dp);Text(tr("QR válido por ","QR valid for ")+((server.until-now)/1000).coerceAtLeast(0)+"s",color=Muted,fontSize=12.sp)}

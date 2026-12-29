@@ -24,6 +24,10 @@ internal fun BruniODetailAction(
     label:String,icon:String,modifier:Modifier=Modifier,onFocus:(Boolean)->Unit={},
     onHold:(()->Unit)?=null,selected:Boolean=false,onClick:()->Unit
 ) {
+    if(TvSkinRP287.on) {
+        TvTextTabRP287(label,selected,modifier,detailGlyphRP287[icon]?.takeUnless {selected},onFocus=onFocus,onHold=onHold,onClick=onClick)
+        return
+    }
     var focused by remember {mutableStateOf(false)}
     val fill by animateColorAsState(if(focused) Color(0xFFF5F5F5) else if(selected) Color(0xFF373941) else Color.Transparent,
         tween(130),label="details-action-fill")
@@ -42,3 +46,7 @@ internal fun BruniODetailAction(
         Text(label,color=ink,fontSize=13.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
     }
 }
+
+/** Same actions, drawn with the icon set of the redesign. */
+internal val detailGlyphRP287=mapOf("play" to "play","plus" to "plus","check" to "check","more" to "more","list" to "episodes","queue" to "library","link" to "link",
+    "share" to "share","star" to "star","hide" to "close","close" to "close")

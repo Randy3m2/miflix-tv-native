@@ -102,7 +102,7 @@ internal object LiveLibrary {
     val selected=channel?.let { guide.match(it,mapping) }
     Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Column(Modifier.fillMaxWidth(.9f).heightIn(max=520.dp).background(Panel).padding(24.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            Text(channel?.name ?: tr("Guía de canales","Channel guide"),color=Color.White,fontSize=24.sp)
+            Text(channel?.name ?: tr("Guía de canales","Channel guide"),color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287)
             Text(tr("La fuente inicial cubre Argentina. Vincula solo la señal correcta.","The initial guide covers Argentina. Link only the matching signal."),color=Muted,fontSize=13.sp)
             if(channel==null) {
                 NativeTextField(draft,{draft=it},"EPG · https://…/guide.xml",modifier=Modifier.fillMaxWidth())
@@ -142,7 +142,7 @@ internal object LiveLibrary {
     val scope=rememberCoroutineScope();var busy by remember { mutableStateOf(false) };var message by remember { mutableStateOf("") }
     Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Column(Modifier.onPreviewKeyEvent { event -> removalGate?.consume(event.nativeKeyEvent.keyCode,event.type==KeyEventType.KeyDown,event.type==KeyEventType.KeyUp,event.nativeKeyEvent.repeatCount) ?: false }.fillMaxWidth(.9f).heightIn(max=530.dp).background(Panel).padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            Text(tr("Canales favoritos","Favorite channels"),color=Color.White,fontSize=24.sp)
+            Text(tr("Canales favoritos","Favorite channels"),color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287)
             FocusButton(tr("Cerrar","Close"),onClick=close)
             if(rows.isEmpty()) Text(tr("Usa ☆ junto a un canal para guardarlo aquí.","Use ☆ beside a channel to save it here."),color=Muted)
             if(busy) Text(tr("Cargando…","Loading…"),color=Muted)

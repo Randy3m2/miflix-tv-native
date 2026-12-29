@@ -24,7 +24,7 @@ internal fun CinemaBanner(kicker:String,title:String,subtitle:String) {
     Column(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(Color(0xff352443),Color(0xff171721))),RoundedCornerShape(20.dp))
         .border(1.dp,Accent.copy(alpha=.25f),RoundedCornerShape(20.dp)).padding(20.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Text(kicker,color=Accent,fontSize=10.sp)
-        Text(title,color=Color.White,fontSize=25.sp)
+        Text(title,color=Color.White,fontSize=25.sp,fontWeight=tvHeadRP287)
         Text(subtitle,color=Muted,fontSize=13.sp)
     }
 }
@@ -32,7 +32,7 @@ internal fun CinemaBanner(kicker:String,title:String,subtitle:String) {
 @Composable
 private fun MetricTile(label:String,value:String,modifier:Modifier=Modifier) {
     Column(modifier.background(Color(0xff24212f),RoundedCornerShape(18.dp)).padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-        Text(value,color=Color.White,fontSize=27.sp)
+        Text(value,color=Color.White,fontSize=27.sp,fontWeight=tvHeadRP287)
         Text(label,color=Accent,fontSize=11.sp)
     }
 }
@@ -115,16 +115,16 @@ private fun CinemaStatsPanel(state:AppState,close:()->Unit) {
                 MetricTile(tr("TÍTULOS REGISTRADOS","RECORDED TITLES"),titles.size.toString(),Modifier.weight(1f))
             }}
             item {Text("${titles.size} "+tr("títulos registrados","recorded titles")+" · "+tr("Tu nota media: ","Your average rating: ")+(if(mine.isEmpty()) "—" else "%.1f / 10".format(mine.values.average())),color=Muted)}
-            item {Text(tr("Géneros favoritos","Favorite genres"),color=Color.White,fontSize=20.sp)}
+            item {Text(tr("Géneros favoritos","Favorite genres"),color=Color.White,fontSize=20.sp,fontWeight=tvHeadRP287)}
             items(genres.entries.sortedByDescending {it.value}.take(5)) {e ->StatBar(e.key,"${e.value/60000} min",e.value.toFloat()/(genres.values.maxOrNull() ?: 1L).coerceAtLeast(1))}
-            item {Text(tr("Directores recurrentes","Recurring directors"),color=Color.White,fontSize=20.sp)}
+            item {Text(tr("Directores recurrentes","Recurring directors"),color=Color.White,fontSize=20.sp,fontWeight=tvHeadRP287)}
             items(directors.entries.sortedByDescending {it.value}.take(5)) {e ->StatBar(e.key,"${e.value/60000} min",e.value.toFloat()/(directors.values.maxOrNull() ?: 1L).coerceAtLeast(1))}
-            item {Text(tr("Evolución mensual","Monthly viewing"),color=Color.White,fontSize=20.sp)}
+            item {Text(tr("Evolución mensual","Monthly viewing"),color=Color.White,fontSize=20.sp,fontWeight=tvHeadRP287)}
             items(months) {month ->val ms=report!!.getJSONObject(month).optLong("ms");StatBar(month,"${ms/3600000} h ${(ms/60000)%60} min",ms.toFloat()/months.maxOf {report!!.getJSONObject(it).optLong("ms")}.coerceAtLeast(1))}
             val decades=mine.keys.groupBy {id ->titles[id]?.optString("year")?.take(3)?.plus("0s") ?: "—"}.mapValues {(_,ids)->ids.mapNotNull {mine[it]}.average()}.entries.sortedByDescending {it.value}
             if(decades.isNotEmpty()) item {Text(tr("Tus mejores notas por década: ","Your highest-rated decade: ")+decades.first().key+" · %.1f".format(decades.first().value),color=Accent)}
         }
-        item {Text(tr("Comparar con un amigo · sin servidor","Compare with a friend · offline"),color=Color.White,fontSize=20.sp)}
+        item {Text(tr("Comparar con un amigo · sin servidor","Compare with a friend · offline"),color=Color.White,fontSize=20.sp,fontWeight=tvHeadRP287)}
         item {Text(tr("Intercambien sus notas por texto/QR y pega las suyas. No consulta ni publica datos de amigos automáticamente.","Exchange rating text/QR and paste theirs. No automatic friend-data reads or publishing."),color=Muted,fontSize=13.sp)}
         item {FocusButton(tr("Mostrar mis notas para compartir","Show my ratings to share")) {showRatings=!showRatings}}
         if(showRatings) item {val payload=JSONObject(state.ratings.entries.take(30).associate {it.key to it.value}).toString();QrCode(payload,180.dp);Text(payload,color=Muted,fontSize=11.sp)}
@@ -202,7 +202,7 @@ private fun MovieNightPanel(state:AppState,exit:()->Unit,back:()->Unit) {
                 item {FocusButton(tr("Empezar preferencias privadas","Start private preferences"),primary=true) {person=0;phase="preferences";likes=List(6) {emptySet()};vetoes=List(6) {emptySet()};votes=List(6) {emptySet()};excluded=emptySet()}}
             }
             "preferences" -> {
-                item {Text(tr("Turno de persona ","Person ")+"${person+1}/$count",color=Color.White,fontSize=22.sp)}
+                item {Text(tr("Turno de persona ","Person ")+"${person+1}/$count",color=Color.White,fontSize=22.sp,fontWeight=tvHeadRP287)}
                 item {Text(tr("Cada toque cambia: neutral → me gusta → veto. Los demás miran a otro lado.","Each press cycles: neutral → like → veto. Other people look away."),color=Muted)}
                 items(NightGenres) {(id,label)->FocusButton((if(id in vetoes[person]) "✕ " else if(id in likes[person]) "♥ " else "○ ")+label) {
                     val l=likes.toMutableList();val v=vetoes.toMutableList()
@@ -213,20 +213,20 @@ private fun MovieNightPanel(state:AppState,exit:()->Unit,back:()->Unit) {
             }
             "loading" -> item {Text(tr("Preparando selección compartida…","Preparing shared picks…"),color=Muted)}
             "vote" -> {
-                item {Text(tr("Voto privado de persona ","Private ballot for person ")+"${person+1}/$count",color=Color.White,fontSize=22.sp)}
+                item {Text(tr("Voto privado de persona ","Private ballot for person ")+"${person+1}/$count",color=Color.White,fontSize=22.sp,fontWeight=tvHeadRP287)}
                 item {Text(tr("Elige todas las que te gusten. No se muestran votos anteriores.","Choose every title you would enjoy. Earlier votes stay hidden."),color=Muted)}
                 items(candidates.filter {it.first.cloudId !in excluded},key={it.first.cloudId}) {(item,d)->
                     NightFilmCard(item,d,item.cloudId in votes[person],onVote={val copy=votes.toMutableList();copy[person]=if(item.cloudId in copy[person]) copy[person]-item.cloudId else copy[person]+item.cloudId;votes=copy},onSeen=if(excludeSeen) ({excluded=excluded+item.cloudId}) else null)
                 }
                 item {FocusButton(tr("Cerrar mi voto","Lock my ballot"),primary=true) {if(person<count-1) person++ else phase="spin"}}
             }
-            "spin" -> item {Text("✧  $spinLabel",color=Accent,fontSize=24.sp)}
+            "spin" -> item {Text("✧  $spinLabel",color=Accent,fontSize=24.sp,fontWeight=tvHeadRP287)}
             "result" -> {
                 item {winner?.let {chosen ->
                     Column(Modifier.fillMaxWidth().background(Color(0xff211b2d),RoundedCornerShape(20.dp)).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                         AsyncImage(chosen.backdrop ?: chosen.poster,null,Modifier.fillMaxWidth().height(180.dp),contentScale=ContentScale.Crop)
                         Text(tr("LA ELEGIDA","TONIGHT'S PICK"),color=Accent,fontSize=10.sp)
-                        Text(chosen.title,color=Color.White,fontSize=25.sp)
+                        Text(chosen.title,color=Color.White,fontSize=25.sp,fontWeight=tvHeadRP287)
                     }
                 }}
                 item {Text(tr("Mayor número de votos; los empates se resuelven al azar.","Most votes wins; ties are resolved randomly."),color=Muted)}

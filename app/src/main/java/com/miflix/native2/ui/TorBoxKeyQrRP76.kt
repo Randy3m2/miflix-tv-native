@@ -73,9 +73,9 @@ internal fun TorBoxKeyQrRP76(state:AppState,received:(String)->Unit,close:()->Un
     PlayerMenuDialog(onDismissRequest=close,fullScreen=true) {
         BoxWithConstraints(Modifier.fillMaxSize().consumeOpeningPress()) {
             Column(Modifier.align(Alignment.Center).widthIn(max=620.dp).fillMaxWidth(.9f).heightIn(max=maxHeight*.94f)
-                .background(Color(0xFC101010),RoundedCornerShape(22.dp)).verticalScroll(rememberScrollState()).padding(24.dp),
+                .background(tvSurfaceRP287(Color(0xFC101010)),RoundedCornerShape(22.dp)).verticalScroll(rememberScrollState()).padding(24.dp),
                 horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(14.dp)) {
-                Text(tr("TorBox · API key por QR","TorBox · API key via QR"),color=Color.White,fontSize=24.sp)
+                Text(tr("TorBox · API key por QR","TorBox · API key via QR"),color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287)
                 Text(tr("Escanea y pega tu clave desde el celular. Ambos dispositivos deben estar en la misma red local.",
                     "Scan and paste your key from your phone. Both devices must use the same local network."),color=Muted,fontSize=14.sp)
                 receiver?.let {server ->

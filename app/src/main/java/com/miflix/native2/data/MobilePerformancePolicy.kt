@@ -21,6 +21,9 @@ internal object MobilePerformancePolicy {
         r.availableMemory>=96*MIB && r.heapHeadroom>=24*MIB
     fun allowSourceWarmup(r:Resources)=allowArtwork(r) && !r.lowRam &&
         (r.charging || r.batteryPercent>=30) && r.availableMemory>=160*MIB && r.heapHeadroom>=48*MIB
+    /** URL resolution is metadata-only; it doesn't need the memory budget of a second player. */
+    fun allowLinkWarmup(r:Resources)=r.unmetered && r.validated && !r.powerSave && r.thermalStatus<3 &&
+        (r.charging || r.batteryPercent>=20) && !r.lowMemory && r.availableMemory>=96*MIB && r.heapHeadroom>=24*MIB
     fun allowNextWindow(durationMs:Long,positionMs:Long,bufferedMs:Long):Boolean {
         val remaining=durationMs-positionMs
         return durationMs>=180_000 && positionMs>=0 && remaining in 8_000..60_000 &&

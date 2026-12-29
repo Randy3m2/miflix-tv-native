@@ -2,7 +2,7 @@ name: Build integrated BruniO Mobile
 on:
   workflow_dispatch:
   push:
-    branches: [mobile-integrated-preview]
+    branches: [mobile-integrated-preview, main]
 permissions:
   contents: read
 concurrency:
@@ -10,6 +10,10 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [mobile, app, lite]
     runs-on: ubuntu-latest
     env:
       MIFLIX_TMDB_TOKEN: ${{ secrets.MIFLIX_TMDB_TOKEN }}
@@ -34,7 +38,7 @@ jobs:
         run: |
           LOG="$RUNNER_TEMP/mobile-build.log"
           set +e
-          gradle :app:testDebugUnitTest :mobile:testDebugUnitTest :mobile:assembleDebug --console=plain > "$LOG" 2>&1
+          gradle :${{ matrix.module }}:testDebugUnitTest :${{ matrix.module }}:assembleDebug --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.jvmargs="-Xmx5g -Dfile.encoding=UTF-8" --console=plain > "$LOG" 2>&1
           result=$?
           set -e
           if [ "$result" -ne 0 ]; then
@@ -49,15 +53,31 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: Mobile-build-diagnostics
+          name: RP294-${{ matrix.module }}-build-diagnostics
           path: ${{ runner.temp }}/mobile-build.log
       - name: Upload preview APK
+        if: matrix.module == 'mobile'
         uses: actions/upload-artifact@v4
         with:
-          name: BruniO-Mobile-RP290-Integrated-Preview
+          name: BruniO-Mobile-RP294-Integrated-Preview
           path: mobile/build/outputs/apk/debug/mobile-debug.apk
           if-no-files-found: error
+      - name: Upload TV debug preview
+        if: matrix.module == 'app'
+        uses: actions/upload-artifact@v4
+        with:
+          name: BruniO-TV-RP294-Integrated-Preview
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - name: Upload Lite debug preview
+        if: matrix.module == 'lite'
+        uses: actions/upload-artifact@v4
+        with:
+          name: BruniO-Lite-RP294-Validation
+          path: lite/build/outputs/apk/debug/lite-debug.apk
+          if-no-files-found: error
       - name: Restore existing release signing key if configured
+        if: matrix.module == 'mobile'
         id: signing
         run: |
           python3 - <<'PY'
@@ -74,15 +94,15 @@ jobs:
                   out.write('MIFLIX_SIGNING_KEYSTORE_PATH='+str(path)+'\n')
           PY
       - name: Build signed mobile APK
-        if: steps.signing.outputs.ready == 'true'
+        if: matrix.module == 'mobile' && steps.signing.outputs.ready == 'true'
         run: |
-          gradle :mobile:testReleaseUnitTest :mobile:assembleRelease --stacktrace
+          gradle :mobile:testReleaseUnitTest :mobile:assembleRelease --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.jvmargs="-Xmx5g -Dfile.encoding=UTF-8" --stacktrace
           python3 scripts/prepare_mobile_update.py mobile/build/outputs/apk/release/mobile-release.apk
       - name: Upload signed APK without publishing update
-        if: steps.signing.outputs.ready == 'true'
+        if: matrix.module == 'mobile' && steps.signing.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: BruniO-Mobile-RP290-Integrated-Signed
+          name: BruniO-Mobile-RP294-Integrated-Signed
           path: BruniO-Mobile.apk
           if-no-files-found: error
       - name: Remove temporary signing key

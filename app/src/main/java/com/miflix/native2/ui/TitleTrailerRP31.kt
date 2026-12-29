@@ -26,7 +26,7 @@ internal fun TitleTrailerRP31(state:AppState,item:MediaSummary,close:()->Unit) {
     val current=trailer
     if(current!=null) NativeYoutubeRP200(current.key,caption=item.title,close=close,preview=true)
     else PlayerMenuDialog(onDismissRequest=close) {
-        Column(Modifier.widthIn(max=520.dp).background(Color(0xFF101010)).padding(26.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.widthIn(max=520.dp).background(tvSurfaceRP287(Color(0xFF101010))).padding(26.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
             Text(item.title,color=Color.White)
             Text(if(loading) tr("Buscando tráiler…","Finding trailer…") else tr("No hay un tráiler disponible. Puedes reintentar.","No trailer is available. You can retry."),color=Color.White)
             if(!loading) FocusButton(tr("Reintentar","Retry")) {retry++}

@@ -20,6 +20,13 @@ class MobilePerformancePolicyTest {
         assertTrue(p.allowArtwork(healthy.copy(batteryPercent=25)))
         assertTrue(p.allowSourceWarmup(healthy.copy(batteryPercent=10,charging=true)))
     }
+    @Test fun linkWarmupDoesNotRequireSecondDecoderBudget() {
+        val modest=healthy.copy(lowRam=true,batteryPercent=25,availableMemory=120*mib,heapHeadroom=30*mib)
+        assertTrue(MobilePerformancePolicy.allowLinkWarmup(modest))
+        assertFalse(MobilePerformancePolicy.allowSourceWarmup(modest))
+        assertFalse(MobilePerformancePolicy.allowLinkWarmup(modest.copy(unmetered=false)))
+        assertFalse(MobilePerformancePolicy.allowLinkWarmup(modest.copy(lowMemory=true)))
+    }
     @Test fun nextEpisodeNeedsStableBufferAndLimitedTimeWindow() {
         val p=MobilePerformancePolicy
         assertTrue(p.allowNextWindow(600_000,560_000,570_000))

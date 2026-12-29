@@ -1,0 +1,97 @@
+name: Publish signed BruniO betas
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - 'mobile/**'
+      - 'lite/**'
+      - 'scripts/prepare_beta_update.py'
+      - '.github/workflows/publish-brunio-beta.yml'
+permissions:
+  contents: write
+concurrency:
+  group: brunio-beta-publication
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository == 'dioniciogarcia/BruniOTV' && github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [app, mobile, lite]
+    runs-on: ubuntu-latest
+    env:
+      MIFLIX_TMDB_TOKEN: ${{ secrets.MIFLIX_TMDB_TOKEN }}
+      MIFLIX_SIGNING_KEYSTORE_BASE64: ${{ secrets.MIFLIX_SIGNING_KEYSTORE_BASE64 }}
+      MIFLIX_SIGNING_STORE_PASSWORD: ${{ secrets.MIFLIX_SIGNING_STORE_PASSWORD }}
+      MIFLIX_SIGNING_KEY_ALIAS: ${{ secrets.MIFLIX_SIGNING_KEY_ALIAS }}
+      MIFLIX_SIGNING_KEY_PASSWORD: ${{ secrets.MIFLIX_SIGNING_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require original signing key and catalog token
+        run: |
+          python3 - <<'PY'
+          import base64, os, pathlib
+          names=['MIFLIX_SIGNING_KEYSTORE_BASE64','MIFLIX_SIGNING_STORE_PASSWORD','MIFLIX_SIGNING_KEY_ALIAS','MIFLIX_SIGNING_KEY_PASSWORD','MIFLIX_TMDB_TOKEN']
+          missing=[name for name in names if not os.environ.get(name)]
+          if missing:
+              raise SystemExit('Missing repository Actions secrets: '+', '.join(missing))
+          path=pathlib.Path(os.environ['RUNNER_TEMP'])/'brunio-beta-signing.p12'
+          path.write_bytes(base64.b64decode(os.environ[names[0]],validate=True))
+          path.chmod(0o600)
+          with open(os.environ['GITHUB_ENV'],'a') as out:
+              out.write('MIFLIX_SIGNING_KEYSTORE_PATH='+str(path)+'\n')
+          PY
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+      - run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - name: Test and build signed release APK
+        run: |
+          gradle :${{ matrix.module }}:testReleaseUnitTest :${{ matrix.module }}:assembleRelease --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.jvmargs="-Xmx5g -Dfile.encoding=UTF-8" --console=plain
+      - name: Check original certificate, package and version
+        id: prepare
+        run: python3 scripts/prepare_beta_update.py ${{ matrix.module }} ${{ matrix.module }}/build/outputs/apk/release/${{ matrix.module }}-release.apk
+      - name: Upload verified APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BruniO-${{ matrix.module }}-Signed-Beta
+          path: beta-dist/
+      - name: Publish versioned beta then permanent downloader link
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.prepare.outputs.tag }}
+          LATEST: ${{ steps.prepare.outputs.latest }}
+          APK: ${{ steps.prepare.outputs.apk }}
+        run: |
+          # Immutable version tag: don't silently change the contents of an existing version.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            mkdir -p "$RUNNER_TEMP/previous-beta"
+            gh release download "$TAG" --pattern update.json --dir "$RUNNER_TEMP/previous-beta"
+            python3 -c 'import json,sys; a,b=map(lambda p:json.load(open(p)),sys.argv[1:]); assert a==b, "Versioned beta already exists with different contents; bump versionCode and versionName"' "$RUNNER_TEMP/previous-beta/update.json" beta-dist/update.json
+          else
+            gh release create "$TAG" "beta-dist/$APK" beta-dist/update.json --target "$GITHUB_SHA" --prerelease --title "BruniO $TAG" --notes "Signed beta; stable release channel unchanged."
+          fi
+          if gh release view "$LATEST" >/dev/null 2>&1; then
+            mkdir -p "$RUNNER_TEMP/latest-beta"
+            if gh release view "$LATEST" --json assets --jq '.assets[].name' | grep -Fxq update.json; then
+              gh release download "$LATEST" --pattern update.json --dir "$RUNNER_TEMP/latest-beta"
+              python3 -c 'import json,sys; a,b=map(lambda p:json.load(open(p)),sys.argv[1:]); assert b["versionCode"]>=a["versionCode"], "Refusing to downgrade latest beta"' "$RUNNER_TEMP/latest-beta/update.json" beta-dist/update.json
+            fi
+          else
+            gh release create "$LATEST" --target "$GITHUB_SHA" --prerelease --title "BruniO $LATEST" --notes "Permanent beta APK and update metadata."
+          fi
+          gh release upload "$LATEST" "beta-dist/$APK" --clobber
+          gh release upload "$LATEST" beta-dist/update.json --clobber
+      - name: Delete temporary signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/brunio-beta-signing.p12"

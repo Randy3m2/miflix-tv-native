@@ -24,9 +24,9 @@ internal fun EasySynopsisRP85(title:String,synopsis:String,close:()->Unit) {
         val focus=remember {FocusRequester()}
         val scope=rememberCoroutineScope()
         LaunchedEffect(Unit) {withFrameNanos {};runCatching {focus.requestFocus()}}
-        Column(Modifier.width(680.dp).heightIn(max=450.dp).background(Color(0xFF141414),RoundedCornerShape(22.dp)).padding(24.dp),
+        Column(Modifier.width(680.dp).heightIn(max=450.dp).background(tvSurfaceRP287(Color(0xFF141414)),RoundedCornerShape(22.dp)).padding(24.dp),
             verticalArrangement=Arrangement.spacedBy(16.dp)) {
-            Text(title,color=Color.White,fontSize=27.sp,maxLines=2)
+            Text(title,color=Color.White,fontSize=27.sp,fontWeight=tvHeadRP287,maxLines=2)
             Box(Modifier.weight(1f,false).fillMaxWidth().focusRequester(focus).onPreviewKeyEvent {event ->
                 val direction=when(event.key) {Key.DirectionDown->1;Key.DirectionUp->-1;else->0}
                 val canScroll=if(direction>0) scroll.value<scroll.maxValue else scroll.value>0
@@ -35,7 +35,7 @@ internal fun EasySynopsisRP85(title:String,synopsis:String,close:()->Unit) {
                     true
                 } else false
             }.focusable().verticalScroll(scroll)) {
-                Text(synopsis,color=Color.White,fontSize=23.sp,lineHeight=32.sp)
+                Text(synopsis,color=Color.White,fontSize=23.sp,fontWeight=tvHeadRP287,lineHeight=32.sp)
             }
             FocusButton(tr("Cerrar","Close"),Modifier.fillMaxWidth(),onClick=close)
         }

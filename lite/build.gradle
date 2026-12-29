@@ -27,6 +27,7 @@ android {
     buildToolsVersion "36.0.0"
 
     defaultConfig {
+        buildConfigField 'boolean', 'BRUNIO_LITE', 'true'
         applicationId 'com.brunio.lite'
         minSdk 23
         targetSdk 36

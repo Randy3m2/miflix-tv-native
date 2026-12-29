@@ -20,6 +20,7 @@ android {
     buildToolsVersion "36.0.0"
 
     defaultConfig {
+        buildConfigField 'boolean', 'BRUNIO_LITE', 'false'
         applicationId 'com.miflix.native2'
         minSdk 23
         targetSdk 36

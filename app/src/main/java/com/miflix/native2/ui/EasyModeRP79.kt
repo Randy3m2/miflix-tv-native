@@ -16,7 +16,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -115,7 +114,8 @@ internal fun EasyNavigationRP79(state:AppState,onMoveDown:()->Unit={}) {
 @Composable
 private fun EasyTabRP298(label:String,selected:Boolean,modifier:Modifier=Modifier,onClick:()->Unit) {
     var focused by remember {mutableStateOf(false)}
-    val fill by androidx.compose.animation.animateColorAsState(if(focused) Color.White else Color.White.copy(alpha=if(selected) .18f else 0f),androidx.compose.animation.core.tween(130),label="easyTabFill")
+    val targetFill=if(focused) Color.White else Color.White.copy(alpha=if(selected) .18f else 0f)
+    val fill=if(LiteEdition.enabled) targetFill else androidx.compose.animation.animateColorAsState(targetFill,androidx.compose.animation.core.tween(130),label="easyTabFill").value
     Box(modifier.height(46.dp).onFocusChanged {focused=it.isFocused}.remoteRP286(null,onClick).background(fill,androidx.compose.foundation.shape.CircleShape).padding(horizontal=17.dp),contentAlignment=Alignment.Center) {
         Text(label,color=if(focused) TvLookRP286.dark else Color.White,fontSize=19.sp,lineHeight=24.sp,fontWeight=FontWeight.SemiBold,maxLines=1,softWrap=false)
     }
@@ -167,7 +167,6 @@ internal fun EasyScreenRP79(state:AppState,screen:Screen) {
 
 @Composable
 internal fun EasyHomeRP79(state:AppState,owner:String) {
-    val context=LocalContext.current
     var loading by remember(owner) {mutableStateOf(true)}
     LaunchedEffect(owner) {try {state.loadEasyHomeRP79()} finally {loading=false}}
     LaunchedEffect(owner) {state.loadEasyRowsRP80()}
@@ -182,10 +181,9 @@ internal fun EasyHomeRP79(state:AppState,owner:String) {
     val pager=rememberTvPagingRP264(state,position,initial,pool)
     val feed=pager.rows
     // One row per screen: only its pictures are in use, and the next row gets ready while the remote rests.
-    val low=remember(state) {LiteEdition.enabled && com.miflix.native2.data.MobilePerformancePolicy.snapshot(context)?.lowRam==true}
     BoxWithConstraints(Modifier.fillMaxSize()) {
     val page=maxHeight
-    CompositionLocalProvider(LocalTvCinemaRP286 provides true,LocalTvPageRP297 provides page,LocalContentTrailerAllowed provides !low) {
+    CompositionLocalProvider(LocalTvCinemaRP286 provides true,LocalTvPageRP297 provides page,LocalContentTrailerAllowed provides !LiteEdition.enabled) {
     LazyColumn(Modifier.fillMaxSize(),state=position.vertical,contentPadding=PaddingValues(bottom=32.dp)) {
         if("continue" in feed) item(key="easy-continue") {
             EasyShelfRP79(state,position,tr("Seguir viendo","Continue Watching"),feed.getValue("continue"),pager,"continue") {item ->state.launch {state.open(item)}}
@@ -222,7 +220,9 @@ private fun EasyShelfRP79(state:AppState,position:HomePositionRP165,title:String
         withFrameNanos {}
         // "easy-continue" and the other keys end with the row's own id.
         val index=list.layoutInfo.visibleItemsInfo.firstOrNull {(it.key as? String)?.removePrefix("easy-extra:")?.removePrefix("easy-")==key}?.index ?: return@LaunchedEffect
-        if(list.firstVisibleItemIndex!=index || list.firstVisibleItemScrollOffset!=0) list.animateScrollToItem(index)
+        if(list.firstVisibleItemIndex!=index || list.firstVisibleItemScrollOffset!=0) {
+            if(LiteEdition.enabled) list.scrollToItem(index) else list.animateScrollToItem(index)
+        }
     }
     ContentCarouselRow(state,"easy:$key",title,rows,
         modifier=Modifier.padding(horizontal=TvLookRP286.margin,vertical=8.dp).onFocusChanged {active=it.hasFocus},

@@ -54,7 +54,7 @@ class AppState(context: Context) {
     private val latestPlaybackRP87=LatestPlaybackRP87()
     internal val playerReleaseRP87=PlayerReleaseRP87()
     init {if(context !is GuestContextRP150) LocalCrashRP87.install(context)}
-    init { com.miflix.native2.data.AwardSelections.configure(context.assets.open("awards_catalog.json").bufferedReader().use {it.readText()}) }
+    init { if(!LiteEdition.enabled) com.miflix.native2.data.AwardSelections.configure(context.assets.open("awards_catalog.json").bufferedReader().use {it.readText()}) }
     private val appContext=context.applicationContext
     internal var focusScorePinRP15:(() -> Unit)?=null
     var showLiveScoresRP11 by mutableStateOf(false)

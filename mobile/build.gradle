@@ -19,6 +19,7 @@ android {
     buildToolsVersion "36.0.0"
 
     defaultConfig {
+        buildConfigField 'boolean', 'BRUNIO_LITE', 'false'
         applicationId 'com.brunio.mobile'
         manifestPlaceholders = [mobileAppLabel: 'BruniO Mobile']
         minSdk 26

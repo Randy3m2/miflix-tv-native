@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
+import com.miflix.native2.data.LiteEdition
 import com.miflix.native2.model.MediaSummary
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -173,11 +174,11 @@ internal fun ContentCarouselRow(
         resumeAnchor=selected?.cloudId
     }
     val loadLabel=if(loadingMore) tr("Cargando…","Loading…") else if(waiting && titles.size>rowTitles.size) tr("Más títulos →","More titles →") else tr("Cargar más","Load more")
-    val canPreview = selected!=null && allowTrailer && LocalContentTrailerAllowed.current && focused && state.appForeground && !state.miniPlayer && state.contextTitle == null && !state.kidsMode
+    val canPreview = !LiteEdition.enabled && selected!=null && allowTrailer && LocalContentTrailerAllowed.current && focused && state.appForeground && !state.miniPlayer && state.contextTitle == null && !state.kidsMode
     val locale=state.tmdb.language
     var facts by remember(selected?.cloudId,locale) {mutableStateOf<com.miflix.native2.data.CarouselFactsRP269?>(null)}
     LaunchedEffect(selected?.cloudId,focused,locale) {
-        if(selected!=null && focused && selected.id>0) {
+        if(!LiteEdition.enabled && selected!=null && focused && selected.id>0) {
             // Its text only shows once the card opens, so a moving remote starts no requests.
             delay(if(state.compactCardsRP264) 190 else 450)
             try {facts=state.tmdb.carouselFactsRP269(selected)}
@@ -189,7 +190,7 @@ internal fun ContentCarouselRow(
             facts?.genre,item.year,facts?.duration,facts?.certificate).filter {it.isNotBlank()}.joinToString("  •  ")
     }
     val badge=selected?.let {item ->
-        awardFor(item) ?: com.miflix.native2.data.AwardSelections.label(item.id,item.type,tr("es","en")=="es")
+        awardFor(item) ?: (if(LiteEdition.enabled) null else com.miflix.native2.data.AwardSelections.label(item.id,item.type,tr("es","en")=="es"))
             ?: LocalCardFreshness.current(item)
             ?: if(item.rating>0) "★  ${"%.1f".format(item.rating)}" else facts?.genre ?: item.year
     }
@@ -214,7 +215,7 @@ internal fun ContentCarouselRow(
     LaunchedEffect(index,compact,posterScroll) {
         if(compact || resumeStrip) return@LaunchedEffect
         if(titles.isNotEmpty() && (posterScroll.firstVisibleItemIndex != rest || posterScroll.firstVisibleItemScrollOffset != 0)) {
-            if(cinema) glide.to(posterScroll,rest) else posterScroll.animateScrollToItem(rest)
+            if(LiteEdition.enabled) posterScroll.scrollToItem(rest) else if(cinema) glide.to(posterScroll,rest) else posterScroll.animateScrollToItem(rest)
         }
     }
     LaunchedEffect(selected?.cloudId,canPreview) {

@@ -53,6 +53,7 @@ import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import com.miflix.native2.data.LiteEdition
 import com.miflix.native2.data.MobilePerformancePolicy
 import com.miflix.native2.model.MediaSummary
 import com.miflix.native2.model.PlaybackProgress
@@ -280,7 +281,7 @@ internal fun TvResumeRailRP286(controller:Modifier,titles:List<MediaSummary>,ind
     val grid=remember(order) {LazyListState(slot)}
     val glide=remember(grid) {TvGlideRP297()}
     LaunchedEffect(slot,grid) {
-        if(grid.layoutInfo.totalItemsCount==0) grid.scrollToItem(slot) else glide.to(grid,slot)
+        if(LiteEdition.enabled || grid.layoutInfo.totalItemsCount==0) grid.scrollToItem(slot) else glide.to(grid,slot)
     }
     val shape=RoundedCornerShape(12.dp)
     val freshness=LocalCardFreshness.current
@@ -374,6 +375,34 @@ internal fun TvOpenRailRP286(controller:Modifier,titles:List<MediaSummary>,index
     val gap=14.dp
     val shape=RoundedCornerShape(14.dp)
     val selected=titles.getOrNull(index)
+    if(LiteEdition.enabled) {
+        // Static posters, one artwork per item, and the same stable remote focus target.
+        Column {
+            Box(Modifier.fillMaxWidth().height(height)) {
+                LazyRow(Modifier.fillMaxSize().bleedRP286(TvLookRP286.margin),state=posters,userScrollEnabled=false,
+                    contentPadding=PaddingValues(horizontal=TvLookRP286.margin),horizontalArrangement=Arrangement.spacedBy(gap)) {
+                    items(titles.size,key={titles[it].cloudId},contentType={"poster"}) {i ->
+                        val item=titles[i]
+                        Box(Modifier.width(poster).height(height).outlineRP286(focused && i==index,14.dp).clip(shape).background(Panel)) {
+                            LoadingArtworkRP58(tvArtRP297(item,poster,false),null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+                            TvProgressRP286(progressFor(item))
+                        }
+                    }
+                    if(hasMore) item(key="load-more") {
+                        Box(Modifier.width(poster).height(height).outlineRP286(focused && index==titles.size,14.dp).clip(shape)) {TvMoreRP286(loadLabel)}
+                    }
+                    item(key="end-of-row") {Spacer(Modifier.width(railWidth))}
+                }
+                Box(Modifier.width(poster).height(height).then(controller))
+            }
+            Column(Modifier.width(wide).padding(top=10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                Text(selected?.title ?: loadLabel,color=Color.White,fontSize=20.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
+                Text(tags,color=TvLookRP286.ink,fontSize=14.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                Text(selected?.overview.orEmpty(),color=TvLookRP286.ink,fontSize=15.sp,lineHeight=20.sp,minLines=2,maxLines=2,overflow=TextOverflow.Ellipsis)
+            }
+        }
+        return
+    }
     val selectedKey=selected?.cloudId
     var prepared by remember {mutableStateOf<MediaSummary?>(null)}
     var openAt by remember {mutableIntStateOf(index)}

@@ -55,7 +55,9 @@ internal fun MobileAppRP133(state:AppState,destination:Screen) {
             if(chromeRP274) {
                 MobileTopBarRP274(state,back=if(destination in primary) null else ({state.screen=when(destination) {Screen.PLATFORM_DETAIL->state.platformReturnScreen;Screen.GENRE_DETAIL->genreReturnRP276(state);else->Screen.HOME}})) {remoteRP167=true}
             }
-            Box(Modifier.weight(1f).fillMaxWidth()) {
+            // Catalog pages keep 16 dp at their sides; a tablet adds what is missing to reach its margin.
+            val gutter=if(chromeRP274 && mobileTabletRP280()) mobileMarginRP280()-16.dp else 0.dp
+            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal=gutter)) {
                 when(destination) {
                     Screen.PLATFORM_DETAIL->MobilePlatformRP133(state)
                     Screen.FRANCHISE->MobileFranchiseRP133(state)

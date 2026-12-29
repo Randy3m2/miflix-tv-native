@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
@@ -100,46 +101,64 @@ internal fun MobileLibraryRP276(state:AppState,destination:Screen,collections:Bo
         "collections"->MobileCollectionsRP204(state,initial=editing) {sheet="";editing=null}
     }
     removing?.let {entry->MobileSheetRP274(tr("Eliminar descarga","Remove download"),{removing=null}) {
-        MobileNoteRP276(entry.item.title+(if(entry.season>0) " · "+tr("T","S")+entry.season+" E"+entry.episode else "")+"\n"+tr("Se eliminará el archivo guardado en este celular.","The file saved on this phone will be removed."),Modifier.padding(horizontal=20.dp))
+        MobileNoteRP276(entry.item.title+(if(entry.season>0) " · "+tr("T","S")+entry.season+" E"+entry.episode else "")+"\n"+(if(mobileTabletRP280()) tr("Se eliminará el archivo guardado en esta tableta.","The file saved on this tablet will be removed.") else tr("Se eliminará el archivo guardado en este celular.","The file saved on this phone will be removed.")),Modifier.padding(horizontal=20.dp))
         MobileSheetRowRP274(tr("Eliminar archivo","Delete file"),"trash") {MobileDownloadsRP134.remove(app,entry.id,scope);removing=null}
     }}
 
     val resume=if("continue" in state.hiddenHomeRows) null else state.localRecommendations(if(state.kidsMode) state.kidsContinue.toList() else state.continueWatching.toList()).firstOrNull {it.id>0}
     val width=LocalConfiguration.current.screenWidthDp
-    val columns=if(width>=600) (width/170).coerceIn(3,8) else 2
+    val tablet=mobileTabletRP280()
+    val margin=mobileMarginRP280()
+    val columns=if(tablet) MobileTabletFormatRP281.columns(width-margin.value.toInt()*2,width>LocalConfiguration.current.screenHeightDp) else if(width>=600) (width/170).coerceIn(3,8) else 2
+    val gap=if(tablet) 14.dp else 12.dp
+    val split=mobileSplitRP281()
+    val list=rememberLazyListState()
+    val listActions:@Composable ()->Unit={
+        MobileGlyphButtonRP274("refresh",tr("Actualizar","Refresh")) {refresh()}
+        MobileGlyphButtonRP274("more",tr("Más opciones de Mi lista","More My list options")) {sheet="more"}
+    }
+    val count=if(ids.size==1) tr("1 título","1 title") else "${ids.size} "+tr("títulos","titles")
     Box(Modifier.fillMaxSize()) {
         MobileAmbientRP274(resume?.poster ?: resume?.backdrop ?: saved.firstOrNull()?.poster)
-        LazyColumn(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+        LazyColumn(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),state=list,
             contentPadding=PaddingValues(bottom=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()+MobileLookRP274.dockSpace+24.dp)) {
-            item("header") {MobileLibraryHeaderRP276(state,resume,remote)}
+            item("header") {if(tablet) MobileTabletLibraryHeroRP281(state,resume,list,remote) else MobileLibraryHeaderRP276(state,resume,remote)}
             item("tabs") {
-                FlowRow(Modifier.fillMaxWidth().padding(horizontal=20.dp).padding(top=if(resume==null) 4.dp else 22.dp).selectableGroup(),horizontalArrangement=Arrangement.spacedBy(22.dp)) {
-                    MobileTextTabRP274(tr("Mi lista","My list"),!downloads && !collections,18.sp) {showCollections(false);state.screen=Screen.MY_LIST}
-                    MobileTextTabRP274(tr("Colecciones","Collections"),!downloads && collections,18.sp) {showCollections(true);state.screen=Screen.MY_LIST}
-                    if(!state.kidsMode) MobileTextTabRP274(tr("Descargas","Downloads"),downloads,18.sp) {state.screen=Screen.DOWNLOADS}
+                val size=if(tablet) 20.sp else 18.sp
+                val tabs:@Composable (Modifier)->Unit={modifier->FlowRow(modifier.selectableGroup(),horizontalArrangement=Arrangement.spacedBy(if(tablet) 30.dp else 22.dp)) {
+                    MobileTextTabRP274(tr("Mi lista","My list"),!downloads && !collections,size) {showCollections(false);state.screen=Screen.MY_LIST}
+                    MobileTextTabRP274(tr("Colecciones","Collections"),!downloads && collections,size) {showCollections(true);state.screen=Screen.MY_LIST}
+                    if(!state.kidsMode) MobileTextTabRP274(tr("Descargas","Downloads"),downloads,size) {state.screen=Screen.DOWNLOADS}
+                }}
+                if(!tablet) tabs(Modifier.fillMaxWidth().padding(horizontal=20.dp).padding(top=if(resume==null) 4.dp else 22.dp))
+                else FlowRow(Modifier.fillMaxWidth().padding(start=margin,end=margin-11.dp).padding(top=if(resume==null) 4.dp else 18.dp,bottom=8.dp),horizontalArrangement=Arrangement.SpaceBetween,itemVerticalAlignment=Alignment.CenterVertically) {
+                    tabs(Modifier)
+                    if(!downloads && !collections) Row(verticalAlignment=Alignment.CenterVertically) {
+                        Text(count,color=MobileLookRP274.soft,fontSize=15.sp,modifier=Modifier.padding(end=12.dp))
+                        listActions()
+                    }
                 }
             }
             when {
-                downloads->downloadsRP276(state,files,app,scope) {removing=it}
-                collections->collectionsRP276(state) {editing=it;sheet="collections"}
+                downloads->downloadsRP276(state,files,app,scope,margin,if(split) 2 else 1) {removing=it}
+                collections->collectionsRP276(state,margin,if(tablet) 160.dp else 118.dp) {editing=it;sheet="collections"}
                 else->{
-                    item("list-actions") {
+                    if(!tablet) item("list-actions") {
                         Row(Modifier.fillMaxWidth().padding(start=20.dp,end=9.dp),verticalAlignment=Alignment.CenterVertically) {
-                            Text(if(ids.size==1) tr("1 título","1 title") else "${ids.size} "+tr("títulos","titles"),color=MobileLookRP274.soft,fontSize=14.sp,modifier=Modifier.weight(1f))
-                            MobileGlyphButtonRP274("refresh",tr("Actualizar","Refresh")) {refresh()}
-                            MobileGlyphButtonRP274("more",tr("Más opciones de Mi lista","More My list options")) {sheet="more"}
+                            Text(count,color=MobileLookRP274.soft,fontSize=14.sp,modifier=Modifier.weight(1f))
+                            listActions()
                         }
                     }
-                    listOf("sync" to state.favoritesSyncMessageRP164,"load" to state.myListMessage).filter {it.second.isNotBlank()}.forEach {(key,text)->item("message-$key") {MobileNoteRP276(text,Modifier.padding(horizontal=20.dp))}}
-                    if(ids.isEmpty()) item("list-empty") {MobileNoteRP276(tr("Toca + en un título para guardarlo aquí.","Tap + on a title to save it here."),Modifier.padding(horizontal=20.dp))}
-                    else if(saved.isEmpty() && state.myListLoading) item("list-loading") {MobileNoteRP276(tr("Cargando…","Loading…"),Modifier.padding(horizontal=20.dp))}
+                    listOf("sync" to state.favoritesSyncMessageRP164,"load" to state.myListMessage).filter {it.second.isNotBlank()}.forEach {(key,text)->item("message-$key") {MobileNoteRP276(text,Modifier.padding(horizontal=margin))}}
+                    if(ids.isEmpty()) item("list-empty") {MobileNoteRP276(tr("Toca + en un título para guardarlo aquí.","Tap + on a title to save it here."),Modifier.padding(horizontal=margin))}
+                    else if(saved.isEmpty() && state.myListLoading) item("list-loading") {MobileNoteRP276(tr("Cargando…","Loading…"),Modifier.padding(horizontal=margin))}
                     items(saved.chunked(columns),key={row->row.first().cloudId}) {row->
-                        Row(Modifier.padding(horizontal=20.dp).padding(top=4.dp,bottom=8.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                        Row(Modifier.padding(horizontal=margin).padding(top=4.dp,bottom=if(tablet) 10.dp else 8.dp),horizontalArrangement=Arrangement.spacedBy(gap)) {
                             row.forEach {MobilePosterRP274(state,it,Modifier.weight(1f))}
                             repeat(columns-row.size) {Spacer(Modifier.weight(1f))}
                         }
                     }
-                    if(page.moreGrid && !state.myListLoading) item("list-more") {MobilePillRP274(tr("Cargar más","Load more"),Modifier.padding(horizontal=20.dp,vertical=12.dp).fillMaxWidth(),"plus",primary=false) {limit+=FavoriteSyncRP164.PAGE}}
+                    if(page.moreGrid && !state.myListLoading) item("list-more") {MobilePillRP274(tr("Cargar más","Load more"),Modifier.padding(horizontal=margin,vertical=12.dp).fillMaxWidth(),"plus",primary=false) {limit+=FavoriteSyncRP164.PAGE}}
                 }
             }
         }
@@ -176,35 +195,36 @@ private fun MobileLibraryHeaderRP276(state:AppState,item:MediaSummary?,remote:()
     }
 }
 
-private fun LazyListScope.collectionsRP276(state:AppState,edit:(String?)->Unit) {
+private fun LazyListScope.collectionsRP276(state:AppState,margin:androidx.compose.ui.unit.Dp,poster:androidx.compose.ui.unit.Dp,edit:(String?)->Unit) {
     val extras=state.localExtras
     val rows=extras.lists(state.localExtrasScope())
     item("collections-new") {
-        MobilePillRP274(if(rows.isEmpty()) tr("Crear colección","Create collection") else tr("Crear u ordenar colecciones","Create or sort collections"),Modifier.padding(horizontal=20.dp).padding(top=8.dp,bottom=8.dp).fillMaxWidth(),"plus",primary=false) {edit(null)}
+        MobilePillRP274(if(rows.isEmpty()) tr("Crear colección","Create collection") else tr("Crear u ordenar colecciones","Create or sort collections"),Modifier.padding(horizontal=margin).padding(top=8.dp,bottom=8.dp).then(if(margin>20.dp) Modifier else Modifier.fillMaxWidth()),"plus",primary=false) {edit(null)}
     }
-    if(rows.isEmpty()) item("collections-empty") {MobileNoteRP276(tr("Agrupa títulos a tu manera, por ejemplo “Para el fin de semana”.","Group titles your way, for example “For the weekend”."),Modifier.padding(horizontal=20.dp))}
+    if(rows.isEmpty()) item("collections-empty") {MobileNoteRP276(tr("Agrupa títulos a tu manera, por ejemplo “Para el fin de semana”.","Group titles your way, for example “For the weekend”."),Modifier.padding(horizontal=margin))}
     items(rows,key={"collection:"+it.optString("id")}) {row->
         val titles=extras.listItems(row)
         Column(Modifier.padding(top=14.dp)) {
-            Row(Modifier.fillMaxWidth().padding(start=20.dp,end=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().padding(start=margin,end=margin-8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text(row.optString("name"),color=Color.White,fontSize=18.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.02).em,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f))
                 Text(titles.size.toString(),color=MobileLookRP274.soft,fontSize=15.sp)
                 Box(Modifier.heightIn(min=44.dp).clickable(onClickLabel=tr("Editar colección","Edit collection")) {edit(row.optString("id"))}.padding(horizontal=8.dp),contentAlignment=Alignment.Center) {Text(tr("Editar","Edit"),color=Color.White,fontSize=15.sp,fontWeight=FontWeight.Medium)}
             }
-            if(titles.isEmpty()) MobileNoteRP276(tr("Añade títulos desde Más, en su página.","Add titles from More, on their page."),Modifier.padding(horizontal=20.dp))
-            else LazyRow(contentPadding=PaddingValues(horizontal=20.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {items(titles,key={it.cloudId}) {MobilePosterRP274(state,it,Modifier.width(118.dp))}}
+            if(titles.isEmpty()) MobileNoteRP276(tr("Añade títulos desde Más, en su página.","Add titles from More, on their page."),Modifier.padding(horizontal=margin))
+            else LazyRow(contentPadding=PaddingValues(horizontal=margin),horizontalArrangement=Arrangement.spacedBy(if(margin>20.dp) 14.dp else 10.dp)) {items(titles,key={it.cloudId}) {MobilePosterRP274(state,it,Modifier.width(poster))}}
         }
     }
 }
 
-private fun LazyListScope.downloadsRP276(state:AppState,files:List<MobileDownloadEntryRP134>?,app:android.content.Context,scope:String,remove:(MobileDownloadEntryRP134)->Unit) {
-    if(state.mobileDownloadStatusRP134.isNotBlank()) item("download-status") {MobileNoteRP276(state.mobileDownloadStatusRP134,Modifier.padding(horizontal=20.dp))}
-    if(files!=null && files.isEmpty()) item("download-empty") {MobileNoteRP276(tr("Tus películas y temporadas descargadas aparecerán aquí.","Your downloaded movies and seasons will appear here."),Modifier.padding(horizontal=20.dp))}
-    files.orEmpty().groupBy {it.item.cloudId+":"+it.season}.forEach {(group,entries)->
-        val first=entries.first();val ready=entries.count {it.uri!=null}
-        val expected=MobileDownloadsRP134.planned(app,scope,first.item,first.season).coerceAtLeast(entries.size)
-        item("download:$group") {
-            Column(Modifier.fillMaxWidth().padding(horizontal=20.dp).padding(top=14.dp)) {
+private fun LazyListScope.downloadsRP276(state:AppState,files:List<MobileDownloadEntryRP134>?,app:android.content.Context,scope:String,margin:androidx.compose.ui.unit.Dp,across:Int,remove:(MobileDownloadEntryRP134)->Unit) {
+    if(state.mobileDownloadStatusRP134.isNotBlank()) item("download-status") {MobileNoteRP276(state.mobileDownloadStatusRP134,Modifier.padding(horizontal=margin))}
+    if(files!=null && files.isEmpty()) item("download-empty") {MobileNoteRP276(tr("Tus películas y temporadas descargadas aparecerán aquí.","Your downloaded movies and seasons will appear here."),Modifier.padding(horizontal=margin))}
+    files.orEmpty().groupBy {it.item.cloudId+":"+it.season}.toList().chunked(across).forEach {line->
+        item("download:"+line.first().first) {Row(Modifier.padding(horizontal=margin),horizontalArrangement=Arrangement.spacedBy(48.dp)) {
+            line.forEach {(_,entries)->
+            val first=entries.first();val ready=entries.count {it.uri!=null}
+            val expected=MobileDownloadsRP134.planned(app,scope,first.item,first.season).coerceAtLeast(entries.size)
+            Column(Modifier.weight(1f).padding(top=14.dp)) {
                 Row(horizontalArrangement=Arrangement.spacedBy(16.dp),verticalAlignment=Alignment.CenterVertically) {
                     AsyncImage(first.item.poster,null,Modifier.width(72.dp).aspectRatio(2f/3f).clip(RoundedCornerShape(10.dp)).background(MobilePanelRP133),contentScale=ContentScale.Crop)
                     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
@@ -224,7 +244,8 @@ private fun LazyListScope.downloadsRP276(state:AppState,files:List<MobileDownloa
                     }
                 }
                 Box(Modifier.fillMaxWidth().padding(top=8.dp).height(1.dp).background(MobileLookRP274.line))
-            }
-        }
+            }}
+            repeat(across-line.size) {Spacer(Modifier.weight(1f))}
+        }}
     }
 }

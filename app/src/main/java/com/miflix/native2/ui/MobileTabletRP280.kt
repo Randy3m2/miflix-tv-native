@@ -64,7 +64,7 @@ private fun Modifier.overflowRP280(height:Dp)=layout {measurable,constraints->
     layout(placed.width,0) {placed.place(0,0)}
 }
 
-private fun Modifier.sideFadeRP280(vararg stops:Pair<Float,Color>)=
+internal fun Modifier.sideFadeRP280(vararg stops:Pair<Float,Color>)=
     graphicsLayer(compositingStrategy=CompositingStrategy.Offscreen).drawWithContent {
         drawContent()
         drawRect(Brush.horizontalGradient(*stops),blendMode=BlendMode.DstIn)
@@ -80,7 +80,7 @@ private fun MobileTabletArtRP280(item:MediaSummary,alignment:Alignment) {
 }
 
 @Composable
-private fun MobileTabletWideArtRP280(item:MediaSummary,heroHeight:Dp,list:LazyListState) {
+internal fun MobileTabletWideArtRP280(item:MediaSummary,heroHeight:Dp,list:LazyListState) {
     val hero=with(LocalDensity.current) {heroHeight.toPx()}
     Box(Modifier.fillMaxWidth().overflowRP280(heroHeight+180.dp)
         // Gone before the first item leaves the list, so the part behind the next row never cuts off.

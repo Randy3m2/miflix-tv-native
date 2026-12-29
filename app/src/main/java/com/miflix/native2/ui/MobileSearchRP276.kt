@@ -91,20 +91,24 @@ internal fun MobileSearchRP133(state:AppState,remote:()->Unit) {
         }
     }
     val searching=query.trim().length>=2
+    fun speak() {
+        runCatching {voice.launch(android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE,if(state.interfaceLanguage=="es") "es-US" else "en-US")
+            .putExtra("android.speech.extra.ENABLE_LANGUAGE_DETECTION",true)
+            .putExtra("android.speech.extra.LANGUAGE_DETECTION_ALLOWED_LANGUAGES",arrayListOf("es-US","en-US")))}.onFailure {state.error=tr("No hay reconocimiento de voz disponible.","Voice recognition unavailable.")}
+    }
+    fun choose(id:String) {filter=id;if(id=="series" && order=="new") order=""}
     val gridWidth=LocalConfiguration.current.screenWidthDp
     val discover=MobileDiscoverRP276.pick(discoverRP276(state,order),filter)
     val visible=if(searching) items.filter {filter.isBlank() || it.type==filter} else discover
     Box(Modifier.fillMaxSize()) {
         MobileAmbientRP274(visible.firstOrNull()?.poster)
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal+WindowInsetsSides.Top)).imePadding()) {
+        if(mobileTabletRP280()) MobileTabletSearchRP281(state,remote,query,{query=it},::speak,history,filter,::choose,searching,busy,visible,
+            orders.firstOrNull {it.first==order}?.second?.takeIf {!state.kidsMode && orders.size>1}) {sheet="order"}
+        else Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal+WindowInsetsSides.Top)).imePadding()) {
             MobileTopBarRP274(state,title=tr("Buscar","Search"),remote=remote)
-            MobileSearchFieldRP276(query,{query=it},Modifier.padding(horizontal=20.dp)) {
-                runCatching {voice.launch(android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE,if(state.interfaceLanguage=="es") "es-US" else "en-US")
-                    .putExtra("android.speech.extra.ENABLE_LANGUAGE_DETECTION",true)
-                    .putExtra("android.speech.extra.LANGUAGE_DETECTION_ALLOWED_LANGUAGES",arrayListOf("es-US","en-US")))}.onFailure {state.error=tr("No hay reconocimiento de voz disponible.","Voice recognition unavailable.")}
-            }
+            MobileSearchFieldRP276(query,{query=it},Modifier.padding(horizontal=20.dp),voice=::speak)
             if(query.isBlank() && history.isNotEmpty()) LazyRow(Modifier.padding(top=4.dp),contentPadding=PaddingValues(horizontal=20.dp),horizontalArrangement=Arrangement.spacedBy(20.dp)) {
                 items(history) {term->
                     Row(Modifier.heightIn(min=44.dp).clickable(onClickLabel=tr("Buscar","Search"),role=Role.Button) {query=term},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
@@ -115,7 +119,7 @@ internal fun MobileSearchRP133(state:AppState,remote:()->Unit) {
             }
             Row(Modifier.fillMaxWidth().padding(horizontal=20.dp).padding(top=4.dp).selectableGroup(),horizontalArrangement=Arrangement.spacedBy(24.dp)) {
                 listOf("" to tr("Todo","All"),"movie" to tr("Películas","Movies"),"series" to tr("Series","Series")).forEach {(id,label)->
-                    MobileTextTabRP274(label,filter==id) {filter=id;if(id=="series" && order=="new") order=""}
+                    MobileTextTabRP274(label,filter==id) {choose(id)}
                 }
             }
             LazyVerticalGrid(GridCells.Adaptive(100.dp),Modifier.weight(1f),contentPadding=PaddingValues(start=20.dp,end=20.dp,bottom=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()+MobileLookRP274.dockSpace+24.dp),

@@ -238,6 +238,7 @@ internal fun MobileLogoRP274(state:AppState) {
 
 @Composable
 internal fun MobileTopBarRP274(state:AppState,back:(()->Unit)?=null,title:String?=null,remote:()->Unit) {
+    if(mobileTabletRP280()) {MobileTabletBarRP281(state,title,back,remote);return}
     Row(Modifier.fillMaxWidth().padding(start=if(back==null) 14.dp else 6.dp,end=9.dp,top=6.dp,bottom=if(state.screen==Screen.HOME) 0.dp else 8.dp),verticalAlignment=Alignment.CenterVertically) {
         if(back!=null) MobileGlyphButtonRP274("back",tr("Volver","Back"),click=back)
         // In Easy mode the logo stays beside the title: it is the way out.

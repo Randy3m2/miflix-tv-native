@@ -182,7 +182,7 @@ internal fun MobileHomeRP133(state:AppState,remote:()->Unit) {
 
 @Composable
 internal fun MobileCatalogGridRP133(state:AppState,title:String,rows:List<MediaSummary>,more:(()->Unit)?=null) {
-    LazyVerticalGrid(GridCells.Adaptive(110.dp),contentPadding=PaddingValues(16.dp),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+    LazyVerticalGrid(GridCells.Adaptive(if(mobileTabletRP280()) 150.dp else 110.dp),contentPadding=PaddingValues(16.dp),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
         item(span={GridItemSpan(maxLineSpan)}) {Text(title,color=Color.White,fontSize=23.sp,fontWeight=FontWeight.Bold)}
         gridItems(rows,key={it.cloudId}) {MobilePosterRP133(state,it,Modifier.fillMaxWidth())}
         if(more!=null) item(span={GridItemSpan(maxLineSpan)}) {MobileButtonRP133(tr("Cargar más","Load more"),"plus",Modifier.fillMaxWidth(),click=more)}

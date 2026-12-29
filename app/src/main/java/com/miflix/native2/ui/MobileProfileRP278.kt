@@ -54,13 +54,13 @@ internal object MobileProfileFormatRP278 {
 @Composable
 internal fun MobileSettingRP278(title:String,icon:String?=null,detail:String?=null,value:String?=null,on:Boolean?=null,click:()->Unit) {
     Row(Modifier.fillMaxWidth().then(if(on!=null) Modifier.toggleRP278(on,click) else Modifier.clickable(role=Role.Button,onClick=click))
-        .heightIn(min=58.dp).padding(horizontal=20.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(18.dp)) {
+        .heightIn(min=if(mobileTabletRP280()) 66.dp else 58.dp).padding(horizontal=20.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(18.dp)) {
         if(icon!=null) MobileGlyphRP274(icon)
         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
             Text(title,color=Color.White,fontSize=16.sp,lineHeight=21.sp,fontWeight=FontWeight.Medium)
             if(!detail.isNullOrBlank()) Text(detail,color=MobileLookRP274.soft,fontSize=14.sp,lineHeight=19.sp)
         }
-        if(value!=null) Text(value,color=MobileLookRP274.soft,fontSize=14.sp,lineHeight=19.sp,textAlign=TextAlign.End,modifier=Modifier.widthIn(max=130.dp))
+        if(value!=null) Text(value,color=MobileLookRP274.soft,fontSize=14.sp,lineHeight=19.sp,textAlign=TextAlign.End,modifier=Modifier.widthIn(max=if(mobileTabletRP280()) 260.dp else 130.dp))
         if(on!=null) MobileSwitchRP278(on)
     }
 }
@@ -78,11 +78,12 @@ internal fun MobileDividerRP278() {MobileLineRP277(Modifier.padding(horizontal=2
 /** Page inside the profile: header, then rows. */
 @Composable
 internal fun MobileSubPageRP278(state:AppState,title:String,back:()->Unit,content:LazyListScope.()->Unit) {
-    BackHandler(onBack=back)
-    Box(Modifier.fillMaxSize().imePadding()) {
-        MobileAmbientRP274(null)
-        LazyColumn(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),contentPadding=PaddingValues(bottom=mobileBottomRP278())) {
-            item("header") {Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {MobileHeaderRP278(state,title,back)}}
+    val pane=LocalMobilePaneRP281.current
+    if(!pane) BackHandler(onBack=back)
+    Box(Modifier.fillMaxSize().then(if(pane) Modifier else Modifier.imePadding())) {
+        if(!pane) MobileAmbientRP274(null)
+        LazyColumn(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).padding(horizontal=mobileGutterRP281()),contentPadding=PaddingValues(bottom=mobileBottomRP278())) {
+            item("header") {Box(if(pane) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {MobileHeaderRP278(state,title,back)}}
             content()
         }
     }
@@ -93,12 +94,13 @@ private val themePicturesRP278=mapOf("fogata" to R.drawable.theme_fogata_rp188,"
 
 @Composable
 internal fun MobileThemesRP278(state:AppState,back:()->Unit) {
-    BackHandler(onBack=back)
+    val pane=LocalMobilePaneRP281.current
+    if(!pane) BackHandler(onBack=back)
     Box(Modifier.fillMaxSize()) {
-        MobileAmbientRP274(null)
-        LazyVerticalGrid(GridCells.Adaptive(140.dp),Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+        if(!pane) MobileAmbientRP274(null)
+        LazyVerticalGrid(GridCells.Adaptive(if(mobileTabletRP280()) 200.dp else 140.dp),Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).padding(horizontal=mobileGutterRP281()),
             contentPadding=PaddingValues(start=10.dp,end=10.dp,bottom=mobileBottomRP278()),verticalArrangement=Arrangement.spacedBy(18.dp)) {
-            item("header",span={GridItemSpan(maxLineSpan)}) {Column(Modifier.offset(x=(-10).dp).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
+            item("header",span={GridItemSpan(maxLineSpan)}) {Column(Modifier.offset(x=(-10).dp).then(if(pane) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)))) {
                 MobileHeaderRP278(state,"Theme Studio",back)
                 MobileNoteRP276(tr("El tema cambia al tocarlo, en toda la aplicación.","The theme changes across the app as soon as you tap it."),Modifier.padding(horizontal=20.dp))
             }}
@@ -209,7 +211,7 @@ internal fun MobileProfileEditorRP278(state:AppState,profile:Profile?,delete:(Pr
     val options=if(CharacterAvatarPacks.none {it.id==group}) ProfileAvatars.map {it.key to null} else CharacterAvatars.filter {it.pack.id==group}.map {it.key to it.label}
     Box(Modifier.fillMaxSize().imePadding()) {
         MobileAmbientRP274(null)
-        LazyVerticalGrid(GridCells.Adaptive(92.dp),Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+        LazyVerticalGrid(GridCells.Adaptive(if(mobileTabletRP280()) 112.dp else 92.dp),Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).padding(horizontal=mobileGutterRP281()),
             contentPadding=PaddingValues(bottom=mobileBottomRP278()),verticalArrangement=Arrangement.spacedBy(14.dp)) {
             item("header",span={GridItemSpan(maxLineSpan)}) {Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
                 MobileHeaderRP278(state,if(profile==null) tr("Crear perfil","Create profile") else tr("Editar perfil","Edit profile"),close) {

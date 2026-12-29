@@ -79,10 +79,15 @@ internal fun MobileFriendsRP133(state:AppState,remote:()->Unit) {
 
     val party=state.watchParty
     val page=if(tab=="Party" && party==null) "Friends" else tab
+    val tablet=mobileTabletRP280()
+    val split=mobileSplitRP281()
+    val gutter=mobileGutterRP281()
     val header:@Composable ()->Unit={
-        Column {
+        val tabs:@Composable (Dp)->Unit={margin->MobileTabsRP277(listOf("Friends" to tr("Amigos","Friends"),"Requests" to tr("Solicitudes","Requests"),"Calendar" to tr("Calendario","Calendar"))+(if(party!=null) listOf("Party" to "Watch Party") else emptyList()),page,margin) {tab=it}}
+        if(tablet) Box(Modifier.bleedRP281(gutter)) {MobileTabletBarRP281(state,tr("Amigos","Friends"),null,remote,tabs)}
+        else Column {
             MobileTopBarRP274(state,title=tr("Amigos","Friends"),remote=remote)
-            MobileTabsRP277(listOf("Friends" to tr("Amigos","Friends"),"Requests" to tr("Solicitudes","Requests"),"Calendar" to tr("Calendario","Calendar"))+(if(party!=null) listOf("Party" to "Watch Party") else emptyList()),page,20.dp) {tab=it}
+            tabs(20.dp)
         }
     }
     if(page=="Calendar") {MobileCalendarRP133(state,header);return}
@@ -93,28 +98,21 @@ internal fun MobileFriendsRP133(state:AppState,remote:()->Unit) {
         LaunchedEffect(messages.lastOrNull()?.id) {val id=messages.lastOrNull()?.id;if(id!=null && id!=last) {last=id;list.animateScrollToItem((list.layoutInfo.totalItemsCount-1).coerceAtLeast(0))}}
     }
     val signedOut=state.session==null
-    BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
-        MobileAmbientRP274(party?.poster?.takeIf {page=="Party"})
-        val scene=if(page=="Requests") 0.dp else mobileSceneGapRP278(.27f)
-        Column(Modifier.fillMaxSize()) {
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=list,contentPadding=PaddingValues(bottom=if(page=="Party") 12.dp else mobileBottomRP278())) {
-                item("header") {Box(Modifier.fillMaxWidth()) {
-                    if(page!="Requests") MobileSceneRP278(R.drawable.theme_fogata_rp188,Modifier.matchParentSize(),.78f)
-                    Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top+WindowInsetsSides.Horizontal))) {
-                        header()
-                        if(page!="Requests") Spacer(Modifier.height(scene))
-                        if(page=="Friends" && party==null) MobilePartyHeroRP278("Watch Party",tr("Vean lo mismo, al mismo tiempo.","Watch the same thing, at the same time."),state.partyStatus) {
+    val hero:@Composable ()->Unit={
+                        if(page!="Party" && party==null) MobilePartyHeroRP278("Watch Party",tr("Vean lo mismo, al mismo tiempo.","Watch the same thing, at the same time."),state.partyStatus) {
                             MobilePillRP274(tr("Crear sala","Create room")) {state.launch {if(state.createWatchParty()!=null) tab="Party"}}
                             MobilePillRP274(tr("Tengo un código","I have a code"),primary=false) {joining=true}
-                        } else if(page=="Friends" && party!=null) MobilePartyHeroRP278("Watch Party",tr("Tu sala · ","Your room · ")+MobileSocialFormatRP278.room(party.roomCode),state.partyStatus) {
+                        } else if(page!="Party" && party!=null) MobilePartyHeroRP278("Watch Party",tr("Tu sala · ","Your room · ")+MobileSocialFormatRP278.room(party.roomCode),state.partyStatus) {
                             MobilePillRP274(tr("Ir a la sala","Go to room")) {tab="Party"}
                         } else if(page=="Party" && party!=null) MobilePartyHeroRP278(MobileSocialFormatRP278.room(party.roomCode),party.title.ifBlank {tr("Elige un título para verlo juntos.","Choose a title to watch together.")},state.partyStatus) {
                             MobilePillRP274(tr("Reproducir","Play"),icon="play") {state.launch {state.switchToPartyState(party,true)}}
                             MobilePillRP274(tr("Salir","Leave"),icon="logout",primary=false) {state.launch {state.leaveWatchParty()}}
                         }
-                        Spacer(Modifier.height(if(page=="Requests") 8.dp else 26.dp))
-                    }
-                }}
+    }
+    // Shared plans of the next seven days, read once when the wide page opens.
+    val showWeek=split && !signedOut
+    LaunchedEffect(showWeek,state.localExtrasScope()) {if(showWeek) state.refreshCalendar()}
+    val rows:LazyListScope.()->Unit={
                 if(signedOut && page!="Party") item("sign-in") {Column(Modifier.padding(horizontal=20.dp).padding(bottom=12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                     MobileNoteRP276(tr("Inicia sesión para ver a tus amigos y crear salas.","Sign in to see your friends and create rooms."))
                     MobilePillRP274(tr("Iniciar sesión","Sign in"),icon="person",primary=false) {state.screen=Screen.SETTINGS}
@@ -137,14 +135,26 @@ internal fun MobileFriendsRP133(state:AppState,remote:()->Unit) {
                                 party==null && MobileSocialFormatRP278.watching(person) && person.cloudId.isNotBlank()->tr("Ver ahora","Watch")
                                 else->null
                             },if(!invite) "play" else if(done) "check" else "plus",!done,{if(invite) state.launch {state.socialAction {state.inviteToParty(person.id);invited.add(person.id)}} else watch(person)}) {friend=person}
+                            if(split) MobileLineRP277(Modifier.padding(horizontal=20.dp))
                         }
                         if(state.friendActivity.isEmpty()) item("no-friends") {MobileNoteRP276(if(state.friendsTabLoading) tr("Cargando amigos…","Loading friends…") else tr("Tus amigos aparecerán aquí al conectarse.","Your friends will appear here when available."),Modifier.padding(horizontal=20.dp))}
+                        val week=if(showWeek) MobileTabletWeekRP283.pick(state.calendarEvents,Instant.now()) else emptyList()
+                        if(week.isNotEmpty()) {
+                            item("week-title") {Box(Modifier.padding(top=28.dp,bottom=4.dp)) {MobileHeadingRP274(tr("Esta semana","This week"))}}
+                            items(week,key={"week:"+it.id}) {event->
+                                val local=eventLocal(event.starts)
+                                val day=runCatching {MobileSocialFormatRP278.day(LocalDate.parse(local.take(10)),state.interfaceLanguage=="es")}.getOrDefault("")
+                                EventRowRP278({Box(Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(MobileLookRP274.glass),contentAlignment=Alignment.Center) {MobileGlyphRP274("calendar",size=20.dp)}},event.title,
+                                    listOf(day,MobileSocialFormatRP278.time(local)).filter {it.isNotBlank()}.joinToString("  ·  "),
+                                    if(event.cloud!=null || event.channelId.isNotBlank()) ({state.launch {state.openCalendarEvent(event)}}) else null)
+                            }
+                        }
                     }
                 }
-            }
-            if(page=="Party" && party!=null) {
+    }
+    val compose:@Composable (Dp)->Unit={bottom->
                 fun send() {val text=chat;if(text.isBlank()) return;chat="";state.launch {state.sendPartyEvent("chat",text)}}
-                Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).padding(horizontal=20.dp).padding(top=8.dp,bottom=if(mobileKeyboardRP278()) 8.dp else mobileBottomRP278()-12.dp),
+                Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).padding(horizontal=20.dp).padding(top=8.dp,bottom=bottom),
                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                     MobileFieldRP278(chat,{chat=it},tr("Mensaje","Message"),Modifier.weight(1f),action=ImeAction.Send) {send()}
                     Box(Modifier.size(50.dp).clip(CircleShape).background(if(chat.isBlank()) MobileLookRP274.glass else Color.White)
@@ -152,7 +162,32 @@ internal fun MobileFriendsRP133(state:AppState,remote:()->Unit) {
                         MobileGlyphRP274("up",Modifier.describeRP278(tr("Enviar","Send")),tint=if(chat.isBlank()) MobileLookRP274.soft else MobileLookRP274.dark)
                     }
                 }
+    }
+    if(split) {
+        MobileTabletFriendsRP283(party?.poster?.takeIf {page=="Party"},header,hero) {
+            Column(Modifier.fillMaxSize()) {
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=list,contentPadding=PaddingValues(top=10.dp,bottom=if(page=="Party") 12.dp else mobileBottomRP278()),content=rows)
+                if(page=="Party" && party!=null) compose(if(mobileKeyboardRP278()) 8.dp else mobileBottomRP278()-12.dp)
             }
+        }
+        return
+    }
+    BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
+        MobileAmbientRP274(party?.poster?.takeIf {page=="Party"})
+        val scene=if(page=="Requests") 0.dp else mobileSceneGapRP278(.27f)
+        Column(Modifier.fillMaxSize().padding(horizontal=gutter)) {
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=list,contentPadding=PaddingValues(bottom=if(page=="Party") 12.dp else mobileBottomRP278())) {
+                item("header") {Box(Modifier.fillMaxWidth()) {
+                    if(page!="Requests") Box(Modifier.matchParentSize().bleedRP281(gutter)) {MobileSceneRP278(R.drawable.theme_fogata_rp188,Modifier.fillMaxSize(),.78f)}
+                    Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top+WindowInsetsSides.Horizontal))) {
+                        header()
+                        if(page!="Requests") {Spacer(Modifier.height(scene));hero()}
+                        Spacer(Modifier.height(if(page=="Requests") 8.dp else 26.dp))
+                    }
+                }}
+                rows()
+            }
+            if(page=="Party" && party!=null) compose(if(mobileKeyboardRP278()) 8.dp else mobileBottomRP278()-12.dp)
         }
     }
 }
@@ -280,10 +315,8 @@ internal fun MobileCalendarRP133(state:AppState,header:(@Composable ()->Unit)?=n
     val today=LocalDate.now()
     val shared=state.calendarEvents.filter {eventLocal(it.starts).startsWith(day)}
     val games=events.filter {it.day()==day}
-    Box(Modifier.fillMaxSize()) {
-        MobileAmbientRP274(null)
-        LazyColumn(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),contentPadding=PaddingValues(bottom=mobileBottomRP278())) {
-            item("header") {Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {if(header!=null) header() else MobileHeaderRP278(state,tr("Calendario","Calendar"),{state.screen=Screen.HOME})}}
+    val top:@Composable ()->Unit={Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {if(header!=null) header() else MobileHeaderRP278(state,tr("Calendario","Calendar"),{state.screen=Screen.HOME})}}
+    val monthRows:LazyListScope.()->Unit={
             item("month") {Row(Modifier.fillMaxWidth().padding(start=20.dp,end=9.dp,top=8.dp),verticalAlignment=Alignment.CenterVertically) {
                 Text(MobileSocialFormatRP278.month(ym,spanish),color=Color.White,fontSize=22.sp,lineHeight=27.sp,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f))
                 MobileGlyphButtonRP274("back",tr("Mes anterior","Previous month")) {month=ym.minusMonths(1).toString()}
@@ -309,6 +342,8 @@ internal fun MobileCalendarRP133(state:AppState,header:(@Composable ()->Unit)?=n
                 }}
                 MobileGlyphButtonRP274("share",tr("Exportar / Suscribirme · ICS","Export / Subscribe · ICS"),glass=true) {exportRP167=true}
             }}
+    }
+    val dayRows:LazyListScope.()->Unit={
             item("day") {Box(Modifier.padding(bottom=8.dp)) {MobileHeadingRP274(MobileSocialFormatRP278.day(LocalDate.parse(day),spanish))}}
             items(shared,key={"shared:"+it.id}) {event->
                 EventRowRP278({Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(MobileLookRP274.glass),contentAlignment=Alignment.Center) {MobileGlyphRP274("friends",size=20.dp)}},event.title,MobileSocialFormatRP278.time(eventLocal(event.starts)),
@@ -319,6 +354,19 @@ internal fun MobileCalendarRP133(state:AppState,header:(@Composable ()->Unit)?=n
                     listOfNotNull(event.league,if(event.timed) DateTimeFormatter.ofPattern("h:mm a",java.util.Locale.ENGLISH).withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(event.starts)) else null).joinToString("  ·  "),null)
             }
             if(games.isEmpty() && shared.isEmpty()) item("no-events") {MobileNoteRP276(tr("Sin eventos seguidos en esta fecha.","No followed events on this date."),Modifier.padding(horizontal=20.dp))}
+    }
+    Box(Modifier.fillMaxSize()) {
+        MobileAmbientRP274(null)
+        val area=Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).padding(horizontal=mobileGutterRP281())
+        if(mobileSplitRP281()) Column(area) {
+            top()
+            Row(Modifier.weight(1f),horizontalArrangement=Arrangement.spacedBy(48.dp)) {
+                LazyColumn(Modifier.fillMaxWidth(.42f).fillMaxHeight(),contentPadding=PaddingValues(bottom=mobileBottomRP278()),content=monthRows)
+                LazyColumn(Modifier.weight(1f).fillMaxHeight(),contentPadding=PaddingValues(top=14.dp,bottom=mobileBottomRP278()),content=dayRows)
+            }
+        } else LazyColumn(area,contentPadding=PaddingValues(bottom=mobileBottomRP278())) {
+            item("header") {top()}
+            monthRows();dayRows()
         }
     }
 }
@@ -350,7 +398,7 @@ internal fun MobileNotificationsRP133(state:AppState) {
     }
     Box(Modifier.fillMaxSize()) {
         MobileAmbientRP274(state.notifications.firstOrNull()?.item?.poster)
-        LazyColumn(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),contentPadding=PaddingValues(bottom=mobileBottomRP278())) {
+        LazyColumn(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).padding(horizontal=mobileGutterRP281()),contentPadding=PaddingValues(bottom=mobileBottomRP278())) {
             item("header") {Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {MobileHeaderRP278(state,tr("Notificaciones","Notifications"),{state.screen=Screen.HOME}) {
                 if(state.notifications.isNotEmpty()) MobileGlyphButtonRP274("trash",tr("Borrar historial","Clear history")) {clearing=true}
             }}}

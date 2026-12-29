@@ -76,10 +76,19 @@ internal fun mobileBottomRP278():Dp=WindowInsets.navigationBars.asPaddingValues(
 /** Title row for pages reached from another page. */
 @Composable
 internal fun MobileHeaderRP278(state:AppState,title:String,back:()->Unit,actions:@Composable RowScope.()->Unit={}) {
-    Row(Modifier.fillMaxWidth().padding(start=6.dp,end=9.dp,top=6.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically) {
+    if(LocalMobilePaneRP281.current) {
+        // Beside the menu of a tablet: the page is already open next to its list, so there is nothing to go back to.
+        Row(Modifier.fillMaxWidth().padding(start=20.dp,end=9.dp,top=10.dp,bottom=10.dp),verticalAlignment=Alignment.CenterVertically) {
+            Text(title,color=Color.White,fontSize=34.sp,lineHeight=40.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.03).em,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f).semantics {heading()})
+            actions()
+        }
+        return
+    }
+    val tablet=mobileTabletRP280()
+    Row(Modifier.fillMaxWidth().padding(start=6.dp,end=9.dp,top=if(tablet) 12.dp else 6.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically) {
         MobileGlyphButtonRP274("back",tr("Volver","Back"),click=back)
         if(state.easyModeRP79) MobileLogoRP274(state)
-        Text(title,color=Color.White,fontSize=26.sp,lineHeight=31.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.03).em,maxLines=2,overflow=TextOverflow.Ellipsis,
+        Text(title,color=Color.White,fontSize=if(tablet) 34.sp else 26.sp,lineHeight=if(tablet) 40.sp else 31.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.03).em,maxLines=2,overflow=TextOverflow.Ellipsis,
             modifier=Modifier.weight(1f).padding(horizontal=6.dp).semantics {heading()})
         actions()
     }
@@ -145,8 +154,8 @@ internal fun MobileFaceRP278(id:String,name:String,avatar:String?,size:Dp,online
 
 /** Text action at the end of a row, with a full touch target. */
 @Composable
-internal fun MobileRowActionRP278(label:String,enabled:Boolean=true,click:()->Unit) {
-    Box(Modifier.heightIn(min=44.dp).clip(CircleShape).clickable(enabled=enabled,role=Role.Button,onClick=click).padding(horizontal=12.dp),contentAlignment=Alignment.Center) {
+internal fun MobileRowActionRP278(label:String,enabled:Boolean=true,glass:Boolean=false,click:()->Unit) {
+    Box(Modifier.heightIn(min=if(glass) 46.dp else 44.dp).clip(CircleShape).then(if(glass) Modifier.background(Color.White.copy(alpha=.12f)) else Modifier).clickable(enabled=enabled,role=Role.Button,onClick=click).padding(horizontal=if(glass) 20.dp else 12.dp),contentAlignment=Alignment.Center) {
         Text(label,color=if(enabled) Color.White else MobileLookRP274.soft,fontSize=15.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.01).em,maxLines=1)
     }
 }
@@ -155,14 +164,15 @@ internal fun MobileRowActionRP278(label:String,enabled:Boolean=true,click:()->Un
 internal fun MobileFriendRowRP278(friend:FriendActivity,action:String?,icon:String,actionEnabled:Boolean=true,act:()->Unit,open:()->Unit) {
     // Small phones and large text: the action becomes an icon so names keep their room.
     val narrow=LocalConfiguration.current.screenWidthDp/androidx.compose.ui.platform.LocalDensity.current.fontScale<330
-    Row(Modifier.fillMaxWidth().clickable(onClickLabel=tr("Ver opciones","See options"),role=Role.Button,onClick=open).heightIn(min=72.dp).padding(start=20.dp,end=8.dp,top=10.dp,bottom=10.dp),
+    val tablet=mobileTabletRP280()
+    Row(Modifier.fillMaxWidth().clickable(onClickLabel=tr("Ver opciones","See options"),role=Role.Button,onClick=open).heightIn(min=if(tablet) 82.dp else 72.dp).padding(start=20.dp,end=if(tablet) 20.dp else 8.dp,top=10.dp,bottom=10.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
-        MobileFaceRP278(friend.id,friend.nickname,friend.avatar,50.dp,friend.online)
+        MobileFaceRP278(friend.id,friend.nickname,friend.avatar,if(tablet) 54.dp else 50.dp,friend.online)
         Column(Modifier.weight(1f)) {
             Text(friend.nickname,color=Color.White,fontSize=16.sp,lineHeight=21.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.015).em,maxLines=2,overflow=TextOverflow.Ellipsis)
             Text(MobileSocialFormatRP278.status(friend),color=MobileLookRP274.soft,fontSize=14.sp,lineHeight=19.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
         }
-        if(action!=null) {if(narrow) MobileGlyphButtonRP274(icon,action,filled=icon=="play") {if(actionEnabled) act()} else MobileRowActionRP278(action,actionEnabled,act)}
+        if(action!=null) {if(narrow) MobileGlyphButtonRP274(icon,action,filled=icon=="play") {if(actionEnabled) act()} else MobileRowActionRP278(action,actionEnabled,glass=tablet,click=act)}
     }
 }
 
@@ -170,8 +180,9 @@ internal fun MobileFriendRowRP278(friend:FriendActivity,action:String?,icon:Stri
 @Composable
 internal fun MobilePartyHeroRP278(title:String,text:String,status:String,actions:@Composable ()->Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal=20.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-        Text(title,color=Color.White,fontSize=32.sp,lineHeight=38.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.03).em,modifier=Modifier.semantics {heading()})
-        Text(text,color=MobileLookRP274.ink,fontSize=16.sp,lineHeight=22.sp)
+        val tablet=mobileTabletRP280()
+        Text(title,color=Color.White,fontSize=if(tablet) 58.sp else 32.sp,lineHeight=if(tablet) 62.sp else 38.sp,fontWeight=FontWeight.SemiBold,letterSpacing=if(tablet) (-.045).em else (-.03).em,modifier=Modifier.semantics {heading()})
+        Text(text,color=MobileLookRP274.ink,fontSize=if(tablet) 19.sp else 16.sp,lineHeight=if(tablet) 26.sp else 22.sp,modifier=if(tablet) Modifier.padding(top=6.dp) else Modifier)
         if(status.isNotBlank()) Text(status,color=MobileLookRP274.soft,fontSize=14.sp,lineHeight=19.sp)
         MobilePairRP278(Modifier.padding(top=14.dp),actions)
     }

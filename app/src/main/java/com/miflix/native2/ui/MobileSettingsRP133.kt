@@ -83,7 +83,7 @@ internal fun MobileSettingsRP133(state:AppState,remote:()->Unit) {
     }
     if(sheet=="passport") MobileSheetRP274(tr("Pasaporte BruniO","BruniO Passport"),{sheet=null}) {
         Column(Modifier.padding(horizontal=20.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            MobileNoteRP276(tr("En la TV abre Ajustes → Cuenta → Pasaporte BruniO. Escanea el QR con la cámara de tu celular e inicia sesión con esta misma cuenta.","On the TV, open Settings → Account → BruniO Passport. Scan the QR with your phone camera and sign in with this same account."))
+            MobileNoteRP276(tr("En la TV abre Ajustes → Cuenta → Pasaporte BruniO. Escanea el QR con la cámara de ${if(mobileTabletRP280()) "tu tableta" else "tu celular"} e inicia sesión con esta misma cuenta.","On the TV, open Settings → Account → BruniO Passport. Scan the QR with your ${if(mobileTabletRP280()) "tablet" else "phone"} camera and sign in with this same account."))
             MobileNoteRP276(tr("La TV recupera tus add-ons guardados y tu progreso. Cierra sesión cuando termines en una TV prestada.","The TV restores your saved add-ons and progress. Sign out when you finish using a borrowed TV."))
         }
     }
@@ -100,13 +100,19 @@ internal fun MobileSettingsRP133(state:AppState,remote:()->Unit) {
             MobilePillRP274(if(state.nativeSourceEnabled) tr("Desactivar","Disable") else tr("Activar","Enable"),Modifier.fillMaxWidth(),primary=false) {state.toggleNativeSources()}
         }
     }
-    when(page) {
-        "playback"->{MobileSubPageRP278(state,tr("Reproducción","Playback"),{page=""}) {
+    val signIn=state.session==null || state.sessionNeedsSignIn
+    fun login() {if(email.isBlank() || password.isBlank()) return;val pass=password;password="";state.launch {state.login(email.trim(),pass)}}
+    val loginForm:@Composable ()->Unit={Column(Modifier.widthIn(max=560.dp).padding(horizontal=20.dp).padding(bottom=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        MobileFieldRP278(email,{email=it},tr("Correo electrónico","Email"),keyboard=KeyboardType.Email,action=ImeAction.Next)
+        MobileFieldRP278(password,{password=it},tr("Contraseña","Password"),password=true) {login()}
+        MobilePillRP274(tr("Iniciar sesión","Sign in"),Modifier.fillMaxWidth(),enabled=email.isNotBlank() && password.isNotBlank()) {login()}
+    }}
+    val playback:@Composable (()->Unit)->Unit={back->MobileSubPageRP278(state,tr("Reproducción","Playback"),back) {
             item("languages") {
                 MobileSettingRP278(tr("Audio principal","Primary audio"),value=MobileProfileFormatRP278.language(state.audioLanguage)) {sheet="audio"}
                 MobileSettingRP278(tr("Audio secundario","Secondary audio"),value=if(state.secondaryAudioLanguageRP62.isBlank()) tr("Desactivado","Off") else MobileProfileFormatRP278.language(state.secondaryAudioLanguageRP62)) {sheet="secondary"}
                 MobileSettingRP278(tr("Subtítulos","Subtitles"),value=if(state.subtitleLanguage=="off") tr("Desactivados","Off") else MobileProfileFormatRP278.language(state.subtitleLanguage)) {sheet="subtitles"}
-                MobileSettingRP278(tr("Límite de reproducción del celular","Phone playback size limit"),value=MobileProfileFormatRP278.size(state.streamSizeLimitGb)) {sheet="size"}
+                MobileSettingRP278(if(mobileTabletRP280()) tr("Límite de reproducción de la tableta","Tablet playback size limit") else tr("Límite de reproducción del celular","Phone playback size limit"),value=MobileProfileFormatRP278.size(state.streamSizeLimitGb)) {sheet="size"}
                 MobileDividerRP278()
             }
             item("switches") {
@@ -115,17 +121,22 @@ internal fun MobileSettingsRP133(state:AppState,remote:()->Unit) {
                 MobileSettingRP278(tr("Precarga en detalles","Preload in details"),on=state.sourcePrefetchEnabledRP90) {state.saveSourcePrefetchRP90(!state.sourcePrefetchEnabledRP90)}
                 MobileSettingRP278(tr("Avisos de contenido","Content warnings"),on=state.contentWarningsRP31) {state.saveContentWarningsRP31(!state.contentWarningsRP31)}
             }
-        };return}
+        }}
+    if(mobileSplitRP281()) {
+        MobileTabletSettingsRP283(state,signIn,remote,loginForm,{playback {}},{sheet=it}) {update=true;state.launch {state.checkForUpdates()}}
+        return
+    }
+    when(page) {
+        "playback"->{playback {page=""};return}
         "addons"->{MobileAddonsRP278(state,{sheet="torbox"}) {page=""};return}
         "themes"->{MobileThemesRP278(state) {page=""};return}
     }
-    val signIn=state.session==null || state.sessionNeedsSignIn
-    fun login() {if(email.isBlank() || password.isBlank()) return;val pass=password;password="";state.launch {state.login(email.trim(),pass)}}
+    val gutter=mobileGutterRP281()
     Box(Modifier.fillMaxSize().imePadding()) {
         MobileAmbientRP274(null)
-        LazyColumn(Modifier.fillMaxSize(),state=list,contentPadding=PaddingValues(bottom=mobileBottomRP278())) {
+        LazyColumn(Modifier.fillMaxSize().padding(horizontal=gutter),state=list,contentPadding=PaddingValues(bottom=mobileBottomRP278())) {
             item("header") {Box(Modifier.fillMaxWidth()) {
-                MobileSceneRP278(R.drawable.brunio_profile_landscape,Modifier.matchParentSize())
+                Box(Modifier.matchParentSize().bleedRP281(gutter)) {MobileSceneRP278(R.drawable.brunio_profile_landscape,Modifier.fillMaxSize())}
                 Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top+WindowInsetsSides.Horizontal))) {
                     MobileHeaderRP278(state,"",{state.screen=Screen.HOME}) {
                         if(!state.kidsMode && !state.easyModeRP79) MobileGlyphButtonRP274("bell",tr("Notificaciones","Notifications")) {state.screen=Screen.NOTIFICATIONS}
@@ -143,11 +154,7 @@ internal fun MobileSettingsRP133(state:AppState,remote:()->Unit) {
                     Spacer(Modifier.height(20.dp))
                 }
             }}
-            if(signIn) item("sign-in") {Column(Modifier.widthIn(max=560.dp).padding(horizontal=20.dp).padding(bottom=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                MobileFieldRP278(email,{email=it},tr("Correo electrónico","Email"),keyboard=KeyboardType.Email,action=ImeAction.Next)
-                MobileFieldRP278(password,{password=it},tr("Contraseña","Password"),password=true) {login()}
-                MobilePillRP274(tr("Iniciar sesión","Sign in"),Modifier.fillMaxWidth(),enabled=email.isNotBlank() && password.isNotBlank()) {login()}
-            }}
+            if(signIn) item("sign-in") {loginForm()}
             item("tv") {
                 if(!state.kidsMode && !state.easyModeRP79) MobileSettingRP278(tr("Control remoto TV","TV remote"),"remote",click=remote)
                 MobileSettingRP278(tr("Acceso a otra TV por QR","Access another TV by QR"),"qr") {sheet="passport"}
@@ -194,7 +201,8 @@ internal fun MobileProfilesRP133(state:AppState) {
     Box(Modifier.fillMaxSize()) {
         ProfileArtworkBackdropRP63(state)
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.45f)))
-        LazyVerticalGrid(GridCells.Adaptive(140.dp),Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),contentPadding=PaddingValues(bottom=mobileBottomRP278()),verticalArrangement=Arrangement.spacedBy(26.dp)) {
+        if(mobileTabletRP280()) MobileTabletProfilesRP283(state,managing,{managing=!managing},{creating=true}) {profile->if(managing) editing=profile else state.launch {state.selectProfile(profile)}}
+        else LazyVerticalGrid(GridCells.Adaptive(140.dp),Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),contentPadding=PaddingValues(bottom=mobileBottomRP278()),verticalArrangement=Arrangement.spacedBy(26.dp)) {
             item("header",span={GridItemSpan(maxLineSpan)}) {Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
                 MobileHeaderRP278(state,"",{state.screen=Screen.HOME}) {MobileRowActionRP278(if(managing) tr("Listo","Done") else tr("Editar","Edit")) {managing=!managing}}
                 Text(if(managing) tr("Elige qué perfil editar","Choose a profile to edit") else tr("¿Quién va a ver?","Who's watching?"),color=Color.White,fontSize=30.sp,lineHeight=36.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.03).em,textAlign=TextAlign.Center,
@@ -215,9 +223,9 @@ internal fun MobileProfilesRP133(state:AppState) {
 }
 
 @Composable
-private fun ProfileTileRP278(name:String,active:Boolean,click:()->Unit,face:@Composable BoxScope.()->Unit) {
+internal fun ProfileTileRP278(name:String,active:Boolean,click:()->Unit,size:Dp=108.dp,face:@Composable BoxScope.()->Unit) {
     Column(Modifier.clip(RoundedCornerShape(20.dp)).clickable(role=Role.Button,onClick=click).padding(8.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)) {
-        Box(Modifier.size(108.dp).then(if(active) Modifier.border(2.dp,Color.White,CircleShape) else Modifier).padding(6.dp),content=face)
+        Box(Modifier.size(size).then(if(active) Modifier.border(2.dp,Color.White,CircleShape) else Modifier).padding(6.dp),content=face)
         Text(name,color=Color.White,fontSize=16.sp,lineHeight=21.sp,fontWeight=if(active) FontWeight.SemiBold else FontWeight.Medium,textAlign=TextAlign.Center,maxLines=2,overflow=TextOverflow.Ellipsis)
     }
 }

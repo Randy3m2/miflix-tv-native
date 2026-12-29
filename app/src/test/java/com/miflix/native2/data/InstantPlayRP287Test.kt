@@ -26,6 +26,15 @@ class InstantPlayRP287Test {
         assertTrue(InstantPlayRP287.earlyRows(listOf(wrong),"es").isEmpty())
         assertEquals(listOf(unknown),InstantPlayRP287.earlyRows(listOf(wrong,unknown),"es"))
     }
+    @Test fun nativeDescriptorIsWarmableButNeverDirectAndCacheHitIsRecorded() {
+        val hash="a".repeat(40)
+        val row=StreamChoice("BruniO Native","brunio-native://$hash/file","1080p",nativeSource=NativeSource(hash,"file",100))
+        assertTrue(InstantPlayRP287.nativeWarmable(row))
+        assertFalse(InstantPlayRP287.direct(row))
+        val trace=InstantPlayTraceRP287(1000)
+        trace.sourcesReady(1000);trace.markWarm();trace.linkReady(1010,false)
+        assertTrue(trace.snapshot().warmed)
+    }
     @Test fun subtitleSidecarsAreBoundedAndCanBeDisabled() {
         val spanish=SubtitleChoice("https://example.invalid/es","es","Español")
         val english=SubtitleChoice("https://example.invalid/en","en","English")

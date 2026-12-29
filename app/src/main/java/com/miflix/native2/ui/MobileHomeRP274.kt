@@ -66,13 +66,7 @@ internal suspend fun playFromHomeRP274(state:AppState,item:MediaSummary) {
 internal suspend fun playSelectedRP275(state:AppState,item:MediaSummary) {
     if(state.selected?.cloudId!=item.cloudId || state.screen!=Screen.DETAILS || state.selectedUpcoming) return
     if(item.type!="series") {state.playMovie();return}
-    val resume=state.progress[item.cloudId]
-    val season=resume?.season?.takeIf {it>0} ?: 1
-    val episode=resume?.episode?.takeIf {it>0} ?: 1
-    val listed=state.episodes.firstOrNull {it.season==season && it.episode==episode}
-    if(listed!=null) state.playEpisode(listed)
-    else if((resume?.episode ?: 0)>0) state.resumeSeries()
-    else state.playSeriesFromStart()
+    state.playPrimarySeriesRP292(item)
 }
 
 internal suspend fun openTrailerRP274(state:AppState,context:android.content.Context,item:MediaSummary) {

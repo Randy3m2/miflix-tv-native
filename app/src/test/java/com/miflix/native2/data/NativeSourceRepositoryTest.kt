@@ -41,6 +41,35 @@ class NativeSourceRepositoryTest {
         val resolved=repo.materialize(choice,"test-secret") { true }
         assertEquals(1,createCount);assertEquals("https://cdn.example.org/file",resolved.url);assertNull(resolved.nativeSource)
     }
+    @Test fun warmedExactFileIsReusedWithoutASecondRegistration() = runBlocking {
+        var registrations=0
+        var requests=0
+        val repo=NativeSourceRepository(cacheResolvedLinks=true) {url,service,_,body,_ ->
+            when {
+                service=="Knaben" -> hits()
+                url.contains("checkcached") -> cached()
+                url.contains("createtorrent") -> {
+                    registrations++;assertTrue(body.orEmpty().contains("add_only_if_cached"))
+                    """{"success":true,"data":{"torrent_id":42}}"""
+                }
+                url.contains("mylist") -> """{"success":true,"data":{"download_present":true,"files":[{"id":0,"name":"Example.Show.S01E02.mkv","size":2000}]}}"""
+                url.contains("requestdl") -> {requests++;"""{"success":true,"data":"https://cdn.example.org/file"}"""}
+                else -> error("Unexpected request")
+            }
+        }
+        val choice=repo.search("a","test-secret",listOf("Example Show"),"series","2020",1,2,0).single()
+        assertTrue(InstantPlayRP287.nativeWarmable(choice))
+        assertNull(repo.cachedMaterialized(choice,"test-secret"))
+        val warm=repo.materialize(choice,"test-secret") {true}
+        var hit=false
+        val play=repo.materializeTracked(choice,"test-secret",{true}) {hit=true}
+        assertTrue(hit);assertEquals(warm.url,play.url)
+        assertEquals(1,registrations);assertEquals(1,requests)
+        assertNull(repo.cachedMaterialized(choice,"other-secret"))
+        assertNull(repo.cachedMaterialized(choice.copy(nativeSource=choice.nativeSource!!.copy(fileSize=1000)),"test-secret"))
+        repo.forgetResolvedLink(play.url)
+        assertNull(repo.cachedMaterialized(choice,"test-secret"))
+    }
     @Test fun cacheDoesNotCrossAccountsOrCredentials() = runBlocking {
         var indexCalls=0
         val repo=NativeSourceRepository { _,service,_,_,_ -> if(service=="Knaben") { indexCalls++;hits() } else cached() }

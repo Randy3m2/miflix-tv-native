@@ -1012,6 +1012,8 @@ fun DetailsScreen(state: AppState, onBack: () -> Unit) {
     val item = state.selected ?: return
     val details = state.details
     val saved = state.progress[item.cloudId]
+    val progressRP292=state.progress[item.cloudId]
+    LaunchedEffect(item.cloudId,progressRP292?.season,progressRP292?.episode,(progressRP292?.percent ?: 0.0)>=96.0,state.details?.imdbId) {state.refreshPrimaryEpisodeRP292(item)}
     val warmupRP90=state.detailsWarmupKeyRP90(item)
     LaunchedEffect(warmupRP90) {if(warmupRP90!=null) state.prefetchDetailsRP90(item,warmupRP90)}
     DisposableEffect(warmupRP90) {onDispose {state.endVideoWarmupRP91(warmupRP90)}}
@@ -1064,8 +1066,7 @@ fun DetailsScreen(state: AppState, onBack: () -> Unit) {
             state.socialAction {
                 if(state.screen==Screen.DETAILS && state.selected?.cloudId==item.cloudId && !state.selectedUpcoming) {
                     if(item.type=="movie") state.playMovie()
-                    else if(canResume) state.resumeSeries()
-                    else state.playSeriesFromStart()
+                    else state.playPrimarySeriesRP292(item)
                 }
             }
         }
@@ -2279,10 +2280,9 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         try {kotlinx.coroutines.withTimeoutOrNull(9000) {upcoming?.let {state.prepareNextPrebufferRP167(request,it) {player.playerError==null && player.bufferedPosition-player.currentPosition>=2000}}}} catch(e:kotlinx.coroutines.CancellationException){throw e} catch(_:OutOfMemoryError) {state.stopNextPrebufferRP167(request.playbackId)} catch(_:Exception) {state.stopNextPrebufferRP167(request.playbackId)}
     }
     DisposableEffect(request.playbackId) {onDispose {state.stopNextPrebufferRP167(request.playbackId)}}
-    // No second ExoPlayer on mobile: only warm the next source list after a
-    // stable buffer, and stop immediately if playback conditions change.
-    val mobileNextEligible=LocalMobileBrunioRP133.current && state.smartPrebufferEnabledRP167 &&
-        state.autoplayNext && state.appForeground && state.watchParty==null && state.queueEntries.isEmpty() &&
+    // Warm a single next link after a stable buffer, independently of any decoder prebuffer.
+    val mobileNextEligible=(LocalMobileBrunioRP133.current || state.nativeSourceEnabled) && state.smartPrebufferEnabledRP167 &&
+        state.appForeground && state.watchParty==null && state.queueEntries.isEmpty() &&
         state.randomEpisodeCloud!=request.item.cloudId && !request.live && request.item.type=="series" &&
         request.momentEndMs<=0 && !ended && !paused && firstFrame && upcoming!=null &&
         com.miflix.native2.data.MobilePerformancePolicy.allowNextWindow(durationMs,positionMs,player.bufferedPosition)
@@ -2291,7 +2291,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         if(!mobileNextEligible || mobileNextAttempted) return@LaunchedEffect
         mobileNextAttempted=true
         try {
-            kotlinx.coroutines.withTimeoutOrNull(13_000L) {
+            kotlinx.coroutines.withTimeoutOrNull(28_000L) {
                 upcoming?.let {next->state.prepareMobileNextSource(request,next) {
                     player.playerError==null && player.isPlaying &&
                         player.bufferedPosition-player.currentPosition>=2_000L

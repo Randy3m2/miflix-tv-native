@@ -628,6 +628,8 @@ internal object UpdateNotes {
             "Choose Load more at the end of the Series or Movies row. Press Right or OK to see the next titles."
     )
     val changes=if(mobileReleaseRP135) listOf(
+        "RP292: Instant Play prepara el enlace nativo al abrir detalles o antes del siguiente episodio." to
+            "RP292: Instant Play resolves the native link on details or before the next episode.",
         "RP291: Nuevo diseño de TV integrado con las mejoras de reproducción y las tarjetas deportivas." to
             "RP291: new TV design integrated with playback improvements and sports cards.",
         "RP290: Selección compatible con el dispositivo, salud de reproducción, almacenamiento y caché de inicio." to

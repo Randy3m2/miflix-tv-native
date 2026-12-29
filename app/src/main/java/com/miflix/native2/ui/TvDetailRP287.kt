@@ -183,6 +183,11 @@ internal fun TvDetailLayoutRP287(state:AppState,item:MediaSummary,details:MediaD
                         val shown=saved?.let {state.tmdb.displayEpisode(item.id,it.season,it.episode)}
                         tr("Continuar T","Continue S")+"${shown?.first} E${shown?.second}"
                     }
+                    item.type=="series" && (saved?.percent ?: 0.0)>=96.0 && state.primaryEpisodeRP292(item)!=null->{
+                        val canonical=state.primaryEpisodeRP292(item)!!
+                        val shown=state.tmdb.displayEpisode(item.id,canonical.first,canonical.second)
+                        tr("Reproducir T","Play S")+"${shown.first} E${shown.second}"
+                    }
                     else->tr("Reproducir","Play")
                 }
                 Row(Modifier.padding(top=8.dp).focusGroup(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {

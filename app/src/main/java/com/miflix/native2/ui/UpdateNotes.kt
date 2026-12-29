@@ -628,6 +628,8 @@ internal object UpdateNotes {
             "Choose Load more at the end of the Series or Movies row. Press Right or OK to see the next titles."
     )
     val changes=if(mobileReleaseRP135) listOf(
+        "RP296: Carrusel de destacados, menú de título compacto, páginas de actores, estados de descarga y modo Solo descargas en celulares y tabletas." to
+            "RP296: Featured carousel, compact title menu, actor pages, download states and Downloads only mode on phones and tablets.",
         "RP295: Prioridad nativa fija, precarga TorBox y RenTV como única alternativa; sincronización de cuenta opcional." to
             "RP295: Fixed native priority, predictive TorBox links, RenTV-only fallback, and optional account sync.",
         "RP294: Canal beta separado con verificación de firma y actualización desde Ajustes." to
@@ -657,6 +659,8 @@ internal object UpdateNotes {
         "Integración de cuenta TorBox, búsqueda progresiva de fuentes, reconocimiento de audio latino y datos de partidos MLB y NBA." to
             "TorBox account integration, progressive source lookup, Latin American Spanish audio recognition and MLB/NBA matchup data."
     ) else listOf(
+        "RP296: Pantallas renovadas en celulares y tabletas; en la TV no cambia nada en esta versión." to
+            "RP296: Refined phone and tablet screens; nothing changes on TV in this version.",
         "RP295: Prioridad nativa fija, precarga TorBox y RenTV como única alternativa; sincronización de cuenta opcional." to
             "RP295: Fixed native priority, predictive TorBox links, RenTV-only fallback, and optional account sync.",
         "RP294: Canal beta separado con verificación de firma y actualización desde Ajustes." to

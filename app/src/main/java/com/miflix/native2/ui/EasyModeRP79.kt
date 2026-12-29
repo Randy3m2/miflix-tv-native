@@ -36,6 +36,19 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun EasyNavigationRP79(state:AppState,onMoveDown:()->Unit={}) {
     var exit by remember(state.localExtrasScope()) {mutableStateOf(false)}
+    var liteSettings by remember {mutableStateOf(false)}
+    var liteUpdate by remember {mutableStateOf<Boolean?>(null)}
+    if(LiteEdition.enabled) {
+        liteUpdate?.let {beta->AppUpdateDialog(state,beta) {liteUpdate=null}}
+        if(liteSettings) androidx.compose.ui.window.Dialog(onDismissRequest={liteSettings=false}) {
+            Column(Modifier.width(500.dp).background(Color(0xFF141414),RoundedCornerShape(16.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+                Text("Ajustes",color=Color.White,fontSize=28.sp,fontWeight=FontWeight.Bold)
+                FocusButton("Buscar actualizaciones") {liteSettings=false;liteUpdate=false}
+                FocusButton("Actualizar versión beta") {liteSettings=false;liteUpdate=true}
+                FocusButton("Volver") {liteSettings=false}
+            }
+        }
+    }
     var exitReady by remember(state.localExtrasScope()) {mutableStateOf(false)}
     var remaining by remember(state.localExtrasScope()) {mutableIntStateOf(15)}
     LaunchedEffect(exit,state.appForeground) {
@@ -70,6 +83,7 @@ internal fun EasyNavigationRP79(state:AppState,onMoveDown:()->Unit={}) {
         if(LiteEdition.enabled) FocusButton("NBA",primary=state.screen==Screen.LIVE_TV && state.liteSportsLeague=="NBA",horizontalPadding=12.dp) {
             state.liteSportsLeague="NBA";state.easyMlbRP80=true;state.screen=Screen.LIVE_TV
         }
+        if(LiteEdition.enabled) FocusButton("Ajustes",horizontalPadding=12.dp) {liteSettings=true}
     }
     if(exit && !LiteEdition.enabled) androidx.compose.ui.window.Dialog(onDismissRequest={exit=false}) {
         val stay=remember {androidx.compose.ui.focus.FocusRequester()}

@@ -2633,6 +2633,8 @@ class AppState(context: Context) {
         }
 
     var updateInfo by mutableStateOf<UpdateInfo?>(null)
+    var updateIsBeta by mutableStateOf(false)
+        private set
     var updateDownloading by mutableStateOf(false)
     var updateBytes by mutableStateOf(0L)
     var updateTotal by mutableStateOf(0L)
@@ -5173,15 +5175,19 @@ class AppState(context: Context) {
         return true
     }
 
-    suspend fun checkForUpdates() {
+    suspend fun checkForUpdates(beta:Boolean=false) {
         if(updateChecking || updateDownloading) return
         updateChecking=true;updateCheckFailed=false;error=null;updateStatus=""
+        val old=updateInfo.takeIf {updateIsBeta==beta}
+        if(updateIsBeta!=beta) downloadedUpdate=null
+        updateIsBeta=beta
+        updateInfo=null
         try {
-            val found=updates.check(BuildConfig.VERSION_NAME,BuildConfig.VERSION_CODE)
-            if(updateInfo?.sha256!=found.sha256) downloadedUpdate=null
+            val found=updates.check(BuildConfig.VERSION_NAME,BuildConfig.VERSION_CODE,beta)
+            if(old?.sha256!=found.sha256) downloadedUpdate=null
             updateInfo=found
         } catch(e: CancellationException) { throw e } catch(e: Exception) {
-            updateCheckFailed=true
+            updateCheckFailed=true;downloadedUpdate=null
             error=tr("No se pudo consultar la actualización. El servicio puede estar temporalmente no disponible. Reintenta en unos minutos o descarga el APK oficial desde GitHub.","Could not check for updates. The service may be temporarily unavailable. Retry shortly or download the official APK from GitHub.")
             updateStatus=error.orEmpty()
         } finally { updateChecking=false }

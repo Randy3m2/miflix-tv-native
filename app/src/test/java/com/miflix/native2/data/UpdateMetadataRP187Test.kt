@@ -14,6 +14,24 @@ class UpdateMetadataRP187Test {
     private val direct="https://github.com/Randy3m2/miflix-tv-native/releases/download/mobile-latest/update.json"
     private fun release(url:String=direct)="""{"assets":[{"name":"update.json","browser_download_url":"$url"}]}"""
 
+    @Test fun betaFeedsAreSeparateAndRequireTheExactApplicationId()=runBlocking {
+        for((id,family) in listOf("com.miflix.native2" to "native","com.brunio.mobile" to "mobile","com.brunio.lite" to "lite")) {
+            val expected="https://github.com/dioniciogarcia/BruniOTV/releases/download/$family-beta-latest/update.json"
+            val url="https://github.com/dioniciogarcia/BruniOTV/releases/download/$family-beta-v2.0.0-rp294/BruniO.apk"
+            val body=metadata(id,22434).put("downloadUrl",url)
+            val calls=mutableListOf<String>()
+            val repo=UpdateMetadataRP187(id,{calls.add(it);body.toString()},{},beta=true)
+            assertTrue(repo.check(22433).isNewer);assertEquals(listOf(expected),calls)
+            assertFalse(repo.check(22434).isNewer)
+            for(bad in listOf(body.toString().let {JSONObject(it).apply {remove("applicationId")}},
+                JSONObject(body.toString()).put("applicationId","com.other.app"),
+                JSONObject(body.toString()).put("downloadUrl",url.replace("$family-beta-","$family-")),
+                JSONObject(body.toString()).put("downloadUrl",url.replace("dioniciogarcia/BruniOTV","Randy3m2/miflix-tv-native")))) {
+                val rejected=UpdateMetadataRP187(id,{bad.toString()},{},beta=true)
+                try {rejected.check(22433);fail("Beta metadata must match exact channel and package")} catch(_:UpdateCheckUnavailableRP187) {}
+            }
+        }
+    }
     @Test fun directMetadataNeedsNoReleaseApiAndKeepsVerifiedFields()=runBlocking {
         val calls=mutableListOf<String>()
         val repo=UpdateMetadataRP187("com.brunio.mobile",{calls.add(it);metadata().toString()},{})

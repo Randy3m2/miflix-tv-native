@@ -21,8 +21,8 @@ import java.security.MessageDigest
 
 class UpdateRepository {
     @Suppress("UNUSED_PARAMETER")
-    suspend fun check(currentVersion:String,currentCode:Int):UpdateInfo =
-        UpdateMetadataRP187(com.miflix.native2.BuildConfig.APPLICATION_ID,::metadataText).check(currentCode)
+    suspend fun check(currentVersion:String,currentCode:Int,beta:Boolean=false):UpdateInfo =
+        UpdateMetadataRP187(com.miflix.native2.BuildConfig.APPLICATION_ID,::metadataText,beta=beta).check(currentCode)
 
     private suspend fun metadataText(url:String):String = withContext(Dispatchers.IO) {
         currentCoroutineContext().ensureActive()

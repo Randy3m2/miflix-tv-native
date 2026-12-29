@@ -1338,8 +1338,8 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
     if(showHomeVisibility) HomeRowVisibilityRC99(state) {showHomeVisibility=false}
     if(showHomeOrder) HomeOrderDialog(state) {showHomeOrder=false}
     if(showCinemaHub) CinemaHub(state) {showCinemaHub=false}
-    var showUpdates by remember { mutableStateOf(false) }
-    if(showUpdates) AppUpdateDialog(state) { showUpdates=false }
+    var showUpdates by remember { mutableStateOf<Boolean?>(null) }
+    showUpdates?.let {beta->AppUpdateDialog(state,beta) { showUpdates=null }}
     val context = LocalContext.current
     var showUsage by remember { mutableStateOf(false) }
     var usageMs by remember { mutableStateOf(com.miflix.native2.data.AppUsageTracker.totalMs(context)) }
@@ -1723,7 +1723,8 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
 
                 Text("BruniO ${BuildConfig.VERSION_NAME}",color=Muted)
 
-                FocusButton(tr("Buscar actualizaciones","Check for Updates")) { showUpdates=true }
+                FocusButton(tr("Buscar actualizaciones","Check for Updates")) { showUpdates=false }
+                FocusButton(tr("Actualizar versión beta","Update Beta Version")) { showUpdates=true }
 
                         }
                     }

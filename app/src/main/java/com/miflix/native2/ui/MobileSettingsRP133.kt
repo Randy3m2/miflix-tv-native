@@ -47,10 +47,10 @@ internal fun MobileSettingsRP133(state:AppState,remote:()->Unit) {
     var email by remember {mutableStateOf("")}
     var password by remember {mutableStateOf("")}
     var key by remember {mutableStateOf("")}
-    var update by remember {mutableStateOf(false)}
+    var update by remember {mutableStateOf<Boolean?>(null)}
     val list=rememberLazyListState()
     val langs=MobileProfileFormatRP278.languages
-    if(update) MobileUpdateRP133(state) {update=false}
+    update?.let {beta->MobileUpdateRP133(state,beta) {update=null}}
     if(sheet=="home-studio") HomeStudioMobileRP205(state) {sheet=null}
     if(sheet in listOf("interface","audio","secondary","subtitles","size","text")) MobileSheetRP274(when(sheet) {
         "size"->tr("Límite por archivo","File size limit");"text"->tr("Tamaño del texto","Text size");"audio"->tr("Audio principal","Primary audio")
@@ -118,7 +118,7 @@ internal fun MobileSettingsRP133(state:AppState,remote:()->Unit) {
             }
         }}
     if(mobileSplitRP281()) {
-        MobileTabletSettingsRP283(state,signIn,remote,loginForm,{playback {}},{sheet=it}) {update=true;state.launch {state.checkForUpdates()}}
+        MobileTabletSettingsRP283(state,signIn,remote,loginForm,{playback {}},{sheet=it}) {beta->update=beta}
         return
     }
     when(page) {
@@ -171,7 +171,8 @@ internal fun MobileSettingsRP133(state:AppState,remote:()->Unit) {
             item("care") {
                 MobileSettingRP278(tr("Limpiar caché de imágenes","Clear artwork cache"),"trash") {state.launch {state.clearCache()}}
                 MobileSettingRP278(tr("Actualizar canales","Refresh channels"),"live") {state.launch {withContext(Dispatchers.IO) {FinalCatalogRP97.refresh()}}}
-                MobileSettingRP278(tr("Buscar actualizaciones","Check updates"),"refresh") {update=true;state.launch {state.checkForUpdates()}}
+                MobileSettingRP278(tr("Buscar actualizaciones","Check updates"),"refresh") {update=false}
+                MobileSettingRP278(tr("Actualizar versión beta","Update Beta Version"),"refresh") {update=true}
                 MobileNoteRP276("BruniO Mobile · "+BuildConfig.VERSION_NAME,Modifier.padding(horizontal=20.dp,vertical=10.dp))
             }
         }

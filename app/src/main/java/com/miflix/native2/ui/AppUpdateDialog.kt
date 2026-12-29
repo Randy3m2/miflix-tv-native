@@ -31,7 +31,7 @@ import kotlinx.coroutines.withContext
 import java.util.Locale
 
 @Composable
-fun AppUpdateDialog(state:AppState,close:()->Unit) {
+fun AppUpdateDialog(state:AppState,beta:Boolean=false,close:()->Unit) {
     val context=LocalContext.current
     val first=remember {FocusRequester()}
     var diagnostics by remember {mutableStateOf(false)}
@@ -42,9 +42,9 @@ fun AppUpdateDialog(state:AppState,close:()->Unit) {
     LaunchedEffect(Unit) {
         withFrameNanos { }
         runCatching {first.requestFocus()}
-        state.checkForUpdates()
+        state.checkForUpdates(beta)
     }
-    val info=state.updateInfo
+    val info=state.updateInfo.takeIf {state.updateIsBeta==beta}
     val ready=state.downloadedUpdate!=null && info?.isNewer==true && !state.updateDownloading
     val title=when {
         state.updateDownloading ->tr("Preparando tu actualización","Getting your update ready")
@@ -63,8 +63,9 @@ fun AppUpdateDialog(state:AppState,close:()->Unit) {
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
                     Image(painterResource(R.drawable.brunio_icon),"BruniO",Modifier.size(48.dp))
                     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                        Text(tr("Actualizaciones","Updates"),color=Color.White,fontSize=28.sp,fontWeight=FontWeight.Bold)
+                        Text(if(beta) tr("Actualizar versión beta","Update Beta Version") else tr("Actualizaciones","Updates"),color=Color.White,fontSize=28.sp,fontWeight=FontWeight.Bold)
                         Text(tr("Versión instalada · ","Installed version · ")+BuildConfig.VERSION_NAME,color=Muted,fontSize=13.sp)
+                        if(beta) Text(tr("Canal de pruebas · puede contener errores","Beta channel · may contain bugs"),color=Muted,fontSize=13.sp)
                     }
                     FocusButton("×",horizontalPadding=16.dp,onClick=close)
                 }
@@ -97,7 +98,7 @@ fun AppUpdateDialog(state:AppState,close:()->Unit) {
                     item {
                         FlowRow(horizontalArrangement=Arrangement.spacedBy(14.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                             FocusButton(if(state.updateChecking) tr("Comprobando…","Checking…") else tr("Buscar actualización","Check for update"),modifier=Modifier.focusRequester(first)) {
-                                if(!state.updateChecking && !state.updateDownloading) state.launch {state.checkForUpdates()}
+                                if(!state.updateChecking && !state.updateDownloading) state.launch {state.checkForUpdates(beta)}
                             }
                             if(state.updateDownloading) FocusButton(tr("Cancelar descarga","Cancel download"),destructive=true) {state.cancelUpdateDownload()}
                             else if(info?.isNewer==true && !state.updateChecking) {

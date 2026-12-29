@@ -143,9 +143,9 @@ internal fun MobileHeroRP274(state:AppState,hero:MediaSummary?,filter:String,cho
 }
 
 @Composable
-private fun MobilePosterRP274(state:AppState,item:MediaSummary,width:Dp,rank:Int?=null) {
+internal fun MobilePosterRP274(state:AppState,item:MediaSummary,modifier:Modifier,rank:Int?=null,fill:Boolean=false) {
     val shape=RoundedCornerShape(if(rank==null) 10.dp else 12.dp)
-    Box(Modifier.width(width).aspectRatio(2f/3f).clip(shape).background(MobilePanelRP133).semantics(mergeDescendants=true) {if(rank!=null) contentDescription="$rank. ${item.title}"}
+    Box((if(fill) modifier else modifier.aspectRatio(2f/3f)).clip(shape).background(MobilePanelRP133).semantics(mergeDescendants=true) {if(rank!=null) contentDescription="$rank. ${item.title}"}
         .combinedClickable(onClick={state.launch {state.open(item)}},onLongClick={state.titleActions(item,false)})) {
         LoadingArtworkRP58(item.poster,if(rank==null) item.title else null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
         if(item.poster==null) Text(item.title,color=Color.White,fontSize=14.sp,fontWeight=FontWeight.Medium,maxLines=4,overflow=TextOverflow.Ellipsis,modifier=Modifier.align(Alignment.BottomStart).padding(12.dp))
@@ -208,7 +208,7 @@ internal fun MobileShelfRP274(state:AppState,title:String,rows:List<MediaSummary
         LazyRow(state=rail,contentPadding=PaddingValues(horizontal=20.dp),horizontalArrangement=Arrangement.spacedBy(if(continuing || topTen) 12.dp else 10.dp),verticalAlignment=Alignment.CenterVertically) {
             itemsIndexed(visible,key={_,item->item.cloudId}) {index,item->
                 if(continuing) MobileContinueCardRP274(state,item)
-                else MobilePosterRP274(state,item,if(topTen) 164.dp else 140.dp,if(topTen) index+1 else null)
+                else MobilePosterRP274(state,item,Modifier.width(if(topTen) 164.dp else 140.dp),if(topTen) index+1 else null)
             }
             if(loadMore!=null) item(key="load-more") {
                 MobilePillRP274(if(loadingMore) tr("Cargando…","Loading…") else tr("Cargar más","Load more"),icon="plus",primary=false) {if(!loadingMore) loadMore()}

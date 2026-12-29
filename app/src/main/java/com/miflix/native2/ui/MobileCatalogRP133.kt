@@ -178,55 +178,6 @@ internal fun MobileHomeRP133(state:AppState,remote:()->Unit) {
 }
 
 @Composable
-internal fun MobileSearchRP133(state:AppState) {
-    var query by rememberSaveable {mutableStateOf(state.searchQuery)}
-    var items by remember {mutableStateOf<List<MediaSummary>>(emptyList())}
-    var busy by remember {mutableStateOf(false)}
-    var filter by rememberSaveable {mutableStateOf("")}
-    val context=LocalContext.current
-    var history by remember(state.searchHistoryOwner()) {mutableStateOf(state.searchHistory())}
-    LaunchedEffect(query,state.searchHistoryOwner()) {
-        if(query.trim().length>=2) {delay(1200);state.rememberSearch(query.trim());history=state.searchHistory()}
-    }
-    val voice=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {result->
-        result.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let {query=it}
-    }
-    LaunchedEffect(query,state.localExtrasScope(),state.interfaceLanguage) {
-        state.searchQuery=query
-        if(query.trim().length<2) {items=emptyList();busy=false;return@LaunchedEffect}
-        busy=true
-        try {delay(350);items=state.searchFlexible(query.trim())}
-        catch(e:CancellationException) {throw e} catch(e:Exception) {state.error=e.message}
-        finally {busy=false}
-    }
-    Column(Modifier.fillMaxSize().imePadding(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            MobileFieldRP133(query,{query=it},tr("Títulos, actores o directores","Titles, actors or directors"),modifier=Modifier.weight(1f))
-            MobileIconButtonRP133("mic",tr("Buscar con voz","Voice search")) {
-                runCatching {voice.launch(android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE,if(state.interfaceLanguage=="es") "es-US" else "en-US")
-                    .putExtra("android.speech.extra.ENABLE_LANGUAGE_DETECTION",true)
-                    .putExtra("android.speech.extra.LANGUAGE_DETECTION_ALLOWED_LANGUAGES",arrayListOf("es-US","en-US")))}.onFailure {state.error=tr("No hay reconocimiento de voz disponible.","Voice recognition unavailable.")}
-            }
-        }
-        LazyRow(contentPadding=PaddingValues(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            items(listOf("" to tr("Todo","All"),"movie" to tr("Películas","Movies"),"series" to tr("Series","Series"))) {(id,title)->MobileButtonRP133(title,selected=filter==id) {filter=id}}
-        }
-        if(query.isBlank() && history.isNotEmpty()) LazyRow(contentPadding=PaddingValues(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            items(history) {term->MobileButtonRP133(term,"search") {query=term}}
-        }
-        if(busy) Text(tr("Buscando…","Searching…"),color=MobileTintRP133,modifier=Modifier.padding(horizontal=16.dp))
-        val visible=items.filter {filter.isBlank() || it.type==filter}
-        if(query.length<2) Text(tr("Busca en español o inglés. También por actor o director.","Search in Spanish or English, including actors and directors."),color=Muted,modifier=Modifier.padding(20.dp))
-        else if(!busy && visible.isEmpty()) Text(tr("No encontramos resultados.","No results found."),color=Muted,modifier=Modifier.padding(20.dp))
-        LazyVerticalGrid(GridCells.Adaptive(110.dp),Modifier.weight(1f),contentPadding=PaddingValues(16.dp),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-            gridItems(visible,key={it.cloudId}) {MobilePosterRP133(state,it,Modifier.fillMaxWidth())}
-        }
-    }
-}
-
-@Composable
 internal fun MobileCatalogGridRP133(state:AppState,title:String,rows:List<MediaSummary>,more:(()->Unit)?=null) {
     LazyVerticalGrid(GridCells.Adaptive(110.dp),contentPadding=PaddingValues(16.dp),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
         item(span={GridItemSpan(maxLineSpan)}) {Text(title,color=Color.White,fontSize=23.sp,fontWeight=FontWeight.Bold)}

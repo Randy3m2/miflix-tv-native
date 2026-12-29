@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.Font
@@ -105,6 +106,11 @@ private val mobileGlyphsRP274=mapOf(
     "check" to "M5 12.5L9.5 17L19 7.5",
     "trailer" to "M4 5.5H20V18.5H4ZM10.5 9.5L14.5 12L10.5 14.5Z",
     "tune" to "M4 7H13M17 7H20M4 17H7M11 17H20M15 9.5A2.5 2.5 0 1 0 15 4.5A2.5 2.5 0 0 0 15 9.5ZM9 19.5A2.5 2.5 0 1 0 9 14.5A2.5 2.5 0 0 0 9 19.5Z",
+    "mic" to "M12 3.5A2.75 2.75 0 0 1 14.75 6.25V11.25A2.75 2.75 0 0 1 9.25 11.25V6.25A2.75 2.75 0 0 1 12 3.5ZM6 11V11.5A6 6 0 0 0 18 11.5V11M12 17.5V20.5",
+    "clock" to "M20.5 12A8.5 8.5 0 1 1 3.5 12A8.5 8.5 0 0 1 20.5 12ZM12 7V12L15.5 14",
+    "refresh" to "M19.5 10A8 8 0 0 0 5.2 7.5L4 9M4 4.5V9H8.5M4.5 14A8 8 0 0 0 18.8 16.5L20 15M20 19.5V15H15.5",
+    "calendar" to "M4 6H20V20H4ZM4 10.5H20M8.5 3.5V7.5M15.5 3.5V7.5",
+    "trash" to "M4.5 6.5H19.5M9.5 6V4H14.5V6M6.5 6.5L7.5 20H16.5L17.5 6.5M10.5 10.5V16M13.5 10.5V16",
     "download" to "M12 4V15M7 10.5L12 15.5L17 10.5M5 20H19",
     "share" to "M12 15V3.5M8 7.5L12 3.5L16 7.5M7.5 11H5V20.5H19V11H16.5",
     "more" to "M5.5 12H5.51M12 12H12.01M18.5 12H18.51",
@@ -178,21 +184,21 @@ internal fun MobileSheetRP274(title:String,close:()->Unit,content:@Composable Co
 }
 
 @Composable
-internal fun MobileSheetRowRP274(label:String,icon:String?=null,value:String?=null,click:()->Unit) {
+internal fun MobileSheetRowRP274(label:String,icon:String?=null,value:String?=null,indent:Boolean=true,click:()->Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min=54.dp).clickable(role=Role.Button,onClick=click).padding(horizontal=20.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
-        if(icon!=null) MobileGlyphRP274(icon,filled=icon=="play") else Spacer(Modifier.size(22.dp))
+        if(icon!=null) MobileGlyphRP274(icon,filled=icon=="play") else if(indent) Spacer(Modifier.size(22.dp))
         Text(label,color=Color.White,fontSize=16.sp,fontWeight=FontWeight.Medium,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f))
         if(value!=null) Text(value,color=MobileLookRP274.soft,fontSize=14.sp,maxLines=1)
     }
 }
 
 @Composable
-internal fun MobileTopBarRP274(state:AppState,back:(()->Unit)?=null,remote:()->Unit) {
+internal fun MobileTopBarRP274(state:AppState,back:(()->Unit)?=null,title:String?=null,remote:()->Unit) {
     val latestState by rememberUpdatedState(state)
     Row(Modifier.fillMaxWidth().padding(start=if(back==null) 14.dp else 6.dp,end=9.dp,top=6.dp,bottom=if(state.screen==Screen.HOME) 0.dp else 8.dp),verticalAlignment=Alignment.CenterVertically) {
         if(back!=null) MobileGlyphButtonRP274("back",tr("Volver","Back"),click=back)
-        // Holding the logo for 15 seconds is the only way out of Easy mode.
-        Box(Modifier.size(44.dp).pointerInput(state.easyModeRP79) {
+        // Holding the logo for 15 seconds is the only way out of Easy mode, so it stays there beside the title.
+        if(title==null || state.easyModeRP79) Box(Modifier.size(44.dp).pointerInput(state.easyModeRP79) {
             detectTapGestures(onPress={
                 coroutineScope {
                     val timer=launch {delay(15_000);if(latestState.easyModeRP79) latestState.launch {latestState.setEasyModeRP79(false)}}
@@ -203,7 +209,8 @@ internal fun MobileTopBarRP274(state:AppState,back:(()->Unit)?=null,remote:()->U
             Image(painterResource(R.drawable.brunio_icon),if(state.easyModeRP79) tr("Mantén 15 segundos para salir del modo fácil","Hold 15 seconds to exit Easy mode") else "BruniO",
                 Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)))
         }
-        Spacer(Modifier.weight(1f))
+        if(title!=null) Text(title,color=Color.White,fontSize=30.sp,lineHeight=36.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.03).em,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f).padding(horizontal=6.dp).semantics {heading()})
+        else Spacer(Modifier.weight(1f))
         if(!state.kidsMode && !state.easyModeRP79) {
             MobileGlyphButtonRP274("remote",tr("Control remoto TV","TV remote"),click=remote)
             MobileGlyphButtonRP274("bell",tr("Notificaciones","Notifications")) {state.screen=Screen.NOTIFICATIONS}
@@ -221,18 +228,13 @@ internal fun MobileTopBarRP274(state:AppState,back:(()->Unit)?=null,remote:()->U
 }
 
 @Composable
-internal fun MobileLibraryTabsRP274(state:AppState,destination:Screen) {
-    Row(Modifier.fillMaxWidth().padding(horizontal=20.dp).selectableGroup(),horizontalArrangement=Arrangement.spacedBy(24.dp)) {
-        MobileTextTabRP274(tr("Mi lista","My list"),destination==Screen.MY_LIST) {state.screen=Screen.MY_LIST}
-        MobileTextTabRP274(tr("Descargas","Downloads"),destination==Screen.DOWNLOADS) {state.screen=Screen.DOWNLOADS}
-    }
-}
-
-@Composable
 internal fun MobileDockRP274(screens:List<Screen>,active:Screen?,modifier:Modifier=Modifier,select:(Screen)->Unit) {
-    BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal=10.dp),contentAlignment=Alignment.Center) {
-        val narrow=maxWidth<350.dp
+    BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal=4.dp),contentAlignment=Alignment.Center) {
+        val narrow=maxWidth<352.dp
         val shape=RoundedCornerShape(30.dp)
+        // Five tabs share a narrow phone: very large system text would cut the active name.
+        val scale=LocalDensity.current.fontScale
+        val labelSize=if(narrow) 12.5.sp*(1f/scale.coerceAtLeast(1f)) else 14.sp
         Row(Modifier.shadow(18.dp,shape).clip(shape).background(Color(0xFA161619)).border(1.dp,MobileLookRP274.line,shape)
             .height(60.dp).padding(horizontal=6.dp).selectableGroup(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)) {
             screens.forEach {screen->
@@ -247,10 +249,10 @@ internal fun MobileDockRP274(screens:List<Screen>,active:Screen?,modifier:Modifi
                 Row((if(on) Modifier.weight(1f,fill=false) else Modifier).height(48.dp).widthIn(min=if(narrow) 44.dp else 54.dp)
                     .clip(CircleShape).background(if(on) Color.White else Color.Transparent)
                     .selectable(selected=on,role=Role.Tab) {select(screen)}.semantics {contentDescription=title}
-                    .padding(horizontal=if(!on) 0.dp else if(narrow) 11.dp else 17.dp),
-                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp,Alignment.CenterHorizontally)) {
+                    .padding(horizontal=if(!on) 0.dp else if(narrow) 8.dp else 17.dp),
+                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(if(narrow) 6.dp else 9.dp,Alignment.CenterHorizontally)) {
                     MobileGlyphRP274(icon,tint=if(on) Color.Black else Color(0xFFD8D8DE),filled=on && screen in setOf(Screen.HOME,Screen.MY_LIST))
-                    if(on) Text(title,color=Color.Black,fontSize=14.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis,
+                    if(on) Text(title,color=Color.Black,fontSize=labelSize,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis,
                         modifier=Modifier.weight(1f,fill=false).clearAndSetSemantics {})
                 }
             }

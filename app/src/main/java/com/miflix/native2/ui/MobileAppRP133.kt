@@ -17,8 +17,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.Text
-import com.miflix.native2.data.FavoriteSyncRP164
-import com.miflix.native2.data.MyListPageRP261
 
 @Composable
 internal fun MobileAppRP133(state:AppState,destination:Screen) {
@@ -29,9 +27,11 @@ internal fun MobileAppRP133(state:AppState,destination:Screen) {
         state.screen=when(destination) {
             Screen.DETAILS -> state.detailsReturnScreen
             Screen.PLATFORM_DETAIL -> state.platformReturnScreen
+            Screen.GENRE_DETAIL -> genreReturnRP276(state)
             else -> Screen.HOME
         }
     }
+    var collectionsRP276 by rememberSaveable {mutableStateOf(false)}
     val textStyleRP274=LocalTextStyle.current.copy(fontFamily=rememberMobileFontRP274())
     val chromeRP274=destination !in listOf(Screen.PLAYER,Screen.MULTIVIEW)
     // The keyboard needs the room: the floating bar returns when it closes.
@@ -40,23 +40,21 @@ internal fun MobileAppRP133(state:AppState,destination:Screen) {
     Box(Modifier.fillMaxSize().themePageRP186(mobile=true)) {
         if(destination==Screen.HOME) MobileHomeRP133(state) {remoteRP167=true}
         else if(destination==Screen.DETAILS) MobileDetailsRP133(state)
+        else if(destination==Screen.SEARCH) MobileSearchRP133(state) {remoteRP167=true}
+        else if(destination==Screen.MY_LIST || destination==Screen.DOWNLOADS) MobileLibraryRP276(state,destination,collectionsRP276,{collectionsRP276=it}) {remoteRP167=true}
         else Column(Modifier.fillMaxSize().safeDrawingPadding().padding(bottom=if(dockRP274) MobileLookRP274.dockSpace else 0.dp)) {
             if(chromeRP274) {
-                MobileTopBarRP274(state,back=if(destination in primary) null else ({state.screen=if(destination==Screen.PLATFORM_DETAIL) state.platformReturnScreen else Screen.HOME})) {remoteRP167=true}
-                if(!state.kidsMode && destination in listOf(Screen.MY_LIST,Screen.DOWNLOADS)) MobileLibraryTabsRP274(state,destination)
+                MobileTopBarRP274(state,back=if(destination in primary) null else ({state.screen=when(destination) {Screen.PLATFORM_DETAIL->state.platformReturnScreen;Screen.GENRE_DETAIL->genreReturnRP276(state);else->Screen.HOME}})) {remoteRP167=true}
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when(destination) {
                     Screen.CALENDAR->MobileCalendarRP133(state)
-                    Screen.HOME,Screen.DETAILS->Unit // Drawn edge to edge above.
-                    Screen.SEARCH->MobileSearchRP133(state)
+                    Screen.HOME,Screen.DETAILS,Screen.SEARCH,Screen.MY_LIST,Screen.DOWNLOADS->Unit // Drawn edge to edge above.
                     Screen.LIVE_TV,Screen.LIDOM->MobileLiveRP133(state,initial=if(destination==Screen.LIDOM) "LIDOM" else "TV")
                     Screen.FRIENDS,Screen.WATCH_PARTY->MobileFriendsRP133(state)
-                    Screen.DOWNLOADS->MobileDownloadsScreenRP134(state)
                     Screen.SETTINGS->MobileSettingsRP133(state)
                     Screen.PROFILES->MobileProfilesRP133(state)
                     Screen.NOTIFICATIONS->MobileNotificationsRP133(state)
-                    Screen.MY_LIST->MobileMyListRP133(state)
                     Screen.PLATFORM_DETAIL->MobilePlatformRP133(state)
                     Screen.FRANCHISE->MobileFranchiseRP133(state)
                     Screen.GENRE_DETAIL->MobileCatalogGridRP133(state,state.genreTitle,state.genreItems) {state.launch {state.loadMoreGenre()}}
@@ -73,7 +71,7 @@ internal fun MobileAppRP133(state:AppState,destination:Screen) {
             }
         }
         if(dockRP274) {
-            if(destination==Screen.HOME || destination==Screen.DETAILS) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(96.dp).background(Brush.verticalGradient(listOf(Color.Transparent,Color.Black.copy(alpha=.85f)))))
+            if(destination in listOf(Screen.HOME,Screen.DETAILS,Screen.SEARCH,Screen.MY_LIST,Screen.DOWNLOADS)) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(96.dp).background(Brush.verticalGradient(listOf(Color.Transparent,Color.Black.copy(alpha=.85f)))))
             MobileDockRP274(MobileDockPolicyRP274.screens(state.kidsMode,state.easyModeRP79),MobileDockPolicyRP274.active(destination,state.detailsReturnScreen),
                 Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom+WindowInsetsSides.Horizontal)).padding(bottom=10.dp)) {screen->
                 if(screen==Screen.HOME) state.mobileHomeEntryRP162++
@@ -86,33 +84,8 @@ internal fun MobileAppRP133(state:AppState,destination:Screen) {
     }
 }
 
-@Composable
-private fun MobileMyListRP133(state:AppState) {
-    val owner=state.myListKey
-    val context=androidx.compose.ui.platform.LocalContext.current
-    var showCollectionsRP204 by remember {mutableStateOf(false)}
-    if(showCollectionsRP204) MobileCollectionsRP204(state) {showCollectionsRP204=false}
-    val permission=androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {state.configureReleaseAlertsRP164()}
-    var limit by rememberSaveable(owner) {mutableIntStateOf(FavoriteSyncRP164.PAGE)}
-    var retry by remember(owner) {mutableIntStateOf(0)}
-    val ids=state.favorites.filter(FavoriteSyncRP164::valid).distinct()
-    val page=MyListPageRP261.grid(ids,limit)
-    LaunchedEffect(owner,page.ids,retry) {state.loadMyListPage(owner,page.ids)}
-    val cached=state.myListRows(owner).associateBy {it.cloudId}
-    val rows=page.ids.mapNotNull {cached[it]}
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            MobileButtonRP133(tr("Actualizar","Refresh"),"refresh",Modifier.weight(1f)) {state.launch {state.refreshFavoritesRP164();retry++}}
-            MobileButtonRP133("Trakt","list",Modifier.weight(1f)) {state.launch {state.traktImport();state.refreshFavoritesRP164()}}
-            MobileButtonRP133(tr("Colecciones","Collections"),"list",Modifier.weight(1f)) {showCollectionsRP204=true}
-            if(!com.miflix.native2.data.ReleaseAlertsRP164.allowed(context)) MobileButtonRP133(tr("Activar avisos","Enable alerts"),"bell",Modifier.weight(1f)) {if(android.os.Build.VERSION.SDK_INT>=33) permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)}
-        }
-        if(state.favoritesSyncMessageRP164.isNotBlank()) Text(state.favoritesSyncMessageRP164,color=Muted,modifier=Modifier.padding(horizontal=16.dp))
-        if(state.myListMessage.isNotBlank()) Text(state.myListMessage,color=Muted,modifier=Modifier.padding(horizontal=16.dp))
-        Box(Modifier.weight(1f)) {MobileCatalogGridRP133(state,tr("Mi lista","My list"),rows,
-            more=if(page.moreGrid && !state.myListLoading) ({limit+=FavoriteSyncRP164.PAGE}) else null)}
-    }
-}
+/** Genres open from Buscar on phones; the TV catalog pages do not exist here. */
+private fun genreReturnRP276(state:AppState)=state.genreReturnScreen.takeIf {it==Screen.SEARCH} ?: Screen.HOME
 
 @Composable
 private fun MobilePlatformRP133(state:AppState) {

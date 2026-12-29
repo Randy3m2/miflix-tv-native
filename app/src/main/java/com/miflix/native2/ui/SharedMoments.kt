@@ -42,7 +42,7 @@ internal fun MomentComposer(state: AppState,req: PlayerRequest,start: Long?,end:
     PlayerMenuDialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         LazyColumn(Modifier.width(470.dp).heightIn(max=430.dp).background(Panel,RoundedCornerShape(20.dp)).padding(22.dp),
             verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            item {Text(tr("Grabar momento","Mark a moment"),color=Color.White,fontSize=25.sp)}
+            item {Text(tr("Grabar momento","Mark a moment"),color=Color.White,fontSize=25.sp,fontWeight=tvHeadRP287)}
             item {Text(tr("Solo guarda los tiempos; no graba ni sube video.","Saves timestamps only; no video recording or upload."),color=Muted)}
             item {Text("${tr("Inicio","Start")}: ${start?.let(::momentTime) ?: "—"}   ${tr("Final","End")}: ${end?.let(::momentTime) ?: "—"}",color=Color.White)}
             item {FocusButton(tr("Marcar inicio aquí","Mark start here")) {onStart(position().coerceAtLeast(0));close()}}
@@ -107,7 +107,7 @@ internal fun SharedMomentsContentRP23(state: AppState,close: () -> Unit,modifier
                     Row(horizontalArrangement=Arrangement.spacedBy(16.dp),verticalAlignment=Alignment.CenterVertically) {
                         Box(Modifier.size(76.dp,112.dp).clip(RoundedCornerShape(12.dp)).background(Accent.copy(alpha=.12f)),contentAlignment=Alignment.Center) {
                             if(known?.poster!=null) AsyncImage(known.poster,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
-                            else Text("▶",color=Accent,fontSize=30.sp)
+                            else Text("▶",color=Accent,fontSize=30.sp,fontWeight=tvHeadRP287)
                         }
                         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                             Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -144,13 +144,13 @@ private fun MomentFriendCard(friend: SocialPerson,enabled: Boolean,onClick: () -
     Row(Modifier.fillMaxWidth().onFocusChanged {focused=it.isFocused}
         .tvClick(activate).clickable(onClick=activate)
         .background(GlassActionBrushRP108(focused),RoundedCornerShape(18.dp))
-        .border(if(focused) 2.dp else 1.dp,if(focused) Accent else PanelBorder,RoundedCornerShape(18.dp))
+        .border(if(focused) 2.dp else 1.dp,if(focused) TvInkRP287 else PanelBorder,RoundedCornerShape(18.dp))
         .padding(14.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
         ProfileAvatar(Profile(friend.id,friend.nickname,friend.avatar),Modifier.size(48.dp).clip(CircleShape))
         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
             Text(friend.nickname,color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Bold,maxLines=1)
             Text(tr("Compartir momento","Share moment"),color=Muted,fontSize=13.sp)
         }
-        Text("›",color=if(focused) Accent else Muted,fontSize=28.sp)
+        Text("›",color=if(focused) TvInkRP287 else Muted,fontSize=28.sp,fontWeight=tvHeadRP287)
     }
 }

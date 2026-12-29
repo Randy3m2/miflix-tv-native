@@ -95,7 +95,7 @@ internal fun ScenePreviewRP151(source:StreamChoice,position:Long,modifier:Modifi
             after=withTimeoutOrNull(2500) {SceneFramesRP151.frame(source,key+5_000)}
         }
     }
-    Column(modifier.width(280.dp).background(Color(0xF50B0D13),RoundedCornerShape(16.dp)).padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+    Column(modifier.width(280.dp).background(tvSurfaceRP287(Color(0xF50B0D13)),RoundedCornerShape(16.dp)).padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
             before?.let {Image(it.asImageBitmap(),null,Modifier.width(42.dp).height(52.dp),contentScale=androidx.compose.ui.layout.ContentScale.Crop)}
             Box(Modifier.weight(1f).height(108.dp).background(Color.Black,RoundedCornerShape(8.dp)),contentAlignment=androidx.compose.ui.Alignment.Center) {

@@ -45,7 +45,7 @@ internal fun LidomYoutubeQRSheetRP61(state:AppState,repo:LidomRepository,team:Li
     PlayerMenuDialog(onDismissRequest=close,fullScreen=true) {
         BoxWithConstraints(Modifier.fillMaxSize().consumeOpeningPress()) {
             Column(Modifier.align(Alignment.CenterEnd).fillMaxWidth(if(maxWidth<700.dp) .82f else .49f).fillMaxHeight(.94f)
-                .background(Color(0xFC101010),RoundedCornerShape(18.dp)).padding(22.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                .background(tvSurfaceRP287(Color(0xFC101010)),RoundedCornerShape(18.dp)).padding(22.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 LidomYoutubePairingRP61(state,repo,team,saved,Modifier.weight(1f))
                 FocusButton(tr("Volver a fuentes","Back to sources")) {close()}
             }
@@ -107,7 +107,7 @@ private fun LidomYoutubePairingRP61(state:AppState,repo:LidomRepository,team:Lid
         onDispose {alive.set(false);server?.close()}
     }
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)) {
-        Text(team.short+" · "+tr("Agregar fuente","Add source"),color=Color.White,fontSize=22.sp)
+        Text(team.short+" · "+tr("Agregar fuente","Add source"),color=Color.White,fontSize=22.sp,fontWeight=tvHeadRP287)
         Text(tr("Escanea el QR y pega YouTube, HLS (.m3u8) o DASH (.mpd). Agrega varias fuentes y reutilízalas en pantalla completa o Pantalla dividida.","Scan the QR and paste YouTube, HLS (.m3u8) or DASH (.mpd). Add several sources and reuse them in full screen or SplitScreen."),color=Muted,fontSize=13.sp)
         receiver?.let {server ->
             if(now<server.until) {QrCode(server.url,180.dp);Text(tr("QR válido por ","QR valid for ")+((server.until-now)/1000).coerceAtLeast(0)+"s",color=Muted,fontSize=12.sp)}

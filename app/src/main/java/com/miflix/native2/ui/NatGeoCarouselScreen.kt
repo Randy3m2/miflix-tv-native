@@ -68,7 +68,7 @@ internal fun NatGeoCarouselScreen(state: AppState,onBack: () -> Unit) {
                 CompositionLocalProvider(LocalBringIntoViewSpec provides homeVerticalFocusSpec()) {
                     LazyColumn(
                         modifier=Modifier.fillMaxSize(),
-                        contentPadding=PaddingValues(horizontal=34.dp,vertical=20.dp),
+                        contentPadding=PaddingValues(horizontal=tvMarginRP286(34.dp),vertical=20.dp),
                         verticalArrangement=Arrangement.spacedBy(20.dp)
                     ) {
                         item(key="natgeo-heading") {
@@ -111,6 +111,7 @@ internal fun NatGeoCarouselScreen(state: AppState,onBack: () -> Unit) {
 
 @Composable
 internal fun BruniOCategoryTile(label: String,selected: Boolean,modifier: Modifier=Modifier,onSelect: () -> Unit) {
+    if(TvSkinRP287.on) {TvTextTabRP287(label,selected,modifier,onClick=onSelect);return}
     var focused by remember { mutableStateOf(false) }
     val shape=RoundedCornerShape(14.dp)
     val fill=when {
@@ -194,17 +195,19 @@ internal fun ContentCarouselRow(
     val localFocus = remember(shelfId) { FocusRequester() }
     val tileFocus = entryFocus ?: localFocus
     val compact=state.compactCardsRP264 && !state.kidsMode && !state.easyModeRP79
+    val cinema=(LocalTvCinemaRP286.current || TvSkinRP287.on) && !compact
+    val resumeStrip=cinema && resumeOrder!=null
     // A keyed LazyRow otherwise follows the previous first visible poster when a card is
     // removed. That poster may now be the featured card itself, even after a same-size refill.
     val posterScroll = remember(resumeOrder) {LazyListState(index+1)}
 
     // A page can replace the trailing spacer without changing the selected index.
     LaunchedEffect(shelfId,rowTitles.size,loadMore!=null,compact,posterScroll) {
-        if(compact) return@LaunchedEffect
+        if(compact || resumeStrip) return@LaunchedEffect
         posterScroll.scrollToItem(index+1)
     }
     LaunchedEffect(index,compact,posterScroll) {
-        if(compact) return@LaunchedEffect
+        if(compact || resumeStrip) return@LaunchedEffect
         if(titles.isNotEmpty() && (posterScroll.firstVisibleItemIndex != index+1 || posterScroll.firstVisibleItemScrollOffset != 0)) {
             posterScroll.animateScrollToItem(index+1)
         }
@@ -280,9 +283,15 @@ internal fun ContentCarouselRow(
                     .then(if(defaultHold==null || selected==null) Modifier.tvClick(open) else Modifier.tvPlaybackClick(open,{defaultHold(selected)})).clickable(onClick=open)
                     .semantics { contentDescription=selected?.title ?: loadLabel }
         Column(Modifier.fillMaxWidth().align(Alignment.CenterStart),verticalArrangement=Arrangement.spacedBy(if(compact) 5.dp else 10.dp)) {
-            if(eyebrow!=null) Text(eyebrow,color=Accent,fontSize=11.sp,fontWeight=FontWeight.Bold)
+            if(eyebrow!=null && !cinema) Text(eyebrow,color=Accent,fontSize=11.sp,fontWeight=FontWeight.Bold)
             if(title.isNotBlank()) Text(title,color=Color.White,fontSize=if(compact) 18.sp else 22.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
-            if(compact) {
+            if(cinema) {
+                val video=preview?.takeIf {canPreview && it.first==selected?.cloudId}?.second
+                if(resumeStrip) TvResumeRailRP286(controller,rowTitles,index,focused,railWidth,loadMore!=null || waiting,loadLabel,resumeOrder,
+                    {state.progress[it.cloudId]},video) {preview=null}
+                else TvOpenRailRP286(controller,rowTitles,index,focused,railWidth,loadMore!=null || waiting,loadLabel,posterScroll,
+                    progressFor,rankFor,tags.orEmpty().replace("  •  ","  ·  "),badge,video) {preview=null}
+            } else if(compact) {
                 val columns=compactColumnsRP264(railWidth.value)
                 val cell=(railWidth-8.dp*(columns-1))/columns
                 val slot=compactStartRP264(index,columns,rowTitles.size,loadMore!=null || waiting)

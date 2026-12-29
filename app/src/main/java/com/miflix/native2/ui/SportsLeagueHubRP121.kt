@@ -55,7 +55,8 @@ internal fun SportsLeagueHubRP121(state:AppState,league:String,modifier:Modifier
     if(subscriptions) CalendarSubscriptionsRP120(state,initialLeagueRP121=league) {subscriptions=false}
     Column(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically) {
-            listOf("games" to tr("Juegos","Games"),"table" to tr("Posiciones","Table"),"stats" to tr("Estadísticas","Stats"),"players" to tr(if(league=="F1") "Pilotos" else "Jugadores",if(league=="F1") "Drivers" else "Players")).forEach {(key,label) ->
+            if(TvSkinRP287.on) TvTabStripRP287(listOf("games" to tr("Juegos","Games"),"table" to tr("Posiciones","Table"),"stats" to tr("Estadísticas","Stats"),"players" to tr(if(league=="F1") "Pilotos" else "Jugadores",if(league=="F1") "Drivers" else "Players")),tab) {tab=it}
+            else listOf("games" to tr("Juegos","Games"),"table" to tr("Posiciones","Table"),"stats" to tr("Estadísticas","Stats"),"players" to tr(if(league=="F1") "Pilotos" else "Jugadores",if(league=="F1") "Drivers" else "Players")).forEach {(key,label) ->
                 FocusButton(label,primary=tab==key) {tab=key}
             }
             Spacer(Modifier.weight(1f))

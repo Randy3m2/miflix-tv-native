@@ -11,7 +11,7 @@ private var glassPaletteRP108=Array(8) {index ->
 }
 /** Reused gradients only: no backdrop blur, network requests or repeated shader allocation. */
 internal fun GlassActionBrushRP108(focused:Boolean,selected:Boolean=false,destructive:Boolean=false):Brush {
-    val color=FocusTheme.argb
+    val color=if(TvSkinRP287.standard) 0xFFFFFFFF.toInt() else FocusTheme.argb
     if(paletteColorRP164!=color) {
         paletteColorRP164=color
         glassPaletteRP108=Array(8) {index->

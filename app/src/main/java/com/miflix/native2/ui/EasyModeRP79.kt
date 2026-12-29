@@ -75,11 +75,11 @@ internal fun EasyNavigationRP79(state:AppState,onMoveDown:()->Unit={}) {
         val stay=remember {androidx.compose.ui.focus.FocusRequester()}
         LaunchedEffect(Unit) {withFrameNanos {};runCatching {stay.requestFocus()}}
         Column(Modifier.width(500.dp).background(Color(0xFF141414),RoundedCornerShape(22.dp)).padding(28.dp),verticalArrangement=Arrangement.spacedBy(20.dp)) {
-            Text(tr("¿Salir del modo fácil?","Exit Easy mode?"),color=Color.White,fontSize=28.sp)
+            Text(tr("¿Salir del modo fácil?","Exit Easy mode?"),color=Color.White,fontSize=28.sp,fontWeight=tvHeadRP287)
             Text(tr("Volverás a las opciones completas de este perfil.","The full options for this profile will return."),color=Muted,fontSize=19.sp)
             FocusButton(tr("Seguir en modo fácil","Stay in Easy mode"),Modifier.focusRequester(stay)) {exit=false}
             if(exitReady) FocusButton(tr("Desactivar modo fácil","Turn off Easy mode")) {exit=false;state.launch {state.setEasyModeRP79(false)}}
-            else Text(tr("Podrás salir en ","You can exit in ")+"$remaining s",color=Color.White,fontSize=23.sp)
+            else Text(tr("Podrás salir en ","You can exit in ")+"$remaining s",color=Color.White,fontSize=23.sp,fontWeight=tvHeadRP287)
         }
     }
 }
@@ -146,10 +146,10 @@ private fun EasyHomeRP79(state:AppState,owner:String) {
                 EasyShelfRP79(tr(row.spanish,row.english),titles,pager,row.id) {item ->state.launch {state.open(item)}}
             }
         }
-        if(loading || state.easyRowsLoadingRP80) item(key="easy-loading") {Text(tr("Preparando más opciones para ti…","Preparing more choices for you…"),color=Muted,fontSize=22.sp)}
+        if(loading || state.easyRowsLoadingRP80) item(key="easy-loading") {Text(tr("Preparando más opciones para ti…","Preparing more choices for you…"),color=Muted,fontSize=22.sp,fontWeight=tvHeadRP287)}
         if(state.easyRowsMatchRP80 && !state.easyRowsLoadingRP80 && state.easyRowsMessageRP80.isNotBlank()) item(key="easy-retry-rows") {
             Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                if(!LiteEdition.enabled) Text(state.easyRowsMessageRP80,color=Muted,fontSize=20.sp)
+                if(!LiteEdition.enabled) Text(state.easyRowsMessageRP80,color=Muted,fontSize=20.sp,fontWeight=tvHeadRP287)
                 FocusButton(tr("Cargar las filas pendientes","Load remaining rows")) {state.launch {state.loadEasyRowsRP80(retry=true)}}
             }
         }
@@ -177,10 +177,10 @@ private fun EasyShelfRP79(title:String,rows:List<MediaSummary>,pager:TvPagingRP2
 private fun EasyCardRP79(item:MediaSummary,modifier:Modifier=Modifier,onOpen:()->Unit) {
     var focused by remember(item.cloudId) {mutableStateOf(false)}
     Column(modifier.clip(RoundedCornerShape(16.dp)).background(GlassActionBrushRP108(focused))
-        .border(if(focused) 3.dp else 1.dp,if(focused) Accent else Color(0xFF333333),RoundedCornerShape(16.dp))
+        .border(if(focused) 3.dp else 1.dp,if(focused) TvInkRP287 else Color(0xFF333333),RoundedCornerShape(16.dp))
         .onFocusChanged {focused=it.isFocused}.tvClick(onOpen).clickable(onClick=onOpen)) {
         AsyncImage(item.poster,null,Modifier.fillMaxWidth().height(220.dp).background(Color(0xFF222222)),contentScale=ContentScale.Crop)
-        Text(item.title,color=if(focused) Color.White else Color.White,fontSize=20.sp,lineHeight=26.sp,maxLines=2,
+        Text(item.title,color=if(focused) Color.White else Color.White,fontSize=20.sp,fontWeight=tvHeadRP287,lineHeight=26.sp,maxLines=2,
             overflow=TextOverflow.Ellipsis,modifier=Modifier.fillMaxWidth().heightIn(min=68.dp).padding(10.dp))
     }
 }
@@ -196,8 +196,8 @@ private fun EasyListRP79(state:AppState,owner:String) {
     Column(Modifier.fillMaxSize().padding(30.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
         Text(tr("Mi lista","My List"),color=Color.White,fontSize=30.sp,fontWeight=FontWeight.Bold)
         EasyGridRP79(ids.take(limit).mapNotNull {cached[it]},Modifier.weight(1f)) {item ->state.launch {state.open(item)}}
-        if(state.myListLoading) Text(tr("Cargando…","Loading…"),color=Muted,fontSize=22.sp)
-        else if(ids.isEmpty()) Text(tr("Aquí aparecerán tus películas y series guardadas.","Your saved movies and series will appear here."),color=Muted,fontSize=22.sp)
+        if(state.myListLoading) Text(tr("Cargando…","Loading…"),color=Muted,fontSize=22.sp,fontWeight=tvHeadRP287)
+        else if(ids.isEmpty()) Text(tr("Aquí aparecerán tus películas y series guardadas.","Your saved movies and series will appear here."),color=Muted,fontSize=22.sp,fontWeight=tvHeadRP287)
         if(ids.size>limit) FocusButton(tr("Ver más","Show more")) {limit+=15}
     }
 }
@@ -247,12 +247,12 @@ private fun EasyDetailsRP79(state:AppState) {
                     Text(summary.title,color=Color.White,fontSize=28.sp,lineHeight=34.sp,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
                     val metadata=listOfNotNull(summary.year.takeIf {it.isNotBlank()},details?.runtimeText?.takeIf {it.isNotBlank()}).joinToString(" · ")
                     if(metadata.isNotBlank()) Text(metadata,color=Muted,fontSize=19.sp,lineHeight=24.sp)
-                    Text(synopsis,color=Color(0xFFE4E4E4),fontSize=21.sp,lineHeight=27.sp,maxLines=2,overflow=TextOverflow.Ellipsis,
+                    Text(synopsis,color=Color(0xFFE4E4E4),fontSize=21.sp,fontWeight=tvHeadRP287,lineHeight=27.sp,maxLines=2,overflow=TextOverflow.Ellipsis,
                         onTextLayout={synopsisOverflow=it.hasVisualOverflow})
                     if(synopsisOverflow) FocusButton(tr("Leer sinopsis completa","Read full synopsis"),onFocused={if(it) showHeader()}) {synopsisOpen=true}
                     if(details==null) {
                         if(LiteEdition.enabled) FocusButton("Cargar",Modifier.focusRequester(playFocus)) {state.launch {state.open(item)}}
-                        else Text(tr("Cargando…","Loading…"),color=Muted,fontSize=22.sp)
+                        else Text(tr("Cargando…","Loading…"),color=Muted,fontSize=22.sp,fontWeight=tvHeadRP287)
                     }
                     else Row(horizontalArrangement=Arrangement.spacedBy(14.dp)) {
                         if(!state.selectedUpcoming) FocusButton(tr("Reproducir","Play"),Modifier.focusRequester(playFocus),onFocused={if(it) showHeader()}) {state.launch {state.easyResumeRP79(item)}}
@@ -270,7 +270,7 @@ private fun EasyDetailsRP79(state:AppState) {
             item(key="easy-seasons") {
                 Row(horizontalArrangement=Arrangement.spacedBy(18.dp),verticalAlignment=Alignment.CenterVertically) {
                     if(state.currentSeason>1) FocusButton("‹") {state.launch {state.loadSeason(state.currentSeason-1)}}
-                    Text(if(com.miflix.native2.data.AbsoluteEpisodeRP102.enabled(item.id)) tr("Serie completa","Complete series") else tr("Temporada ","Season ")+state.currentSeason,color=Color.White,fontSize=26.sp)
+                    Text(if(com.miflix.native2.data.AbsoluteEpisodeRP102.enabled(item.id)) tr("Serie completa","Complete series") else tr("Temporada ","Season ")+state.currentSeason,color=Color.White,fontSize=26.sp,fontWeight=tvHeadRP287)
                     if(state.currentSeason<details.seasonCount) FocusButton("›") {state.launch {state.loadSeason(state.currentSeason+1)}}
                 }
             }

@@ -39,7 +39,7 @@ private fun LocalPanelRC100(title:String,close:()->Unit,content:@Composable Colu
         val first=remember {FocusRequester()}
         LaunchedEffect(Unit) {withFrameNanos {};runCatching {first.requestFocus()}}
         Column(Modifier.width(560.dp).heightIn(max=520.dp).background(Panel,RoundedCornerShape(24.dp)).padding(22.dp).verticalScroll(rememberScrollState()).focusGroup(),verticalArrangement=Arrangement.spacedBy(16.dp)) {
-            Text(title,color=Color.White,fontSize=24.sp)
+            Text(title,color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287)
             FocusButton(tr("Cerrar","Close"),modifier=Modifier.focusRequester(first)) {close()}
             content()
         }

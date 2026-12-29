@@ -35,7 +35,7 @@ fun RecommendTitleDialog(state: AppState, item: MediaSummary, close: () -> Unit)
     LaunchedEffect(sent) { withFrameNanos { }; first.requestFocus() }
     PlayerMenuDialog(onDismissRequest={ if(!busy) close() }) {
         Column(Modifier.width(510.dp).background(Panel,RoundedCornerShape(22.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
-            Text(item.title,color=Color.White,fontSize=24.sp)
+            Text(item.title,color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287)
             Text(if(sent) tr("Recomendación guardada. Tus amigos ya pueden verla.","Recommendation saved. Your friends can now see it.")
                 else tr("Se agregará a tus recomendaciones, visibles para todos tus amigos aceptados.","Add this title to your recommendations, visible to all your accepted friends."),color=Muted)
             if(message.isNotBlank()) Text(noticeRP264(message),color=Color.White)
@@ -73,7 +73,7 @@ fun FriendRecommendationsDialog(state: AppState, owner: String?=null, ownerName:
     val visible=rows.filter { if(owner!=null) it.owner==owner else !mine || it.owner==account }
     PlayerMenuDialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Column(Modifier.fillMaxWidth(.9f).widthIn(max=850.dp).heightIn(max=540.dp).background(Panel,RoundedCornerShape(22.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
-            Text(if(ownerName!=null) tr("Recomendaciones de ","Recommendations by ")+ownerName else tr("Recomendaciones de amigos","Friends' recommendations"),color=Color.White,fontSize=25.sp)
+            Text(if(ownerName!=null) tr("Recomendaciones de ","Recommendations by ")+ownerName else tr("Recomendaciones de amigos","Friends' recommendations"),color=Color.White,fontSize=25.sp,fontWeight=tvHeadRP287)
             Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                 FocusButton(if(busy) tr("Cargando…","Loading…") else tr("Actualizar","Refresh"),modifier=Modifier.focusRequester(first)) { scope.launch { refresh() } }
                 if(owner==null) FocusButton(if(mine) tr("Ver todas","Show all") else tr("Mis recomendaciones","My recommendations")) { mine=!mine }
@@ -86,7 +86,7 @@ fun FriendRecommendationsDialog(state: AppState, owner: String?=null, ownerName:
                     Row(Modifier.fillMaxWidth().background(Color(0xFF303030),RoundedCornerShape(16.dp)).padding(16.dp),horizontalArrangement=Arrangement.spacedBy(18.dp)) {
                         AsyncImage(row.poster,null,Modifier.size(76.dp,114.dp),contentScale=ContentScale.Fit)
                         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                            Text(row.title,color=Color.White,fontSize=20.sp,maxLines=2)
+                            Text(row.title,color=Color.White,fontSize=20.sp,fontWeight=tvHeadRP287,maxLines=2)
                             Text(if(row.owner==account) tr("Recomendado por ti","Recommended by you") else tr("Recomendado por @","Recommended by @")+row.nickname,color=Muted)
                             Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                                 FocusButton(tr("Ver contenido","View title")) { if(!busy) {

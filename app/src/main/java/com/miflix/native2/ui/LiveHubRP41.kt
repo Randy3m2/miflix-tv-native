@@ -79,8 +79,21 @@ internal fun LiveHubRP41(state:AppState) {
         }
     }
     fun back() {changeSectionRP46(if(section=="nauta-source") "others" else "hub")}
-    BackHandler {if(section!="hub") back() else state.screen=Screen.HOME}
-    Column(Modifier.fillMaxSize().themePageRP186(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+    val tv=TvSkinRP287.on && !state.easyModeRP79
+    val shown=if(section in listOf("hub","football","soccer")) (if(section=="hub") "tv" else "others") else section
+    var resumes by remember(owner) {mutableIntStateOf(0)}
+    BackHandler {if(tv) {if(shown=="tv") state.screen=Screen.HOME else changeSectionRP46(if(section=="nauta-source") "others" else "hub")} else if(section!="hub") back() else state.screen=Screen.HOME}
+    if(tv) TvLivePageRP287(state,shown,contentFocusRP44,::changeSectionRP46,onResume={state.liveAutoEntryRP83=true;resumes++},onSettings={otherSettingsRP188=true},back=::back) {area->
+        if(shown=="tv" && state.assistantLiveEntryRP158=="favorites") Box(area) {LiveChannelBrowserRP34(state,"nauta",select={state.openLivePlayer(it)},close={state.assistantLiveEntryRP158=null;changeSectionRP46("hub")},embeddedRP79=true)}
+        else if(shown=="tv") key(owner,resumes) {LiveAutoStartRP83(state) {UnifiedLiveTVRP32(state,area)}}
+        else if(shown=="nauta-source") NautaSourceScreenRP71(state,area)
+        else if(shown in listOf("basketball","baseball","f1","lidom")) key(shown,revision) {
+            SportsLeagueHubRP121(state,when(shown) {"basketball"->"NBA";"baseball"->"MLB";"f1"->"F1";else->"LIDOM"},area) {_ ->
+                if(shown=="lidom") LidomGamesRP121(state,Modifier.fillMaxSize()) else HubSportsRP41(state,shown,Modifier.fillMaxSize(),dayRP121=null) {changeSectionRP46("nauta-source")}
+            }
+        }
+        else key(shown,revision) {HubSportsRP41(state,shown,area) {changeSectionRP46("nauta-source")}}
+    } else Column(Modifier.fillMaxSize().themePageRP186(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Sidebar(Screen.LIVE_TV,state.activeProfile.name,{state.screen=it},state.unreadNoticeCount,state.activeProfile,
             onMoveDown={runCatching {contentFocusRP44.requestFocus()};Unit},onEditPicture={state.profilePhotoEditor=state.activeProfile},kids=state.kidsMode)
         Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal=20.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -144,7 +157,7 @@ internal fun LiveHubRP41(state:AppState) {
         var manifest by remember {mutableStateOf(state.calendarLiveManifest("sports"))}
         PlayerMenuDialog(onDismissRequest={configuring=false}) {
             Column(Modifier.widthIn(max=600.dp).background(Panel,RoundedCornerShape(18.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                Text(tr("Fuente de deportes","Sports source"),color=Color.White,fontSize=22.sp)
+                Text(tr("Fuente de deportes","Sports source"),color=Color.White,fontSize=22.sp,fontWeight=tvHeadRP287)
                 NativeTextField(manifest,{manifest=it},"https://…/manifest.json",modifier=Modifier.fillMaxWidth())
                 FocusButton(tr("Escanear QR desde el celular","Scan QR from phone")) {sportsQrRP71=true}
                 FocusButton(tr("Guardar","Save")) {
@@ -165,7 +178,7 @@ private fun HubTileRP41(board:ImageBitmap,index:Int,label:String,modifier:Modifi
     val scale by animateFloatAsState(if(focused) 1.015f else 1f,label="Live tile focus")
     val xs=listOf(40,534,1029);val ys=listOf(24,355,672)
     Box(modifier.graphicsLayer {scaleX=scale;scaleY=scale;shadowElevation=if(focused) 10.dp.toPx() else 0f;shape=RoundedCornerShape(13.dp)}
-        .clip(RoundedCornerShape(13.dp)).border(if(focused) 2.dp else 1.dp,if(focused) Accent else Color(0xFF263245),RoundedCornerShape(13.dp))
+        .clip(RoundedCornerShape(13.dp)).border(if(focused) 2.dp else 1.dp,if(focused) TvInkRP287 else Color(0xFF263245),RoundedCornerShape(13.dp))
         .semantics {contentDescription=label}.onFocusChanged {focused=it.isFocused}.tvClick(click).clickable(onClick=click)) {
         Canvas(Modifier.fillMaxSize()) {
             val sourceY=ys[index/3]+if(index/3==2) 0 else 8
@@ -393,10 +406,11 @@ private fun HubSportsRP41(state:AppState,section:String,modifier:Modifier,dayRP1
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun HubEventCardRP41(title:String,poster:String?,subtitle:String,onHoldRP48:(()->Unit)?=null,logoRP50:Boolean=false,sportLogoRP138:String="",cardHeightRP188:androidx.compose.ui.unit.Dp=194.dp,stableGridFocus: Boolean=false,matchup:SportsMatchup?=null,click:()->Unit) {
+    if(TvSkinRP287.on) {TvEventCardRP287(title,poster,subtitle,logoRP50,sportLogoRP138,cardHeightRP188,onHoldRP48 ?: click,click,matchup);return}
     var logoFailedRP50 by remember(poster) {mutableStateOf(false)}
     var focused by remember(title) {mutableStateOf(false)}
     val focusScaleRP193 by animateFloatAsState(if(focused && !stableGridFocus) 1.014f else 1f,tween(115),label="liveCardScaleRP193")
-    val focusStrokeRP193 by animateColorAsState(if(focused) Accent else PanelBorder,tween(115),label="liveCardBorderRP193")
+    val focusStrokeRP193 by animateColorAsState(if(focused) TvInkRP287 else PanelBorder,tween(115),label="liveCardBorderRP193")
     // The channel grid already scrolls focused items into view through Compose.
     val scrollOnFocus=if(stableGridFocus) Modifier else {
         val bring=remember {BringIntoViewRequester()}
@@ -436,6 +450,7 @@ private fun HubLidomRP41(state:AppState,modifier:Modifier) {
         try {games=repo.games(date)} catch(e:CancellationException) {throw e} catch(_:Exception) {games=emptyList();message=tr("No se pudo cargar el calendario.","Could not load schedule.")}
         finally {loading=false}
     }
+    val scoresRP287=if(TvSkinRP287.on) rememberLidomScoresRP277(date) else emptyList()
     Column(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
             FocusButton("‹",horizontalPadding=16.dp) {date=moveLidomDayRP42(date,-1)}
@@ -450,9 +465,10 @@ private fun HubLidomRP41(state:AppState,modifier:Modifier) {
             items(games,key={"game:${it.id}"}) {game ->
                 var focused by remember {mutableStateOf(false)}
                 val choose={team=game.home;state.lidomTeamId=game.home.id}
+                if(TvSkinRP287.on) TvGameCardRP287(MobileTabletGamesRP282.fromSchedule(listOf(game),scoresRP287).first(),Modifier.fillMaxWidth(),choose) else
                 Column(Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(14.dp))
                     .background(Brush.verticalGradient(listOf(Color(0xFF202020),Color(0xFF0D0D0D))))
-                    .border(if(focused) 2.dp else 1.dp,if(focused) Accent else PanelBorder,RoundedCornerShape(14.dp))
+                    .border(if(focused) 2.dp else 1.dp,if(focused) TvInkRP287 else PanelBorder,RoundedCornerShape(14.dp))
                     .onFocusChanged {focused=it.isFocused}.tvClick(choose).clickable(onClick=choose).padding(14.dp),
                     horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
@@ -471,9 +487,10 @@ private fun HubLidomRP41(state:AppState,modifier:Modifier) {
             items(repo.teams,key={"team:${it.id}"}) {club ->
                 var focused by remember {mutableStateOf(false)}
                 val choose={team=club;state.lidomTeamId=club.id}
+                if(TvSkinRP287.on) TvRowRP287(club.short,Modifier.background(Color.White.copy(alpha=.06f),RoundedCornerShape(16.dp)),detail=tr("Ver canales","View channels"),radius=16.dp,lead={_,_->MobileTeamLogoRP277(club.logo,club.name,48.dp)},end={ink,_->TvArrowRP287(ink)},onClick=choose) else
                 Row(Modifier.fillMaxWidth().height(100.dp).clip(RoundedCornerShape(14.dp))
                     .background(GlassActionBrushRP108(focused))
-                    .border(if(focused) 2.dp else 1.dp,if(focused) Accent else PanelBorder,RoundedCornerShape(14.dp))
+                    .border(if(focused) 2.dp else 1.dp,if(focused) TvInkRP287 else PanelBorder,RoundedCornerShape(14.dp))
                     .onFocusChanged {focused=it.isFocused}.tvClick(choose).clickable(onClick=choose).padding(14.dp),
                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
                     val logo=context.resources.getIdentifier(club.logo,"drawable",context.packageName)
@@ -489,6 +506,7 @@ private fun HubLidomRP41(state:AppState,modifier:Modifier) {
 
 @Composable
 internal fun HubCategoryChipRP42(label:String,selected:Boolean,click:()->Unit) {
+    if(TvSkinRP287.on) {TvTextTabRP287(label,selected,onClick=click);return}
     var focused by remember {mutableStateOf(false)}
     val active=actionFocusVisibleRP64(focused)
     val tone by animateColorAsState(if(active) Color(0xFFF5F5F5) else Color.Transparent,tween(120),label="hubChipFillRP198")

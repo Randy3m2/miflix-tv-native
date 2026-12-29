@@ -72,7 +72,7 @@ private fun JourneyCard(state:AppState,row:JourneyEntry,rank:Int,status:String,o
     Row(Modifier.fillMaxWidth().background(Color(0xff211e2a),RoundedCornerShape(18.dp)).padding(12.dp),horizontalArrangement=Arrangement.spacedBy(13.dp)) {
         Box(Modifier.width(74.dp).height(110.dp).background(Color(0xff31273d),RoundedCornerShape(10.dp))) {
             media?.let {AsyncImage(it.poster ?: it.backdrop,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)}
-            Text(rank.toString(),color=Color.White,fontSize=26.sp,modifier=Modifier.padding(6.dp))
+            Text(rank.toString(),color=Color.White,fontSize=26.sp,fontWeight=tvHeadRP287,modifier=Modifier.padding(6.dp))
         }
         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) {
             Text(row.title,color=Color.White,fontSize=17.sp,maxLines=2)

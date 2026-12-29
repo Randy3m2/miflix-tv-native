@@ -58,7 +58,7 @@ internal fun WatchedFriendsBadgeRP93(state:AppState,item:MediaSummary) {
         }
         if(people.size>preview.size) Text("+${people.size-preview.size}",color=ink,fontSize=12.sp)
         Text(label,color=ink,fontSize=13.sp,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f,fill=false))
-        Text("›",color=ink.copy(alpha=.7f),fontSize=20.sp)
+        Text("›",color=ink.copy(alpha=.7f),fontSize=20.sp,fontWeight=tvHeadRP287)
     }
     fun dismiss() {
         showNames=false
@@ -75,7 +75,7 @@ private fun WatchedPeopleRP96(label:String,people:List<SocialPerson>,close:()->U
     LaunchedEffect(Unit) {withFrameNanos {};runCatching {if(people.isEmpty()) closeFocus.requestFocus() else firstFocus.requestFocus()}}
     Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Column(Modifier.widthIn(max=350.dp).fillMaxWidth(.86f).heightIn(max=390.dp)
-            .clip(RoundedCornerShape(22.dp)).background(Color(0xF2171717)).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            .clip(RoundedCornerShape(22.dp)).background(tvSurfaceRP287(Color(0xF2171717))).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text(label,color=Color.White,fontSize=18.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
@@ -85,7 +85,7 @@ private fun WatchedPeopleRP96(label:String,people:List<SocialPerson>,close:()->U
                     .clip(CircleShape).background(GlassActionBrushRP108(closeFocused))
                     .semantics {contentDescription=tr("Cerrar","Close")}
                     .tvClick(close).clickable(role=Role.Button,onClick=close),contentAlignment=Alignment.Center) {
-                    Text("×",color=if(closeFocused) Color.White else Color.White.copy(alpha=.8f),fontSize=24.sp)
+                    Text("×",color=if(closeFocused) Color.White else Color.White.copy(alpha=.8f),fontSize=24.sp,fontWeight=tvHeadRP287)
                 }
             }
             LazyColumn(Modifier.fillMaxWidth().heightIn(max=276.dp),contentPadding=PaddingValues(vertical=4.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {

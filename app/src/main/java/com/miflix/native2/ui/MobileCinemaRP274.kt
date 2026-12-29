@@ -56,7 +56,7 @@ import kotlinx.coroutines.launch
 
 /** Phone look: neutral black, white actions, brand blue only for progress. TV screens never use it. */
 internal object MobileLookRP274 {
-    /** Packaged by :mobile only. The TV APK can also run on a phone, so every use has a fallback. */
+    /** Platform artwork is packaged by :mobile only, and the TV APK can also run on a phone: every use has a fallback. */
     const val ASSETS="brunio_mobile"
     val ground=Color(0xFF060608)
     val dark=Color(0xFF0A0A0C)
@@ -152,16 +152,22 @@ private val mobileGlyphsRP274=mapOf(
     "info" to "M20.5 12A8.5 8.5 0 1 1 3.5 12A8.5 8.5 0 0 1 20.5 12ZM12 11V16M12 8H12.01",
     "stats" to "M5 20V13M12 20V4M19 20V9",
     "split" to "M3.5 5H20.5V19H3.5ZM12 5V19M3.5 12H20.5",
+    "spark" to "M10.5 4L12.500 9L17.500 11L12.500 13L10.5 18L8.500 13L3.500 11L8.500 9ZM18.500 14.500V20.500M15.500 17.500H21.500",
+    "eraseRP287" to "M8.500 5.500H21V18.500H8.500L3 12ZM11.500 9L17 15M17 9L11.500 15",
+    "eyeRP287" to "M2.500 12C5 7.500 8.500 5.500 12 5.500S19 7.500 21.500 12C19 16.500 15.500 18.500 12 18.500S5 16.500 2.500 12ZM15 12A3 3 0 1 1 9 12A3 3 0 0 1 15 12Z",
+    "eyeOffRP287" to "M2.500 12C5 7.500 8.500 5.500 12 5.500S19 7.500 21.500 12C19 16.500 15.500 18.500 12 18.500S5 16.500 2.500 12ZM4.500 4L19.500 20",
     "logout" to "M14 4.500H5V19.500H14M10.500 12H20.500M17 8.500L20.500 12L17 15.500",
 )
 
 @Composable
-internal fun MobileGlyphRP274(name:String,modifier:Modifier=Modifier,tint:Color=Color.White,filled:Boolean=false,size:Dp=22.dp) {
+internal fun MobileGlyphRP274(name:String,modifier:Modifier=Modifier,tint:Color=Color.White,filled:Boolean=false,size:Dp=22.dp,ink:(()->Color)?=null) {
     val path=remember(name) {PathParser().parsePathString(mobileGlyphsRP274.getValue(name)).toPath()}
     Canvas(modifier.size(size)) {
         scale(this.size.minDimension/24f,pivot=Offset.Zero) {
-            if(filled) drawPath(path,tint)
-            drawPath(path,tint,style=Stroke(if(name=="more") 2.8f else 1.6f,cap=StrokeCap.Round,join=StrokeJoin.Round))
+            // [ink] is read while drawing, for colors that follow an animation.
+            val tone=ink?.invoke() ?: tint
+            if(filled) drawPath(path,tone)
+            drawPath(path,tone,style=Stroke(if(name=="more") 2.8f else 1.6f,cap=StrokeCap.Round,join=StrokeJoin.Round))
         }
     }
 }

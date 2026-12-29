@@ -41,13 +41,13 @@ internal fun DirectorRailRP58(state: AppState) {
             Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
                 0f to Bg, .58f to Bg, .82f to Color(0xB0050505), 1f to Color.Transparent)))
             Text(title, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.align(Alignment.CenterStart).padding(start = 34.dp), maxLines = 2)
+                modifier = Modifier.align(Alignment.CenterStart).padding(start=tvMarginRP286(34.dp)), maxLines = 2)
         }
         Text(tr("Directores", "Directors"), color = Muted, fontSize = 17.sp,
-            modifier = Modifier.padding(start = 34.dp, bottom = 10.dp))
+            modifier = Modifier.padding(start=tvMarginRP286(34.dp), bottom = 10.dp))
         HomeHorizontalRail {
             LazyRow(Modifier.fillMaxWidth().smoothHorizontalDpad(),
-                contentPadding = PaddingValues(horizontal = 28.dp, vertical = 8.dp),
+                contentPadding = PaddingValues(horizontal=tvMarginRP286(28.dp), vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 items(state.directors, key = { it.key }) { group ->
                     var photo by remember(group.key) { mutableStateOf(
@@ -68,7 +68,7 @@ internal fun DirectorRailRP58(state: AppState) {
                         .onFocusChanged { focused = it.isFocused; if (it.isFocused) selected = group.key }
                         .tvClick(open).clickable(onClick = open)
                         .graphicsLayer { scaleX = scale; scaleY = scale }
-                        .border(if (focused) 2.dp else 1.dp, if (focused) Accent else Color(0xFF343434), RoundedCornerShape(15.dp))
+                        .border(if (focused) 2.dp else 1.dp, if (focused) TvInkRP287 else Color(0xFF343434), RoundedCornerShape(15.dp))
                         .padding(3.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF222225))) {
                         AsyncImage(photo, null, Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(.68f),
                             contentScale = ContentScale.Crop,

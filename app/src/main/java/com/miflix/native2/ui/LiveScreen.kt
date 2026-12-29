@@ -135,7 +135,7 @@ private fun LegacyLiveScreenRP41(state: AppState) {
     Column(Modifier.fillMaxSize().background(Bg)) {
         Sidebar(Screen.LIVE_TV, state.activeProfile.name, { state.screen = it },state.unreadNoticeCount,state.activeProfile,onMoveDown={ contentFocus.requestFocus(); Unit })
         Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal=34.dp,vertical=16.dp).focusRequester(contentFocus).focusGroup()) {
-            Text(tr("TV en vivo","Live TV"), color=Color.White,fontSize=30.sp,lineHeight=36.sp)
+            Text(tr("TV en vivo","Live TV"), color=Color.White,fontSize=30.sp,fontWeight=tvHeadRP287,lineHeight=36.sp)
             Spacer(Modifier.height(8.dp))
             LazyRow(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                 item { FocusButton(tr("Canales de TV","TV Channels"),primary=!sports) { provider="tv";state.liveProviderTab=provider;state.liveCategoryId=null } }
@@ -214,7 +214,7 @@ private fun LegacyLiveScreenRP41(state: AppState) {
         val first = remember { FocusRequester() }
         LaunchedEffect(Unit) { delay(100); first.requestFocus() }
         Column(Modifier.fillMaxSize().background(Bg).padding(32.dp)) {
-            Text(sourceChannel?.name.orEmpty(), color = Color.White, fontSize = 24.sp, lineHeight=29.sp)
+            Text(sourceChannel?.name.orEmpty(), color = Color.White, fontSize = 24.sp,fontWeight=tvHeadRP287, lineHeight=29.sp)
             FocusButton(tr("Cerrar","Close")) { sources = emptyList() }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(sources) { stream ->
@@ -241,7 +241,7 @@ private fun LiveChannelRow(channel: LiveChannel, number: Int, onClick: () -> Uni
             fontSize = 18.sp, lineHeight=22.sp, modifier = Modifier.width(58.dp))
         Box(Modifier.size(62.dp).clip(RoundedCornerShape(9.dp)).background(Color(0xFF303030)),
             contentAlignment = androidx.compose.ui.Alignment.Center) {
-            Text(channel.name.take(1), color = Color.White, fontSize = 24.sp, lineHeight=29.sp)
+            Text(channel.name.take(1), color = Color.White, fontSize = 24.sp,fontWeight=tvHeadRP287, lineHeight=29.sp)
             channel.poster?.let { AsyncImage(it, channel.name, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
         }
         Spacer(Modifier.width(18.dp))
@@ -259,7 +259,7 @@ internal fun LiveChannelTile(channel: LiveChannel,number: Int,favorite: Boolean,
     Column(Modifier.fillMaxWidth().height(176.dp).onFocusChanged { focused=it.isFocused }
         .tvPlaybackClick(onClick,onLongClick).clickable(onClick=onClick)
         .background(GlassActionBrushRP108(focused),RoundedCornerShape(14.dp))
-        .border(1.dp,if(focused) Accent else PanelBorder,RoundedCornerShape(14.dp)).padding(14.dp),
+        .border(1.dp,if(focused) TvInkRP287 else PanelBorder,RoundedCornerShape(14.dp)).padding(14.dp),
         verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
             Text(number.toString().padStart(3,'0'),color=Muted,fontSize=12.sp)
@@ -267,7 +267,7 @@ internal fun LiveChannelTile(channel: LiveChannel,number: Int,favorite: Boolean,
         }
         Box(Modifier.fillMaxWidth().height(64.dp),contentAlignment=androidx.compose.ui.Alignment.Center) {
             if(channel.poster!=null) AsyncImage(channel.poster,channel.name,Modifier.fillMaxSize(),contentScale=ContentScale.Fit)
-            else Text(channel.name.take(2).uppercase(),color=Accent,fontSize=24.sp)
+            else Text(channel.name.take(2).uppercase(),color=Accent,fontSize=24.sp,fontWeight=tvHeadRP287)
         }
         Text(channel.name,color=Color.White,fontSize=14.sp,lineHeight=18.sp,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         Text(tr("Mantén OK: favorito","Hold OK: favorite"),color=Muted,fontSize=10.sp)

@@ -38,9 +38,9 @@ fun CustomFilterScreen(state: AppState) {
     DisposableEffect(grid) { onDispose { state.customFilterScrollIndex=grid.firstVisibleItemIndex;state.customFilterScrollOffset=grid.firstVisibleItemScrollOffset } }
     BackHandler { state.screen=Screen.COLLECTIONS }
     AppShell(state,Screen.CUSTOM_FILTER,{ state.screen=it }) {
-        Column(Modifier.fillMaxSize().padding(horizontal=34.dp,vertical=24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.fillMaxSize().padding(horizontal=tvMarginRP286(34.dp),vertical=24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
             Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                Text(tr("Filtro personalizado","Custom filter"),color=Color.White,fontSize=27.sp,modifier=Modifier.weight(1f))
+                Text(tr("Filtro personalizado","Custom filter"),color=Color.White,fontSize=27.sp,fontWeight=tvHeadRP287,modifier=Modifier.weight(1f))
                 FocusButton(tr("Editar filtros","Edit filters")) { if(!state.customFilterLoading) edit=true }
                 FocusButton(tr("Limpiar","Clear")) { if(!state.customFilterLoading) state.launch { state.applyCustomFilter(CustomCatalogFilter()) } }
                 FocusButton(tr("Atrás","Back")) { state.screen=Screen.COLLECTIONS }
@@ -89,7 +89,7 @@ private fun CustomFilterEditor(state: AppState,apply: (CustomCatalogFilter) -> U
     LaunchedEffect(Unit) { withFrameNanos { };first.requestFocus() }
     Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Column(Modifier.fillMaxWidth(.9f).heightIn(max=540.dp).background(Panel,RoundedCornerShape(22.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
-            Text(tr("Combina tus filtros","Combine your filters"),color=Color.White,fontSize=26.sp)
+            Text(tr("Combina tus filtros","Combine your filters"),color=Color.White,fontSize=26.sp,fontWeight=tvHeadRP287)
             LazyColumn(Modifier.weight(1f,false),verticalArrangement=Arrangement.spacedBy(18.dp),contentPadding=PaddingValues(6.dp)) {
                 item { Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                     FocusButton(tr("Películas","Movies"),primary=draft.type=="movie",modifier=Modifier.focusRequester(first)) { if(draft.type!="movie") draft=draft.copy(type="movie",genre=null) }
@@ -153,7 +153,7 @@ private fun CatalogPersonPicker(state: AppState,role: String,select: (CatalogPer
     }
     Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Column(Modifier.width(720.dp).heightIn(max=530.dp).background(Panel,RoundedCornerShape(22.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-            Text(if(role=="actor") tr("Seleccionar actor","Choose actor") else tr("Seleccionar director","Choose director"),color=Color.White,fontSize=25.sp)
+            Text(if(role=="actor") tr("Seleccionar actor","Choose actor") else tr("Seleccionar director","Choose director"),color=Color.White,fontSize=25.sp,fontWeight=tvHeadRP287)
             NativeTextField(query,{ query=it },tr("Buscar por nombre","Search by name"),modifier=Modifier.fillMaxWidth().focusRequester(first))
             if(loading) Text(tr("Buscando…","Searching…"),color=Muted)
             if(error.isNotBlank()) Text(noticeRP264(error),color=Color.White)
@@ -184,7 +184,7 @@ private fun CatalogGenrePicker(state: AppState,type: String,select: (CatalogGenr
     }
     Dialog(onDismissRequest=close) {
         Column(Modifier.width(470.dp).heightIn(max=510.dp).background(Panel,RoundedCornerShape(22.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-            Text(tr("Género","Genre"),color=Color.White,fontSize=25.sp)
+            Text(tr("Género","Genre"),color=Color.White,fontSize=25.sp,fontWeight=tvHeadRP287)
             if(error.isNotBlank()) Text(noticeRP264(error),color=Color.White)
             LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(6.dp)) {
                 item { FocusButton(tr("Todos","All"),modifier=Modifier.focusRequester(first)) { select(null) } }
@@ -206,9 +206,9 @@ fun FranchiseScreen(state: AppState) {
     DisposableEffect(grid) { onDispose { state.franchiseScrollIndex=grid.firstVisibleItemIndex;state.franchiseScrollOffset=grid.firstVisibleItemScrollOffset } }
     BackHandler { state.screen=state.franchiseReturnScreen }
     AppShell(state,Screen.FRANCHISE,{ state.screen=it }) {
-        Column(Modifier.fillMaxSize().padding(horizontal=34.dp,vertical=24.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.fillMaxSize().padding(horizontal=tvMarginRP286(34.dp),vertical=24.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
             Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                Text(com.miflix.native2.data.FranchiseCatalogRP29.title(state.franchiseBrand),color=Color.White,fontSize=30.sp,modifier=Modifier.weight(1f))
+                Text(com.miflix.native2.data.FranchiseCatalogRP29.title(state.franchiseBrand),color=Color.White,fontSize=30.sp,fontWeight=tvHeadRP287,modifier=Modifier.weight(1f))
                 if(com.miflix.native2.data.FranchiseCatalogRP29.supportsMovies(state.franchiseBrand)) FocusButton(tr("Películas","Movies"),primary=state.franchiseType=="movie") { state.launch { state.loadFranchise("movie") } }
                 FocusButton(tr("Series","Series"),primary=state.franchiseType=="series") { state.launch { state.loadFranchise("series") } }
                 FocusButton(tr("Línea temporal","Timeline")) {timelineRP150=true}

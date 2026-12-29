@@ -97,7 +97,7 @@ internal fun ModernProfilesScreenRP63(state:AppState,onBack:()->Unit) {
     LaunchedEffect(managing,creating) {if(!creating) {withFrameNanos {};runCatching {first.requestFocus()}}}
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         ProfileArtworkBackdropRP63(state)
-        Column(Modifier.fillMaxSize().padding(horizontal=30.dp,vertical=24.dp),verticalArrangement=Arrangement.spacedBy(20.dp)) {
+        Column(Modifier.fillMaxSize().padding(horizontal=if(TvSkinRP287.on) 48.dp else 30.dp,vertical=if(TvSkinRP287.on) 30.dp else 24.dp),verticalArrangement=Arrangement.spacedBy(20.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text(tr("Administrar perfiles","Manage profiles"),color=Color.White,fontSize=31.sp,fontWeight=FontWeight.Bold)
@@ -111,10 +111,11 @@ internal fun ModernProfilesScreenRP63(state:AppState,onBack:()->Unit) {
                         var focused by remember(p.id) {mutableStateOf(false)}
                         Column(Modifier.then(if(p.id==state.profiles.firstOrNull()?.id) Modifier.focusRequester(first) else Modifier)
                             .onFocusChanged {focused=it.isFocused;if(it.isFocused) selectedId=p.id}.tvClick {selectedId=p.id}.clickable {selectedId=p.id}
+                            .then(if(TvSkinRP287.on) Modifier.background(if(focused) Color.White.copy(alpha=.24f) else if(selectedId==p.id) Color.White.copy(alpha=.14f) else Color.Transparent,RoundedCornerShape(20.dp)) else Modifier
                             .clip(RoundedCornerShape(16.dp)).background(if(selectedId==p.id) Color(0xB31D1C23) else Color(0x66050505))
-                            .border(if(focused) 2.dp else 1.dp,if(focused) Accent else if(selectedId==p.id) Accent else ModernBorderRP63,RoundedCornerShape(16.dp)).padding(12.dp),
+                            .border(if(focused) 2.dp else 1.dp,if(focused) TvInkRP287 else if(selectedId==p.id) Accent else ModernBorderRP63,RoundedCornerShape(16.dp))).padding(12.dp),
                             horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                            ProfileAvatar(p,Modifier.size(92.dp))
+                            ProfileAvatar(p,Modifier.size(92.dp),cornerRadius=if(TvSkinRP287.on) 46.dp else 20.dp)
                             Text(p.name,color=Color.White,fontSize=17.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                             Text(tr("Editar perfil","Edit profile"),color=Muted,fontSize=11.sp)
                         }
@@ -123,13 +124,13 @@ internal fun ModernProfilesScreenRP63(state:AppState,onBack:()->Unit) {
                         ModernButtonRP63("+  "+tr("Agregar perfil","Add profile"),Modifier.fillMaxWidth().heightIn(min=130.dp),action={creating=true})
                     }
                 }
-                Column(Modifier.weight(.43f).fillMaxHeight().clip(RoundedCornerShape(20.dp)).background(Color(0xF0101114))
+                Column(Modifier.weight(.43f).fillMaxHeight().clip(RoundedCornerShape(20.dp)).background(tvSurfaceRP287(Color(0xF0101114)))
                     .border(1.dp,ModernBorderRP63,RoundedCornerShape(20.dp)).verticalScroll(rememberScrollState()).padding(22.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                     selected?.let {p ->
                         Text(tr("Editar perfil","Edit profile"),color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold)
                         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
-                            ProfileAvatar(p,Modifier.size(70.dp))
-                            Text(p.name,color=Color.White,fontSize=21.sp,maxLines=2)
+                            ProfileAvatar(p,Modifier.size(70.dp),cornerRadius=if(TvSkinRP287.on) 35.dp else 20.dp)
+                            Text(p.name,color=Color.White,fontSize=21.sp,fontWeight=tvHeadRP287,maxLines=2)
                         }
                         NativeTextField(editName,{editName=it},tr("Nombre del perfil","Profile name"),modifier=Modifier.fillMaxWidth())
                         ModernButtonRP63(tr("Guardar nombre","Save name"),Modifier.fillMaxWidth(),primary=true,enabled=!busy && editName.isNotBlank(),action={busy=true;state.launch {try {state.socialAction {state.renameProfile(p,editName)}} finally {busy=false}}})
@@ -193,7 +194,7 @@ internal fun ModernProfilesScreenRP63(state:AppState,onBack:()->Unit) {
     deleting?.let {p ->ModernDialogRP63(close={if(!busy) deleting=null},width=.50f) {
         Column(Modifier.padding(24.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
             Text(tr("Eliminar perfil","Delete profile"),color=Color.White,fontSize=26.sp,fontWeight=FontWeight.Bold)
-            Text(p.name,color=Color.White,fontSize=20.sp)
+            Text(p.name,color=Color.White,fontSize=20.sp,fontWeight=tvHeadRP287)
             Text(tr("Se eliminarán su progreso, favoritos y puntuaciones.","This deletes its progress, favorites and ratings."),color=Muted)
             ModernButtonRP63(tr("Cancelar","Cancel"),Modifier.fillMaxWidth(),primary=true,enabled=!busy,action={deleting=null})
             ModernButtonRP63(tr("Eliminar perfil","Delete profile"),Modifier.fillMaxWidth(),destructive=true,enabled=!busy,action={busy=true;state.launch {try {state.socialAction {state.deleteProfile(p);deleting=null}} finally {busy=false}}})

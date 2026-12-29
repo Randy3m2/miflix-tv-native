@@ -59,7 +59,7 @@ internal fun LidomScreen(state:AppState) {
     }
     BackHandler {state.screen=com.miflix.native2.ui.Screen.LIVE_TV}
     AppShell(state,Screen.LIVE_TV,{state.screen=it}) {
-        LazyVerticalGrid(GridCells.Adaptive(240.dp),Modifier.fillMaxSize().padding(horizontal=32.dp).smoothVerticalDpad { !grid.isScrollInProgress },state=grid,contentPadding=PaddingValues(vertical=18.dp),horizontalArrangement=Arrangement.spacedBy(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+        LazyVerticalGrid(GridCells.Adaptive(240.dp),Modifier.fillMaxSize().padding(horizontal=tvMarginRP286(32.dp)).smoothVerticalDpad { !grid.isScrollInProgress },state=grid,contentPadding=PaddingValues(vertical=18.dp),horizontalArrangement=Arrangement.spacedBy(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
             item(span={GridItemSpan(maxLineSpan)}) {Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text(tr("DEPORTES BRUNIO","BRUNIO SPORTS"),color=Accent,fontSize=13.sp,fontWeight=FontWeight.Bold)
                 Text("LIDOM 2026–27",color=Color.White,fontSize=32.sp,fontWeight=FontWeight.Black)
@@ -80,7 +80,7 @@ internal fun LidomScreen(state:AppState) {
                 }
             }}
             item(span={GridItemSpan(maxLineSpan)}) {Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                Text(tr("Partidos","Games")+" · "+date+" · AST",color=Color.White,fontSize=20.sp)
+                Text(tr("Partidos","Games")+" · "+date+" · AST",color=Color.White,fontSize=20.sp,fontWeight=tvHeadRP287)
                 Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                     FocusButton("‹ "+tr("Anterior","Previous")) {date=lidomMoveDate(date,-1)}
                     FocusButton(tr("Hoy","Today")) {date=LidomRepository.today()}
@@ -118,7 +118,7 @@ private fun LidomGameCard(game:LidomGame,onClick:()->Unit) {
     var focused by remember(game.id) {mutableStateOf(false)}
     Column(Modifier.fillMaxWidth().onFocusChanged {focused=it.isFocused}.tvClick(onClick).clickable(onClick=onClick)
         .background(GlassActionBrushRP108(focused),RoundedCornerShape(20.dp))
-        .border(if(focused) 2.dp else 1.dp,if(focused) Accent else PanelBorder,RoundedCornerShape(20.dp))
+        .border(if(focused) 2.dp else 1.dp,if(focused) TvInkRP287 else PanelBorder,RoundedCornerShape(20.dp))
         .padding(18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(18.dp)) {
             LidomGameTeam(game.away,Modifier.weight(1f))
@@ -259,7 +259,7 @@ internal fun LidomSourcesSettings(repo:LidomRepository,initialTeam:String,close:
     PlayerSideSheet(tr("LIDOM · Configuración","LIDOM · Source settings"),close) {
         item {Text(tr("URLs guardadas solo para este perfil en esta TV. Agrega señales que estés autorizado a reproducir.","URLs are stored for this profile on this TV. Add streams you are authorized to play."),color=Muted,fontSize=13.sp)}
         items(repo.teams,key={"team:${it.id}"}) {club ->FocusButton((if(team.id==club.id) "✓ " else "")+club.short) {team=club}}
-        item {Column(verticalArrangement=Arrangement.spacedBy(14.dp)) {Text(team.name,color=Color.White,fontSize=21.sp);FocusButton(tr("+ Agregar fuente","+ Add source")) {editing=LidomSource(UUID.randomUUID().toString(),team.id,"","HLS","")}}}
+        item {Column(verticalArrangement=Arrangement.spacedBy(14.dp)) {Text(team.name,color=Color.White,fontSize=21.sp,fontWeight=tvHeadRP287);FocusButton(tr("+ Agregar fuente","+ Add source")) {editing=LidomSource(UUID.randomUUID().toString(),team.id,"","HLS","")}}}
         items(repo.sources(team.id),key={it.id+revision}) {source ->
             Column(verticalArrangement=Arrangement.spacedBy(14.dp)) {
             Text(source.name+" · "+source.kind,color=Color.White,fontSize=16.sp)
@@ -277,7 +277,7 @@ private fun LidomSourceEditor(repo:LidomRepository,source:LidomSource,close:()->
     var name by remember {mutableStateOf(source.name)};var url by remember {mutableStateOf(source.url)};var kind by remember {mutableStateOf(source.kind)};var error by remember {mutableStateOf("")}
     Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         LazyColumn(Modifier.consumeOpeningPress().widthIn(max=620.dp).fillMaxWidth(.8f).heightIn(max=490.dp).background(Panel,RoundedCornerShape(20.dp)).padding(22.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            item {Text(tr("Fuente autorizada","Authorized source"),color=Color.White,fontSize=22.sp)}
+            item {Text(tr("Fuente autorizada","Authorized source"),color=Color.White,fontSize=22.sp,fontWeight=tvHeadRP287)}
             item {NativeTextField(name,{name=it},tr("Nombre","Name"),modifier=Modifier.fillMaxWidth())}
             item {Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {(listOf("YOUTUBE","HLS","DASH")+if(source.aliases.isNotEmpty()) listOf("TV") else emptyList()).forEach {type ->FocusButton(type,primary=kind==type) {kind=type}}}}
             item {NativeTextField(url,{url=it},"URL",modifier=Modifier.fillMaxWidth())}

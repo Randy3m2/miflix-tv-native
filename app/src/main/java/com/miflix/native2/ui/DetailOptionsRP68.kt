@@ -38,13 +38,19 @@ internal data class DetailOptionRP68(val title:String,val icon:String,val action
 /** Local-only title actions. All playback, queue and profile behavior stays in Screens. */
 @Composable
 internal fun DetailOptionsPanelRP68(title:String,image:String?,playback:List<DetailOptionRP68>,collection:List<DetailOptionRP68>,close:()->Unit) {
+    if(TvSkinRP287.on) {
+        TvSideRP287(title,close) {first->(playback+collection).forEachIndexed {i,option->
+            TvRowRP287(option.title,if(i==0) Modifier.focusRequester(first) else Modifier,lead={ink,_->MobileGlyphRP274(detailGlyphRP287[option.icon] ?: "library",tint=ink,filled=option.icon=="play",size=if(option.icon=="play") 16.dp else 20.dp)},onClick=option.action)
+        }}
+        return
+    }
     val first=remember {FocusRequester()}
     LaunchedEffect(Unit) {withFrameNanos { };runCatching {first.requestFocus()}}
     Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal=28.dp,vertical=20.dp),contentAlignment=Alignment.Center) {
             val panelHeight=(maxHeight-4.dp).coerceAtMost(490.dp)
             Column(Modifier.consumeOpeningPress().widthIn(max=720.dp).fillMaxWidth().heightIn(max=panelHeight)
-                .clip(RoundedCornerShape(22.dp)).background(Color(0xFF121212))
+                .clip(RoundedCornerShape(22.dp)).background(tvSurfaceRP287(Color(0xFF121212)))
                 .border(1.dp,Color(0xFF343434),RoundedCornerShape(22.dp)).padding(22.dp)) {
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
                     AsyncImage(image,null,Modifier.size(108.dp,66.dp).clip(RoundedCornerShape(9.dp)).background(Color(0xFF242424)),contentScale=ContentScale.Crop)

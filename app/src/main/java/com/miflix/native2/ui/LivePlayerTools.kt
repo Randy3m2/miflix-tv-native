@@ -158,7 +158,7 @@ fun MultiViewScreen(state: AppState) {
             // Fourth cell is data only: never allocates another decoder.
             Column(Modifier.align(Alignment.BottomEnd).padding(bottom=52.dp)
                 .width((maxWidth-12.dp)/2f).height((maxHeight-64.dp)/2f)
-                .background(Color(0xEA101318),RoundedCornerShape(12.dp))
+                .background(tvSurfaceRP287(Color(0xEA101318)),RoundedCornerShape(12.dp))
                 .border(1.dp,Color(0xFF444B55),RoundedCornerShape(12.dp)).padding(6.dp)) {
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                     slots.forEachIndexed {slotIndex,slot ->
@@ -181,10 +181,10 @@ fun MultiViewScreen(state: AppState) {
         if(panelRP43) {
             val panelWidth=if(maxWidth<700.dp) maxWidth*.52f else maxWidth*.36f
             Column(Modifier.align(Alignment.CenterEnd).width(panelWidth).fillMaxHeight(.86f)
-                .background(Color(0xF20C0C0C),RoundedCornerShape(20.dp)).border(1.dp,Color(0xFF404040),RoundedCornerShape(20.dp))
+                .background(tvSurfaceRP287(Color(0xF20C0C0C)),RoundedCornerShape(20.dp)).border(1.dp,Color(0xFF404040),RoundedCornerShape(20.dp))
                 .padding(18.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 Text(tr("PANTALLA DIVIDIDA","SPLITSCREEN"),color=Muted,fontSize=11.sp)
-                Text("${state.multiViewRequests.size} / 4 · "+tr("pantallas","screens"),color=Color.White,fontSize=22.sp)
+                Text("${state.multiViewRequests.size} / 4 · "+tr("pantallas","screens"),color=Color.White,fontSize=22.sp,fontWeight=tvHeadRP287)
                 FocusButton(tr("Añadir canal","Add channel"),modifier=Modifier.fillMaxWidth().focusRequester(first),primary=true) {
                     if(state.multiViewRequests.size<4) {replacing=null;picker=true}
                 }
@@ -211,8 +211,8 @@ fun MultiViewScreen(state: AppState) {
             Box(Modifier.fillMaxSize(),contentAlignment=Alignment.CenterEnd) {
             val focus=remember { FocusRequester() }
             LaunchedEffect(Unit) { withFrameNanos { };focus.requestFocus() }
-            Column(Modifier.fillMaxWidth(.40f).fillMaxHeight(.86f).padding(end=12.dp).verticalScroll(rememberScrollState()).background(Color(0xF20C0C0C),RoundedCornerShape(20.dp)).padding(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-                Text(req.item.title,color=Color.White,fontSize=23.sp)
+            Column(Modifier.fillMaxWidth(.40f).fillMaxHeight(.86f).padding(end=12.dp).verticalScroll(rememberScrollState()).background(tvSurfaceRP287(Color(0xF20C0C0C)),RoundedCornerShape(20.dp)).padding(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                Text(req.item.title,color=Color.White,fontSize=23.sp,fontWeight=tvHeadRP287)
                 FocusButton(tr("Reintentar","Retry"),modifier=Modifier.focusRequester(focus)) {
                     youtubeFull=null
                     val replacement=req.copy(playbackId=java.util.UUID.randomUUID().toString())
@@ -339,7 +339,7 @@ private fun MultiViewSourceDialog(state: AppState,req: PlayerRequest,choose: (co
     }
     PlayerMenuDialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Column(Modifier.widthIn(max=650.dp).fillMaxWidth(.85f).heightIn(max=430.dp).background(Panel,RoundedCornerShape(20.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            Text(tr("Fuente del canal","Channel source")+" · "+req.item.title,color=Color.White,fontSize=22.sp,maxLines=2)
+            Text(tr("Fuente del canal","Channel source")+" · "+req.item.title,color=Color.White,fontSize=22.sp,fontWeight=tvHeadRP287,maxLines=2)
             if(loading) Text(tr("Buscando fuentes…","Finding sources…"),color=Muted)
             if(message.isNotBlank()) Text(message,color=Muted,fontSize=14.sp,maxLines=3)
             LazyColumn(Modifier.weight(1f,false),verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -436,7 +436,7 @@ internal fun MultiViewTile(req: PlayerRequest, audible: Boolean, hd: Boolean, po
         }
     }
     Box(modifier.onFocusChanged { focused=it.hasFocus }.tvClick(click).clickable(onClick=click)
-        .border(if(focused) 3.dp else 1.dp,if(focused) Accent else Color(0xFF444444)).padding(4.dp).background(Color.Black)) {
+        .border(if(focused) 3.dp else 1.dp,if(focused) TvInkRP287 else Color(0xFF444444)).padding(4.dp).background(Color.Black)) {
         player?.let { p -> AndroidView(factory={ ctx -> (if(mobile) android.view.LayoutInflater.from(ctx).inflate(com.miflix.native2.R.layout.mobile_multiview_texture_rp134,null,false) as PlayerView else PlayerView(ctx)).apply {
                     setEnableComposeSurfaceSyncWorkaround(true);useController=false;isFocusable=false;descendantFocusability=android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS;player=p
                     if(mobile) setOnTouchListener {_,event->if(event.action==android.view.MotionEvent.ACTION_UP) latestClick();true}

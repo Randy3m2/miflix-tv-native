@@ -94,7 +94,7 @@ internal fun LidomSplitYoutubeTileRP9(req:PlayerRequest,audible:Boolean,hd:Boole
         onDispose {lifecycle?.removeObserver(observer)}
     }
     Box(modifier.onFocusChanged {focused=it.hasFocus}.tvClick(click).focusable()
-        .border(if(focused) 3.dp else 1.dp,if(focused) Accent else Color(0xFF444444))
+        .border(if(focused) 3.dp else 1.dp,if(focused) TvInkRP287 else Color(0xFF444444))
         .padding(4.dp).background(Color.Black)) {
         AndroidView(
             factory={c->PlayerView(c).apply {useController=false;this.player=player;resizeMode=androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT}},

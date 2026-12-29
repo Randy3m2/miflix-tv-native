@@ -74,7 +74,7 @@ internal fun LocalListCardRC104(preview:LocalListPreviewRC104,modifier:Modifier=
             Text(preview.name,color=Color.White,fontSize=21.sp,lineHeight=25.sp,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
             Text(if(preview.count==0) tr("Lista vacía · Añade tus favoritos","Empty list · Add your favorites") else "${preview.count} "+tr("títulos","titles"),color=Muted,fontSize=12.sp)
         }
-        Box(Modifier.fillMaxSize().border(if(active) 2.dp else 1.dp,if(active) Accent else Color.White.copy(alpha=.16f),shape))
+        Box(Modifier.fillMaxSize().border(if(active) 2.dp else 1.dp,if(active) TvInkRP287 else Color.White.copy(alpha=.16f),shape))
     }
 }
 
@@ -87,12 +87,12 @@ private fun CreateListCardRC104(modifier:Modifier=Modifier,onClick:()->Unit) {
     // Home can constrain the shelf height below 208dp. Keep the primary action centered
     // and omit secondary copy when there is insufficient room, instead of clipping it.
     BoxWithConstraints(modifier.height(208.dp).onFocusChanged {focused=it.isFocused}.clip(shape)
-        .background(GlassActionBrushRP108(focused || hovered)).border(if(focused || hovered) 2.dp else 1.dp,if(focused || hovered) Accent else PanelBorder,shape)
+        .background(GlassActionBrushRP108(focused || hovered)).border(if(focused || hovered) 2.dp else 1.dp,if(focused || hovered) TvInkRP287 else PanelBorder,shape)
         .hoverable(source).clickable(role=Role.Button,onClick=onClick),contentAlignment=Alignment.Center) {
         val showSubtitle=maxHeight>=132.dp
         Row(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
             Box(Modifier.size(38.dp).background(Color.White.copy(alpha=.08f),RoundedCornerShape(12.dp)),contentAlignment=Alignment.Center) {
-                Text("+",color=Color.White,fontSize=27.sp,lineHeight=30.sp)
+                Text("+",color=Color.White,fontSize=27.sp,fontWeight=tvHeadRP287,lineHeight=30.sp)
             }
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(7.dp)) {
                 Text(tr("Crear lista","Create list"),color=Color.White,fontSize=20.sp,lineHeight=25.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
@@ -108,12 +108,12 @@ internal fun LocalListsHomeRC104(state:AppState,onOpen:(String?)->Unit) {
     var limit by androidx.compose.runtime.saveable.rememberSaveable(owner) {mutableIntStateOf(20)}
     val previews=remember(owner,extras.revision) {extras.lists(owner).map(::localListPreviewRC104)}
     Column(Modifier.fillMaxWidth().padding(vertical=20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-        Column(Modifier.padding(horizontal=40.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+        Column(Modifier.padding(horizontal=tvMarginRP286(40.dp)),verticalArrangement=Arrangement.spacedBy(5.dp)) {
             Text(tr("HECHAS POR TI","CURATED BY YOU"),color=Accent,fontSize=11.sp,fontWeight=FontWeight.Bold)
             Text(tr("Tus listas, tus historias","Your lists, your stories"),color=Color.White,fontSize=28.sp,fontWeight=FontWeight.Bold)
             Text(tr("Tus colecciones con un vistazo a lo que guardaste.","Your collections, with a peek at what you saved."),color=Muted,fontSize=14.sp)
         }
-        LazyRow(Modifier.fillMaxWidth().focusGroup(),horizontalArrangement=Arrangement.spacedBy(18.dp),contentPadding=PaddingValues(horizontal=40.dp,vertical=10.dp)) {
+        LazyRow(Modifier.fillMaxWidth().focusGroup(),horizontalArrangement=Arrangement.spacedBy(18.dp),contentPadding=PaddingValues(horizontal=tvMarginRP286(40.dp),vertical=10.dp)) {
             items(previews.take(limit),key={it.id}) {preview ->
                 LocalListCardRC104(preview,Modifier.width(304.dp).then(homeReturnFocus("local-list:${preview.id}"))) {onOpen(preview.id)}
             }

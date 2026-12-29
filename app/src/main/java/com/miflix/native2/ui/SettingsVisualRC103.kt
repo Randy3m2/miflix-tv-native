@@ -39,14 +39,14 @@ import androidx.tv.material3.Text
 internal data class SettingsHelpRC103(val title:String,val description:String,val icon:String,val value:String)
 internal val LocalSettingsHelpRC103=staticCompositionLocalOf<((SettingsHelpRC103)->Unit)?> {null}
 
-private val SettingsAccentRC103=Accent
+private val SettingsAccentRC103:Color get()=Accent
 
 /** Code-drawn icons: sharp on TV, no downloads or additional dependency. */
 @Composable
 internal fun SettingsIconRC103(kind:String,focused:Boolean=false) {
-    Box(Modifier.size(44.dp).background(if(focused) Color(0x14000000) else SettingsAccentRC103.copy(alpha=0.12f),RoundedCornerShape(14.dp)),contentAlignment=Alignment.Center) {
+    Box(Modifier.size(44.dp).background(if(TvSkinRP287.on) Color.White.copy(alpha=.08f) else if(focused) Color(0x14000000) else SettingsAccentRC103.copy(alpha=0.12f),RoundedCornerShape(14.dp)),contentAlignment=Alignment.Center) {
         Canvas(Modifier.size(26.dp)) {
-            val c=if(focused) Color.White else SettingsAccentRC103;val w=size.width;val h=size.height;val sw=2.dp.toPx()
+            val c=if(focused || TvSkinRP287.on) Color.White else SettingsAccentRC103;val w=size.width;val h=size.height;val sw=2.dp.toPx()
             fun line(x:Float,y:Float,x2:Float,y2:Float)=drawLine(c,Offset(w*x,h*y),Offset(w*x2,h*y2),sw)
             when(kind) {
                 "sleep" -> {drawCircle(c,w*0.34f,center,style=Stroke(sw));line(.5f,.5f,.5f,.25f);line(.5f,.5f,.7f,.6f)}
@@ -69,7 +69,7 @@ internal fun SettingsIconRC103(kind:String,focused:Boolean=false) {
 @Composable
 internal fun SettingsHeadingRC103(title:String,subtitle:String) {
     Column(Modifier.fillMaxWidth().padding(top=10.dp,bottom=4.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-        Text(title,color=Color.White,fontSize=21.sp,fontWeight=FontWeight.Bold)
+        Text(title,color=Color.White,fontSize=21.sp,fontWeight=if(TvSkinRP287.on) FontWeight.SemiBold else FontWeight.Bold)
         Text(subtitle,color=Muted,fontSize=13.sp,lineHeight=18.sp)
     }
 }
@@ -99,6 +99,23 @@ internal fun SettingsTileRC103(title:String,description:String,icon:String,modif
     val edge by animateColorAsState(if(active) Color.White else if(checked==true) SettingsAccentRC103.copy(alpha=.45f) else PanelBorder,label="settingsEdge")
     val track by animateColorAsState(if(filled) Color(0xFF353535) else if(checked==true) SettingsAccentRC103 else Color(0xFF454545),label="settingsTrack")
     val position by animateFloatAsState(if(checked==true) 1f else 0f,label="settingsThumb")
+    if(TvSkinRP287.on) {
+        val touch=remember {MutableInteractionSource()}
+        val press=if(checked==null) Modifier.clickable(touch,null,role=Role.Button,onClick=onClick) else Modifier
+            .semantics {stateDescription=if(checked) tr("Activado","On") else tr("Desactivado","Off")}
+            .toggleable(checked,touch,null,role=Role.Switch,onValueChange={onClick()})
+        val fill by animateColorAsState(if(filled) Color.White else Color.White.copy(alpha=0f),androidx.compose.animation.core.tween(130),label="settingsFill")
+        val ink=if(filled) TvSkinRP287.dark else Color.White
+        Row(modifier.fillMaxWidth().onFocusChanged {focused=it.isFocused}.hoverable(hoverSource).tvFocusAnchorRP163().then(press)
+            .background(fill,RoundedCornerShape(16.dp)).padding(horizontal=16.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                Text(title,color=ink,fontSize=17.sp,lineHeight=22.sp,fontWeight=FontWeight.SemiBold)
+                Text(description,color=if(filled) ink.copy(alpha=.72f) else TvSkinRP287.muted,fontSize=13.sp,lineHeight=18.sp)
+            }
+            if(checked!=null) TvSwitchRP287(checked,filled) else TvArrowRP287(ink)
+        }
+        return
+    }
     val shape=RoundedCornerShape(18.dp)
     val interaction=if(checked==null) Modifier.clickable(role=Role.Button,onClick=onClick) else Modifier
         .semantics {stateDescription=if(checked) tr("Activado","On") else tr("Desactivado","Off")}
@@ -118,15 +135,15 @@ internal fun SettingsTileRC103(title:String,description:String,icon:String,modif
                 drawCircle(if(checked) Color.White else Color.White,radius,Offset(size.height/2+(size.width-size.height)*position,size.height/2))
             }
             Text(if(checked) tr("ACTIVO","ON") else tr("INACTIVO","OFF"),color=if(filled) Color.White else if(checked) SettingsAccentRC103 else Muted,fontSize=10.sp,fontWeight=FontWeight.Bold)
-        } else Text("›",color=if(filled) Color.White else SettingsAccentRC103,fontSize=30.sp)
+        } else Text("›",color=if(filled) Color.White else SettingsAccentRC103,fontSize=30.sp,fontWeight=tvHeadRP287)
     }
 }
 
 @Composable
 private fun SettingsHelpPanelRC103(help:SettingsHelpRC103,modifier:Modifier=Modifier) {
-    Column(modifier.clip(RoundedCornerShape(18.dp)).background(Panel).border(1.dp,PanelBorder,RoundedCornerShape(18.dp)).padding(18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+    Column(modifier.then(if(TvSkinRP287.on) Modifier else Modifier.clip(RoundedCornerShape(18.dp)).background(Panel).border(1.dp,PanelBorder,RoundedCornerShape(18.dp))).padding(18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
         SettingsIconRC103(help.icon)
-        Text(tr("ASÍ FUNCIONA","HOW IT WORKS"),color=SettingsAccentRC103,fontSize=11.sp,fontWeight=FontWeight.Bold)
+        if(!TvSkinRP287.on) Text(tr("ASÍ FUNCIONA","HOW IT WORKS"),color=SettingsAccentRC103,fontSize=11.sp,fontWeight=FontWeight.Bold)
         Text(help.title,color=Color.White,fontSize=21.sp,lineHeight=26.sp,fontWeight=FontWeight.Bold)
         Text(help.description,color=Muted,fontSize=14.sp,lineHeight=21.sp)
         if(help.value.isNotBlank()) Text(help.value,color=SettingsAccentRC103,fontSize=14.sp,fontWeight=FontWeight.SemiBold)
@@ -143,12 +160,12 @@ internal fun SettingsDialogRC103(title:String,subtitle:String,close:()->Unit,con
             val wide=maxWidth>=720.dp
             LaunchedEffect(Unit) {withFrameNanos {};runCatching {first.requestFocus()}}
             Column(Modifier.widthIn(max=1120.dp).fillMaxWidth().heightIn(max=maxHeight)
-                .clip(RoundedCornerShape(26.dp)).background(Bg)
-                .border(1.dp,PanelBorder,RoundedCornerShape(26.dp)).padding(22.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                .then(if(TvSkinRP287.on) Modifier.tvPanelRP287(26.dp) else Modifier.clip(RoundedCornerShape(26.dp)).background(Bg)
+                .border(1.dp,PanelBorder,RoundedCornerShape(26.dp))).padding(22.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(18.dp)) {
                     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                        Text("B R U N I O  /  "+tr("TU EXPERIENCIA","YOUR EXPERIENCE"),color=SettingsAccentRC103,fontSize=10.sp,fontWeight=FontWeight.Bold)
-                        Text(title,color=Color.White,fontSize=27.sp,fontWeight=FontWeight.Bold)
+                        if(!TvSkinRP287.on) Text("B R U N I O  /  "+tr("TU EXPERIENCIA","YOUR EXPERIENCE"),color=SettingsAccentRC103,fontSize=10.sp,fontWeight=FontWeight.Bold)
+                        Text(title,color=Color.White,fontSize=27.sp,fontWeight=if(TvSkinRP287.on) FontWeight.SemiBold else FontWeight.Bold)
                         Text(subtitle,color=Muted,fontSize=13.sp,lineHeight=18.sp)
                     }
                     FocusButton(tr("Listo","Done"),modifier=Modifier.focusRequester(first)) {close()}

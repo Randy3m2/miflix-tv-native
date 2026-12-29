@@ -131,12 +131,12 @@ internal fun LocalCastHost(state: AppState) {
             val first=remember {FocusRequester()}
             LaunchedEffect(Unit) {withFrameNanos {};runCatching {first.requestFocus()} }
             Column(Modifier.widthIn(max=620.dp).heightIn(max=510.dp).background(Panel,RoundedCornerShape(24.dp)).padding(24.dp).verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                Text(tr("Conectar teléfono / PC","Connect phone / PC"),color=Color.White,fontSize=24.sp)
+                Text(tr("Conectar teléfono / PC","Connect phone / PC"),color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287)
                 Text(tr("Solo en la misma red local (Wi-Fi o Ethernet). BruniO debe permanecer abierto. No disponible durante una sala ni en Infantil.","Same local network only (Wi-Fi or Ethernet). Keep BruniO open. Unavailable during a Party or in Kids."),color=Muted,fontSize=14.sp)
                 receiver?.let {server ->
                     Text(tr("Control remoto móvil","Mobile remote control"),color=Color.White,fontSize=19.sp)
                     Text("IP: "+server.url.removePrefix("http://").substringBefore(":"),color=Color.White,fontSize=18.sp)
-                    Text(tr("Código: ","Code: ")+server.code,color=Accent,fontSize=28.sp)
+                    Text(tr("Código: ","Code: ")+server.code,color=Accent,fontSize=28.sp,fontWeight=tvHeadRP287)
                     val expired=now>server.pairUntil
                     if(!expired) {
                         QrCode(server.catalogUrl,190.dp)

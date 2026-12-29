@@ -89,7 +89,7 @@ internal fun NuvioTestScreenRP49(state:AppState,modifier:Modifier) {
         } else {
             Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                 FocusButton("‹ "+tr("Deportes","Sports")) {backToSports()}
-                Text(folder.title,color=Color.White,fontSize=21.sp)
+                Text(folder.title,color=Color.White,fontSize=21.sp,fontWeight=tvHeadRP287)
             }
             LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(4.dp)) {
                 items(folder.catalogs,key={it.type+":"+it.id}) {c ->HubCategoryChipRP42(c.name,c.id==catalog?.id) {catalogId=c.id}}

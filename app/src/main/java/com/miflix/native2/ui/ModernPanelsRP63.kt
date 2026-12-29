@@ -1,5 +1,7 @@
 package com.miflix.native2.ui
 
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,18 +34,22 @@ import com.miflix.native2.model.PartyRole
 import com.miflix.native2.model.Profile
 import kotlinx.coroutines.CancellationException
 
-internal val ModernSurfaceRP63=Color(0xFF101114)
-internal val ModernBorderRP63=Color(0xFF35373E)
+internal val ModernSurfaceRP63 get()=tvSurfaceRP287(Color(0xFF101114))
+internal val ModernBorderRP63 get()=if(TvSkinRP287.on) TvSkinRP287.line else Color(0xFF35373E)
 
 @Composable
 internal fun ModernButtonRP63(text:String,modifier:Modifier=Modifier,primary:Boolean=false,enabled:Boolean=true,destructive:Boolean=false,action:()->Unit) {
+    if(TvSkinRP287.on) {
+        TvButtonRP287(text,modifier.alpha(if(enabled) 1f else .4f).focusProperties {canFocus=enabled},primary,null,null,18.dp,destructive) {if(enabled) action()}
+        return
+    }
     var focused by remember {mutableStateOf(false)}
     val active=actionFocusVisibleRP64(focused && enabled)
     val shape=RoundedCornerShape(12.dp)
     Box(modifier.onFocusChanged {focused=it.isFocused}.focusable(enabled)
         .tvClick {if(enabled) action()}.clickable(enabled=enabled,onClick=action)
         .background(GlassActionBrushRP108(active,primary,destructive),shape)
-        .border(if(active) 2.dp else 1.dp,if(active) Accent else if(primary) Accent.copy(alpha=.55f) else ModernBorderRP63,shape)
+        .border(if(active) 2.dp else 1.dp,if(active) TvInkRP287 else if(primary) Accent.copy(alpha=.55f) else ModernBorderRP63,shape)
         .padding(horizontal=18.dp,vertical=13.dp),contentAlignment=Alignment.Center) {
         Text(text,color=if(!enabled) Color(0xFF666871) else if(active) Color.White else if(destructive) Color(0xFFFF858D) else Color.White,fontSize=15.sp,fontWeight=if(active) FontWeight.Bold else FontWeight.SemiBold)
     }
@@ -55,7 +61,7 @@ internal fun ModernDialogRP63(close:()->Unit,width:Float=.78f,content:@Composabl
         BoxWithConstraints(Modifier.fillMaxSize().padding(22.dp),contentAlignment=Alignment.Center) {
             Column(Modifier.consumeOpeningPress().width((maxWidth*width).coerceAtMost(840.dp)).heightIn(max=maxHeight)
                 .clip(RoundedCornerShape(22.dp)).background(ModernSurfaceRP63)
-                .border(1.dp,ModernBorderRP63,RoundedCornerShape(22.dp)).verticalScroll(rememberScrollState()),content=content)
+                .border(1.dp,if(TvSkinRP287.on) TvSkinRP287.line else ModernBorderRP63,RoundedCornerShape(22.dp)).verticalScroll(rememberScrollState()),content=content)
         }
     }
 }
@@ -183,7 +189,7 @@ internal fun ModernSocialSettingsRP63(state:AppState,close:()->Unit) {
 
 @Composable
 internal fun ModernSettingsGroupRP63(title:String,content:@Composable ColumnScope.()->Unit) {
-    Column(Modifier.fillMaxWidth().background(Color(0xFF141519),RoundedCornerShape(16.dp)).border(1.dp,ModernBorderRP63,RoundedCornerShape(16.dp)).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxWidth().then(if(TvSkinRP287.on) Modifier.background(Color.White.copy(alpha=.045f),RoundedCornerShape(20.dp)) else Modifier.background(Color(0xFF141519),RoundedCornerShape(16.dp)).border(1.dp,ModernBorderRP63,RoundedCornerShape(16.dp))).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
         Text(title,color=Color.White,fontSize=17.sp,fontWeight=FontWeight.SemiBold)
         content()
     }

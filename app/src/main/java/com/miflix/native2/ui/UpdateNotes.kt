@@ -628,6 +628,8 @@ internal object UpdateNotes {
             "Choose Load more at the end of the Series or Movies row. Press Right or OK to see the next titles."
     )
     val changes=if(mobileReleaseRP135) listOf(
+        "RP298: Las fuentes nativas ahora se llaman BruniO + TorBox. Con TorBox activo, BruniO prueba siempre el siguiente enlace si uno falla." to
+            "RP298: Native sources are now called BruniO + TorBox. With TorBox on, BruniO always tries the next link if one fails.",
         "RP297: TorBox explica por qué no hay enlaces y permite mostrar todos los idiomas." to
             "RP297: TorBox explains why there are no links and lets you show all languages.",
         "RP296: Carrusel de destacados, menú de título compacto, páginas de actores, estados de descarga y modo Solo descargas en celulares y tabletas." to
@@ -661,6 +663,8 @@ internal object UpdateNotes {
         "Integración de cuenta TorBox, búsqueda progresiva de fuentes, reconocimiento de audio latino y datos de partidos MLB y NBA." to
             "TorBox account integration, progressive source lookup, Latin American Spanish audio recognition and MLB/NBA matchup data."
     ) else listOf(
+        "RP298: Nuevo reproductor de TV con Party arriba a la derecha. Página BruniO + TorBox en Ajustes con tu biblioteca. Amigos con la lista a la izquierda. Atrás en Inicio va a la barra superior." to
+            "RP298: New TV player with Party at the top right. BruniO + TorBox page in Settings with your library. Friends with the list on the left. Back on Home goes to the top bar.",
         "RP297: Tarjetas más grandes, una fila por pantalla, sinopsis debajo, tráiler a tarjeta completa y movimiento más fluido. TorBox explica por qué no hay enlaces y permite mostrar todos los idiomas." to
             "RP297: Larger cards, one row per screen, synopsis underneath, full-card trailers and smoother movement. TorBox explains why there are no links and lets you show all languages.",
         "RP296: Pantallas renovadas en celulares y tabletas; en la TV no cambia nada en esta versión." to

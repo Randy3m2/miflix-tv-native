@@ -30,7 +30,7 @@ internal class TvPlaybackProbeRP275 {
     fun summary(compatibility: Boolean, audioTest: Boolean): String {
         val s = lastPlaying ?: recent
         val first = firstPlaying
-        val mode = if (compatibility) "TB compat" else "normal"
+        val mode = if (compatibility) "TB PCM stereo" else "normal"
         if (s == null) return "Local probe: $mode; no samples"
         val advance = if (first != null) (s.position - first.position) else 0
         val buffer = (s.buffered - s.position).coerceAtLeast(0)

@@ -20,9 +20,10 @@ class TimedTextRenderers(context: Context, private val timing: SubtitleTiming,
     override fun buildAudioSink(context: Context, enableFloatOutput: Boolean,
         enableAudioOutputPlaybackParams: Boolean): androidx.media3.exoplayer.audio.AudioSink? =
         if (tvCompatibilityRP274) {
-            // Avoid the custom mixer/voice capture pipeline on the affected TV source.
-            // Keep normal Media3 audio playback and manual subtitle timing.
-            super.buildAudioSink(context, false, false)
+            // The local probe proved that disabling audio restores video. Reject
+            // encoded/direct/offloaded output and decode/downmix to PCM stereo.
+            // Manual subtitle timing remains available; no voice capture.
+            headphoneAwareAudioSink(context,forceStereoPcmRP276=true)
         } else headphoneAwareAudioSink(context,timing.autoSyncRP206)
 
     override fun buildTextRenderers(context: Context, output: TextOutput, outputLooper: Looper,

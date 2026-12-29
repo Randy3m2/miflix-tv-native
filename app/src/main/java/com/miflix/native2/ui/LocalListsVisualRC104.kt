@@ -108,12 +108,12 @@ internal fun LocalListsHomeRC104(state:AppState,onOpen:(String?)->Unit) {
     var limit by androidx.compose.runtime.saveable.rememberSaveable(owner) {mutableIntStateOf(20)}
     val previews=remember(owner,extras.revision) {extras.lists(owner).map(::localListPreviewRC104)}
     Column(Modifier.fillMaxWidth().padding(vertical=20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-        Column(Modifier.padding(horizontal=40.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+        Column(Modifier.padding(horizontal=tvMarginRP286(40.dp)),verticalArrangement=Arrangement.spacedBy(5.dp)) {
             Text(tr("HECHAS POR TI","CURATED BY YOU"),color=Accent,fontSize=11.sp,fontWeight=FontWeight.Bold)
             Text(tr("Tus listas, tus historias","Your lists, your stories"),color=Color.White,fontSize=28.sp,fontWeight=FontWeight.Bold)
             Text(tr("Tus colecciones con un vistazo a lo que guardaste.","Your collections, with a peek at what you saved."),color=Muted,fontSize=14.sp)
         }
-        LazyRow(Modifier.fillMaxWidth().focusGroup(),horizontalArrangement=Arrangement.spacedBy(18.dp),contentPadding=PaddingValues(horizontal=40.dp,vertical=10.dp)) {
+        LazyRow(Modifier.fillMaxWidth().focusGroup(),horizontalArrangement=Arrangement.spacedBy(18.dp),contentPadding=PaddingValues(horizontal=tvMarginRP286(40.dp),vertical=10.dp)) {
             items(previews.take(limit),key={it.id}) {preview ->
                 LocalListCardRC104(preview,Modifier.width(304.dp).then(homeReturnFocus("local-list:${preview.id}"))) {onOpen(preview.id)}
             }

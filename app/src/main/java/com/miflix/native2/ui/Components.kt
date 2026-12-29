@@ -11,15 +11,12 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -485,7 +482,7 @@ fun NativeTextField(
     }
 }
 
-/** Keep the Netflix-style top navigation; focus moves without changing layout bounds. */
+/** Remembers which destination already took the remote after a menu press. */
 internal object HeaderNavigationRP108 {
     val policy=com.miflix.native2.data.HeaderFocusRP108()
     fun hasPending()=policy.hasPending()
@@ -499,7 +496,7 @@ fun Sidebar(screen: Screen, profileName: String, onNavigate: (Screen) -> Unit) {
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun Sidebar(screen: Screen,profileName: String,onNavigate: (Screen) -> Unit,notificationCount: Int,
-            profile: com.miflix.native2.model.Profile? = null, backgroundAlpha: Float = 0f, onHeaderFocused: (() -> Unit)? = null, onMoveDown: (() -> Unit)? = null,onEditPicture: (() -> Unit)? = null,kids: Boolean=false,onPassport: (() -> Unit)?=null,claimInitialFocus:Boolean=true,
+            profile: com.miflix.native2.model.Profile? = null, onHeaderFocused: (() -> Unit)? = null, onMoveDown: (() -> Unit)? = null,onEditPicture: (() -> Unit)? = null,kids: Boolean=false,onPassport: (() -> Unit)?=null,claimInitialFocus:Boolean=true,
             homeHeader:FocusRequester?=null,homeHeaderFallback:FocusRequester?=null) {
     val assistantOpenRP150=LocalAssistantOpenRP150.current
     val dismissAssistantRP160=LocalAssistantDismissNavigationRP160.current
@@ -514,56 +511,37 @@ fun Sidebar(screen: Screen,profileName: String,onNavigate: (Screen) -> Unit,noti
     val owner=profile?.id ?: profileName
     val headerTarget=homeHeader ?: remember(current,owner) {FocusRequester()}
     val claim=remember(current,owner,claimInitialFocus) {claimInitialFocus && HeaderNavigationRP108.policy.claim(owner,current.name)}
-    val navScroll=androidx.compose.foundation.lazy.rememberLazyListState()
-    var navFocusedRP195 by remember { mutableStateOf<Screen?>(null) }
-    var navOriginRP195 by remember { mutableFloatStateOf(0f) }
-    val navBoundsRP195=remember { mutableStateMapOf<Screen,Pair<Float,Float>>() }
-    // RP198: never fall back to Home when the user moves focus to another header control.
-    // The last focused target remains selected when focus leaves the header.
-    var profileFocused by remember { mutableStateOf(false) }
-    var assistantFocused by remember { mutableStateOf(false) }
-    var guestExitFocused by remember { mutableStateOf(false) }
-    val auxiliaryFocused = profileFocused || (!kids && assistantOpenRP150 != null && assistantFocused) ||
-        (guestExitRP150 != null && guestExitFocused)
-    val highlightedRP195=if(auxiliaryFocused) null else navFocusedRP195 ?: current
-    val targetRP195=highlightedRP195?.let { navBoundsRP195[it] }
-    val iconTargetRP198=highlightedRP195==Screen.NOTIFICATIONS || highlightedRP195==Screen.SETTINGS
-    val targetXRP195=(targetRP195?.first ?: navOriginRP195)-navOriginRP195
-    val targetWRP195=if(iconTargetRP198) 0f else targetRP195?.second ?: 0f
-    // RP200: icon destinations must not animate a sliding pill across the last nav gap.
-    // Keep the icon\'s own focus fill; jump the shared indicator directly to its final position.
-    val navIconInstantRP200=auxiliaryFocused || highlightedRP195==Screen.NOTIFICATIONS || highlightedRP195==Screen.SETTINGS || current==Screen.NOTIFICATIONS
-    val navMotionRP200:androidx.compose.animation.core.AnimationSpec<Float> = if(navIconInstantRP200) androidx.compose.animation.core.snap() else tween(175,easing=LinearOutSlowInEasing)
-    val pillXRP195=animateFloatAsState(targetXRP195,navMotionRP200,label="navPillXRP195")
-    val pillWRP195=animateFloatAsState(targetWRP195,navMotionRP200,label="navPillWidthRP195")
+    // The header control under the remote: a Screen for tabs, alerts and settings, a name for the rest.
+    var spot by remember {mutableStateOf<Any?>(null)}
+    fun focusSpot(key:Any,on:Boolean) {if(on) spot=key else if(spot==key) spot=null}
     fun navigateHeader(destination:Screen) {dismissAssistantRP160();HeaderNavigationRP108.policy.navigate(owner,destination.name);onNavigate(destination)}
-    val navItems=(if(kids) listOf(Screen.HOME to tr("Infantil","Kids"),Screen.SEARCH to tr("Buscar","Search"),Screen.MY_LIST to tr("Mi lista","My List")) else listOf(
-        Screen.HOME to tr("Inicio","Home"),
-        Screen.SEARCH to tr("Buscar","Search"),
-        Screen.FRIENDS to tr("Amigos y salas","Friends & Party"),
-        Screen.LIVE_TV to tr("En Vivo","Live"),
-        Screen.MY_LIST to tr("Mi lista","My List")
-    )).filter {guestExitRP150==null || it.first!=Screen.FRIENDS}
+    val tabs=(if(kids) listOf(TvTabRP286(Screen.HOME,tr("Infantil","Kids"),"home"),TvTabRP286(Screen.SEARCH,tr("Buscar","Search"),"search"),TvTabRP286(Screen.MY_LIST,tr("Mi lista","My List"),"library")) else listOf(
+        TvTabRP286(Screen.HOME,tr("Inicio","Home"),"home"),
+        TvTabRP286(Screen.SEARCH,tr("Buscar","Search"),"search"),
+        TvTabRP286(Screen.LIVE_TV,tr("En vivo","Live"),"live"),
+        TvTabRP286(Screen.MY_LIST,tr("Mi lista","My List"),"library"),
+        TvTabRP286(Screen.FRIENDS,tr("Amigos","Friends"),"friends")
+    )).filter {guestExitRP150==null || it.screen!=Screen.FRIENDS}
+    val tabAt=tabs.indexOfFirst {it.screen==current}
     val homeRestoringRP165=LocalHomeReturnFocus.current?.pending!=null
     val inputMode=androidx.compose.ui.platform.LocalInputModeManager.current
     val mobile=LocalMobileBrunioRP133.current
     LaunchedEffect(current,owner) {
-        // Route changes select the actual destination; leaving the header does not.
-        if(navFocusedRP195!=null && navFocusedRP195!=current) navFocusedRP195=current
+        // The tab that was pressed to get here still holds the remote; anything after it is a new move.
+        val entered=spot
         if(claim && !homeRestoringRP165) {
             // Some TV launchers leave Android in touch mode. Focus the tab before the first key.
             if(!mobile) inputMode.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard)
-            val index=navItems.indexOfFirst {it.first==current}
-            if(index>=0) navScroll.scrollToItem(index)
             repeat(6) {
                 withFrameNanos { }
-                if((navFocusedRP195!=null && navFocusedRP195!=current) || profileFocused || assistantFocused || guestExitFocused) return@LaunchedEffect
+                if(spot!=null && spot!=current && spot!=entered) return@LaunchedEffect
                 if(runCatching {headerTarget.requestFocus()}.getOrDefault(false)) return@LaunchedEffect
             }
         }
     }
     var headerHadFocus by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().height(66.dp)
+    TvTypeRP286 {
+    Box(Modifier.fillMaxWidth().height(TvLookRP286.bar)
         .then(if(homeHeaderFallback!=null) Modifier.focusRequester(homeHeaderFallback) else Modifier)
         .onPreviewKeyEvent { event ->
         if(event.key==Key.DirectionDown && onMoveDown!=null) {
@@ -573,24 +551,51 @@ fun Sidebar(screen: Screen,profileName: String,onNavigate: (Screen) -> Unit,noti
     }.onFocusChanged {
         if(it.hasFocus && !headerHadFocus) onHeaderFocused?.invoke()
         headerHadFocus=it.hasFocus
+    }.focusProperties {
+        // Up from any part of a page reaches the page's own tab. Left and Right stay in the bar.
+        onEnter={if(requestedFocusDirection==FocusDirection.Up) runCatching {headerTarget.requestFocus()}}
+        onExit={if(requestedFocusDirection==FocusDirection.Left || requestedFocusDirection==FocusDirection.Right) cancelFocusChange()}
     }.focusGroup()
-        .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha=.8f),Color.Black.copy(alpha=.35f),Color.Transparent))).padding(horizontal=24.dp),
-        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.width(116.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-        Image(painterResource(R.drawable.brunio_icon),"BruniO",Modifier.size(33.dp).clip(RoundedCornerShape(9.dp)))
+        // On Inicio the banner reaches the top of the screen and carries its own shade.
+        .then(if(homeHeader!=null) Modifier else Modifier.background(Brush.verticalGradient(listOf(Color.Black.copy(alpha=.8f),Color.Black.copy(alpha=.35f),Color.Transparent))))
+        .padding(start=TvLookRP286.margin,end=TvLookRP286.margin-3.dp,top=14.dp)) {
+        Image(painterResource(R.drawable.brunio_icon),"BruniO",Modifier.align(Alignment.CenterStart).size(32.dp).clip(RoundedCornerShape(9.dp)))
+        Box(Modifier.align(Alignment.Center)) {
+            TvTabsRP286(tabs,tabAt,tabs.indexOfFirst {it.screen==spot},{if(it==tabAt) Modifier.focusRequester(headerTarget) else Modifier},
+                onFocus={i,on->focusSpot(tabs[i].screen,on)}) {i->
+                val destination=tabs[i].screen
+                if(destination==Screen.LIVE_TV && current==destination && onMoveDown!=null) {dismissAssistantRP160();onMoveDown()} else navigateHeader(destination)
+            }
+        }
+        Row(Modifier.align(Alignment.CenterEnd),horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically) {
+        val calendarContextRP120=androidx.compose.ui.platform.LocalContext.current.applicationContext
+        val calendarOwnerRP120=if(profile==null) "" else com.miflix.native2.data.CalendarStoreRP120.owner(calendarContextRP120,profile.id)
+        val calendarRevisionRP120 by com.miflix.native2.data.CalendarStoreRP120.revision.collectAsState()
+        val sportUnreadRP120 by produceState(0,calendarOwnerRP120,calendarRevisionRP120) {
+            value=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {com.miflix.native2.data.CalendarStoreRP120.unread(calendarContextRP120,calendarOwnerRP120)}
+        }
+        if(guestExitRP150!=null) FocusButton(tr("Salir invitado","Exit guest"),onFocused={focusSpot("guest",it)},onClick=guestExitRP150)
+        if(!kids && assistantOpenRP150!=null) TvBarIconRP286("spark",tr("Asistente de BruniO","BruniO Assistant"),false,onFocus={focusSpot("assistant",it)},onClick=assistantOpenRP150)
+        if(guestExitRP150==null) {
+            val notices=notificationCount+sportUnreadRP120
+            TvBarIconRP286("bell","${tr("Avisos","Alerts")}: $notices",current==Screen.NOTIFICATIONS,
+                if(current==Screen.NOTIFICATIONS) Modifier.focusRequester(headerTarget) else Modifier,notices,{focusSpot(Screen.NOTIFICATIONS,it)}) {navigateHeader(Screen.NOTIFICATIONS)}
+        }
+        if(!kids && guestExitRP150==null) TvBarIconRP286("tune",tr("Ajustes","Settings"),current==Screen.SETTINGS,
+            if(current==Screen.SETTINGS) Modifier.focusRequester(headerTarget) else Modifier,onFocus={focusSpot(Screen.SETTINGS,it)}) {navigateHeader(Screen.SETTINGS)}
         var profileMenu by remember { mutableStateOf(false) }
         val profileAnchor=remember { FocusRequester() }
-        Box {
-        Row(Modifier.focusRequester(profileAnchor).onFocusChanged { profileFocused=it.isFocused }.tvClick { profileMenu=true }.clickable { profileMenu=true }
-            .background(GlassActionBrushRP108(false),androidx.compose.foundation.shape.CircleShape)
-            .background(if(profileFocused) Color(0xFFF5F5F5) else Color.Transparent,androidx.compose.foundation.shape.CircleShape)
-            .border(1.dp,if(profileFocused) Color(0xFFF5F5F5) else Accent.copy(alpha=.16f),androidx.compose.foundation.shape.CircleShape).padding(4.dp),
-            verticalAlignment=Alignment.CenterVertically) {
-            if(profile!=null) ProfileAvatar(profile,Modifier.size(34.dp).clip(androidx.compose.foundation.shape.CircleShape))
-            else Box(Modifier.size(34.dp),contentAlignment=Alignment.Center) { Text(profileName.take(1),color=if(profileFocused) Color(0xFF151515) else Color.White) }
+        val profileFocused=spot=="profile"
+        Box(Modifier.padding(start=6.dp)) {
+        Box(Modifier.focusRequester(profileAnchor).onFocusChanged {focusSpot("profile",it.isFocused)}.tvClick {profileMenu=true}
+            .clickable(remember {androidx.compose.foundation.interaction.MutableInteractionSource()},null) {profileMenu=true}
+            .semantics {contentDescription=tr("Perfil","Profile")+": "+profileName}
+            .border(2.5.dp,if(profileFocused) Color.White else Color.Transparent,androidx.compose.foundation.shape.CircleShape).padding(5.dp)) {
+            if(profile!=null) ProfileAvatar(profile,Modifier.size(32.dp).clip(androidx.compose.foundation.shape.CircleShape))
+            else Box(Modifier.size(32.dp).background(TvLookRP286.glass,androidx.compose.foundation.shape.CircleShape),contentAlignment=Alignment.Center) {Text(profileName.take(1),color=Color.White)}
         }
         if(profileMenu) androidx.compose.ui.window.Popup(
-            alignment=Alignment.TopStart,offset=androidx.compose.ui.unit.IntOffset(0,with(LocalDensity.current) { 58.dp.roundToPx() }),
+            alignment=Alignment.TopEnd,offset=androidx.compose.ui.unit.IntOffset(0,with(LocalDensity.current) { 52.dp.roundToPx() }),
             onDismissRequest={ profileMenu=false;runCatching { profileAnchor.requestFocus() } },
             properties=androidx.compose.ui.window.PopupProperties(focusable=true)) {
             val menuFocus=remember { FocusRequester() }
@@ -616,106 +621,8 @@ fun Sidebar(screen: Screen,profileName: String,onNavigate: (Screen) -> Unit,noti
             }
         }
         }
-        } // symmetric profile slot
-        // RP196: paint the sliding indicator within the existing 52dp nav slot.
-        // Draw phase animation cannot change measurement, parent height or Home layout.
-        Box(Modifier.weight(1f).height(52.dp)
-            .onGloballyPositioned {navOriginRP195=it.positionInRoot().x}
-            .drawBehind {
-                val x=pillXRP195.value
-                val w=pillWRP195.value
-                if(w>1f) drawRoundRect(
-                    color=Color(0xFFF5F5F5),
-                    topLeft=Offset(x,(size.height-38.dp.toPx())/2f),
-                    size=Size(w,38.dp.toPx()),
-                    cornerRadius=androidx.compose.ui.geometry.CornerRadius(19.dp.toPx())
-                )
-            }) {
-            androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxSize(),
-                state=navScroll,verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp,Alignment.CenterHorizontally),
-                contentPadding=PaddingValues(horizontal=4.dp,vertical=6.dp)) {
-                items(navItems,key={it.first}) { (destination,label) ->
-                    val activate={if(destination==Screen.LIVE_TV && current==destination && onMoveDown!=null) {dismissAssistantRP160();onMoveDown()} else navigateHeader(destination)}
-                    val loc=Modifier.onGloballyPositioned {
-                        navBoundsRP195[destination]=it.positionInRoot().x to it.size.width.toFloat()
-                    }.then(if(current==destination) Modifier.focusRequester(headerTarget) else Modifier)
-                    val focusChange:(Boolean)->Unit={ focused ->
-                        if(focused) navFocusedRP195=destination
-                    }
-                    if(destination==Screen.SEARCH) SearchNavigationButton(
-                        onFocused=focusChange,selected=highlightedRP195==destination,modifier=loc,onClick=activate,sharedHighlightRP195=true)
-                    else NavigationTab(
-                        label,selected=highlightedRP195==destination,onFocused=focusChange,modifier=loc,onClick=activate,sharedHighlightRP195=true)
-                }
-                if(guestExitRP150!=null) item(key="guest-exit-rp150") {FocusButton(tr("Salir invitado","Exit guest"),onFocused={guestExitFocused=it},onClick=guestExitRP150)}
-            }
         }
-        Row(Modifier.width(if(assistantOpenRP150!=null) 164.dp else 120.dp),horizontalArrangement=Arrangement.spacedBy(9.dp,Alignment.End),verticalAlignment=Alignment.CenterVertically) {
-            val calendarContextRP120=androidx.compose.ui.platform.LocalContext.current.applicationContext
-        val calendarOwnerRP120=if(profile==null) "" else com.miflix.native2.data.CalendarStoreRP120.owner(calendarContextRP120,profile.id)
-        val calendarRevisionRP120 by com.miflix.native2.data.CalendarStoreRP120.revision.collectAsState()
-        val sportUnreadRP120 by produceState(0,calendarOwnerRP120,calendarRevisionRP120) {
-            value=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {com.miflix.native2.data.CalendarStoreRP120.unread(calendarContextRP120,calendarOwnerRP120)}
-        }
-        if(guestExitRP150==null) NotificationButton(notificationCount+sportUnreadRP120,
-            (if(current==Screen.NOTIFICATIONS) Modifier.focusRequester(headerTarget) else Modifier)
-                .onGloballyPositioned {navBoundsRP195[Screen.NOTIFICATIONS]=it.positionInRoot().x to it.size.width.toFloat()},
-            selectedRP198=highlightedRP195==Screen.NOTIFICATIONS,
-            onFocused={if(it) navFocusedRP195=Screen.NOTIFICATIONS}) {navigateHeader(Screen.NOTIFICATIONS)}
-            if(!kids && assistantOpenRP150!=null) AssistantOrbRP155(onFocused={assistantFocused=it},onClick=assistantOpenRP150)
-            if(!kids && guestExitRP150==null) SettingsNavigationButtonRP106(current==Screen.SETTINGS,
-                (if(current==Screen.SETTINGS) Modifier.focusRequester(headerTarget) else Modifier)
-                    .onGloballyPositioned {navBoundsRP195[Screen.SETTINGS]=it.positionInRoot().x to it.size.width.toFloat()},
-                selectedRP198=highlightedRP195==Screen.SETTINGS,
-                onFocused={if(it) navFocusedRP195=Screen.SETTINGS}) {navigateHeader(Screen.SETTINGS)}
-        }
-
     }
-}
-
-@Composable
-private fun NotificationButton(count: Int,modifier:Modifier=Modifier,selectedRP198:Boolean=false,onFocused:(Boolean)->Unit={},onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    val whiteFillRP198 by animateColorAsState(if(focused || selectedRP198) Color(0xFFF5F5F5) else Color.Transparent,tween(120),label="alertFillRP198")
-    val focusScaleRP194 by animateFloatAsState(if(focused) 1.055f else 1f,tween(110),label="alertNavScale")
-    Box(modifier.size(40.dp).graphicsLayer { scaleX=focusScaleRP194;scaleY=focusScaleRP194 }.semantics { contentDescription="${tr("Avisos","Alerts")}: $count" }.onFocusChanged { focused=it.isFocused;onFocused(it.isFocused) }.tvClick(onClick).clickable(onClick=onClick)
-        .background(GlassNavBrushRP106(false,false),RoundedCornerShape(50))
-        .background(whiteFillRP198,RoundedCornerShape(50))
-        .border(1.dp,Color.White.copy(alpha=if(focused) .9f else .10f),RoundedCornerShape(50)),contentAlignment=Alignment.Center) {
-        BellIcon(if(focused || selectedRP198) Color(0xFF151515) else Color.White,Modifier.size(25.dp))
-        if(count>0) Text(if(count>9) "9+" else count.toString(),color=if(focused) Color.White else Color.Black,fontSize=10.sp,lineHeight=12.sp,
-            modifier=Modifier.align(Alignment.TopEnd).background(if(focused) Color(0xFF292929) else Color(0xFFCCCCCC),RoundedCornerShape(8.dp)).padding(horizontal=4.dp,vertical=2.dp))
-    }
-}
-
-@Composable
-private fun BellIcon(color: Color,modifier: Modifier) {
-    Canvas(modifier) {
-        val w=size.width; val h=size.height
-        val bell=androidx.compose.ui.graphics.Path().apply {
-            moveTo(w*.23f,h*.73f); lineTo(w*.3f,h*.6f); lineTo(w*.3f,h*.4f)
-            cubicTo(w*.3f,h*.08f,w*.7f,h*.08f,w*.7f,h*.4f)
-            lineTo(w*.7f,h*.6f); lineTo(w*.77f,h*.73f); close()
-        }
-        drawPath(bell,color,style=androidx.compose.ui.graphics.drawscope.Stroke(width=1.5.dp.toPx()))
-        drawCircle(color,1.7.dp.toPx(),androidx.compose.ui.geometry.Offset(w*.5f,h*.88f))
-    }
-}
-
-@Composable
-private fun SearchNavigationButton(onFocused: (Boolean) -> Unit = {},selected:Boolean=false,modifier:Modifier=Modifier,sharedHighlightRP195:Boolean=false,onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    val focusScaleRP194 by animateFloatAsState(if(focused) 1.055f else 1f,tween(110),label="searchNavScale")
-    Box(modifier.size(40.dp).graphicsLayer { val scale=if(sharedHighlightRP195) 1f else focusScaleRP194;scaleX=scale;scaleY=scale }.semantics { contentDescription=tr("Buscar","Search") }.onFocusChanged { focused=it.isFocused; onFocused(it.isFocused) }.tvClick(onClick).clickable(onClick=onClick)
-        .background(if(sharedHighlightRP195) Brush.verticalGradient(listOf(Color.Transparent,Color.Transparent)) else GlassNavBrushRP106(focused,selected),RoundedCornerShape(50))
-        .border(1.dp,if(sharedHighlightRP195) Color.Transparent else Accent.copy(alpha=if(focused) 1f else .10f),RoundedCornerShape(50)),contentAlignment=Alignment.Center) {
-        Canvas(Modifier.size(24.dp)) {
-            val ink=if(sharedHighlightRP195 && selected) Color(0xFF171717) else Color.White
-            val center=androidx.compose.ui.geometry.Offset(size.width*.4f,size.height*.4f)
-            drawCircle(ink,size.width*.29f,center,style=androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
-            drawLine(ink,androidx.compose.ui.geometry.Offset(size.width*.62f,size.height*.62f),
-                androidx.compose.ui.geometry.Offset(size.width*.94f,size.height*.94f),2.dp.toPx(),androidx.compose.ui.graphics.StrokeCap.Round)
-        }
     }
 }
 
@@ -739,34 +646,6 @@ internal fun NavigationTab(text: String,selected: Boolean,onFocused: (Boolean) -
 private fun GlassNavBrushRP106(focused:Boolean,selected:Boolean):Brush {
     val alpha=if(focused) .25f else if(selected) .16f else .02f
     return Brush.verticalGradient(listOf(Color.White.copy(alpha=alpha),Color.White.copy(alpha=alpha*.40f)))
-}
-
-@Composable
-private fun SettingsNavigationButtonRP106(selected:Boolean,modifier:Modifier=Modifier,selectedRP198:Boolean=false,onFocused:(Boolean)->Unit={},onClick:()->Unit) {
-    var focused by remember {mutableStateOf(false)}
-    val whiteFillRP198 by animateColorAsState(if(focused || selectedRP198) Color(0xFFF5F5F5) else Color.Transparent,tween(120),label="settingsFillRP198")
-    val focusScaleRP194 by animateFloatAsState(if(focused) 1.055f else 1f,tween(110),label="settingsNavScale")
-    Box(modifier.size(40.dp).graphicsLayer { scaleX=focusScaleRP194;scaleY=focusScaleRP194 }.semantics {contentDescription=tr("Ajustes","Settings")}
-        .onFocusChanged {focused=it.isFocused;onFocused(it.isFocused)}.tvClick(onClick).clickable(onClick=onClick)
-        .background(GlassNavBrushRP106(false,selected),RoundedCornerShape(50))
-        .background(whiteFillRP198,RoundedCornerShape(50))
-        .border(1.dp,Color.White.copy(alpha=if(focused) .9f else .10f),RoundedCornerShape(50)),contentAlignment=Alignment.Center) {
-        Canvas(Modifier.size(24.dp)) {
-            val center=androidx.compose.ui.geometry.Offset(size.width/2f,size.height/2f)
-            val gear=androidx.compose.ui.graphics.Path()
-            for(index in 0 until 32) {
-                val angle=index*Math.PI/16-Math.PI/2
-                val radius=size.minDimension*(if(index%4==1 || index%4==2) .44f else .34f)
-                val x=center.x+kotlin.math.cos(angle).toFloat()*radius
-                val y=center.y+kotlin.math.sin(angle).toFloat()*radius
-                if(index==0) gear.moveTo(x,y) else gear.lineTo(x,y)
-            }
-            gear.close()
-            val ink=if(focused || selectedRP198) Color(0xFF151515) else Color.White
-            drawPath(gear,ink,style=androidx.compose.ui.graphics.drawscope.Stroke(1.6.dp.toPx()))
-            drawCircle(ink,size.minDimension*.13f,center,style=androidx.compose.ui.graphics.drawscope.Stroke(1.6.dp.toPx()))
-        }
-    }
 }
 
 /** A newly opened modal consumes the key-up/repeats that opened it. */

@@ -232,7 +232,6 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
             // Already at top; intentionally no scroll or focus mutation.
         }
     }
-    val headerShade by remember { derivedStateOf { if(scroll.firstVisibleItemIndex>0) .88f else (scroll.firstVisibleItemScrollOffset/320f).coerceIn(0f,.88f) } }
     LaunchedEffect(discoveryOwner) { delay(550); state.loadHomeExtras() }
     LaunchedEffect(Unit) { state.loadDiscoveryArt() }
     // Refresh the calendar policy on foreground entry; no periodic catalog polling.
@@ -249,7 +248,15 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
     fun picks(key:String)=feed.rows[key].orEmpty()
     val openItem: (MediaSummary) -> Unit={ item -> state.launch { state.open(item) } }
     val openCollection: (CollectionTile) -> Unit={ tile -> state.launch { state.openCollection(tile.id,tile.title) } }
+    // Color of the page follows the title under the remote, once it settles.
+    var ambientRP286 by remember(positionRP165) {mutableStateOf<String?>(null)}
+    var pendingArtRP286 by remember(positionRP165) {mutableStateOf<String?>(null)}
+    LaunchedEffect(pendingArtRP286) {delay(260);ambientRP286=pendingArtRP286}
+    val outerFocusRP286=LocalPosterFocusRP200.current
+    TvTypeRP286 {
     CompositionLocalProvider(
+        LocalTvCinemaRP286 provides true,
+        LocalPosterFocusRP200 provides {item,on->if(on) pendingArtRP286=item.backdrop ?: item.poster;outerFocusRP286?.invoke(item,on)},
         LocalTvPagingRP264 provides feed,
         LocalContentTrailerAllowed provides homePreviewAllowed,
         LocalHomePositionRP165 provides positionRP165,LocalSimpleHome provides simple,LocalHomeReturnFocus provides homeReturn,LocalHomeShelfMotion provides shelfMotion,
@@ -263,7 +270,11 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
             Unit
         }) {
     BoxWithConstraints(Modifier.fillMaxSize().themePageRP186().onPreviewKeyEvent {if(it.type==KeyEventType.KeyDown) {startupInteractedRP129=true;homeReturn.pending=null};false}) {
-        val featuredHeight=if(state.compactCardsRP264) (maxHeight*.42f).coerceIn(196.dp,290.dp) else (maxHeight * .61f).coerceIn(198.dp,420.dp)
+        val screenRP286=maxHeight
+        val railRP286=(maxWidth-TvLookRP286.margin*2).value
+        // Continue watching stays whole below the banner: its heading, its cards and a safe edge.
+        val firstRowRP286=if(state.compactCardsRP264) railRP286/compactColumnsRP264(railRP286)*1.45f+118f else TvLookRP286.cell(railRP286)*.5625f+68f
+        val featuredHeight=TvLookRP286.hero(maxHeight.value,firstRowRP286).dp
         val rankedHome=picks(TvHomeCatalogRP262.FEATURED)
         fun moveUp(from:String?=positionRP165.rowKey) {
             cancelHeaderWork()
@@ -315,32 +326,11 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
             }
         }
         val heroVisible by remember(scroll) { derivedStateOf { scroll.firstVisibleItemIndex==0 } }
-        Column(Modifier.fillMaxSize()) {
-        Sidebar(Screen.HOME,state.activeProfile.name,onNavigate,state.unreadNoticeCount,state.activeProfile,
-            homeHeader=homeHeader,homeHeaderFallback=homeHeaderFallback,
-            backgroundAlpha=headerShade,onHeaderFocused={menuActive=true},onEditPicture={ state.profilePhotoEditor=state.activeProfile },kids=state.kidsMode,
-            onPassport={state.openPairing(passport=true)},
-            onMoveDown=({
-                // RP198: exit header toward the visible shelf; preserve scroll and row memory.
-                cancelHeaderWork()
-                headerWork.add(scope.launch {
-                    withFrameNanos { }
-                    val selectedRow=positionRP165.rowKey
-                    val visible=scroll.layoutInfo.visibleItemsInfo.any {it.key==selectedRow}
-                    val target=when {
-                        visible && selectedRow=="brunio-featured" -> featuredFocus
-                        visible -> rowFocusRP198[selectedRow]
-                        heroVisible && rankedHome.isNotEmpty() -> featuredFocus
-                        else -> null
-                    }
-                    val resolved=target?.let {runCatching {it.requestFocus()}.getOrDefault(false)} ?: false
-                    if(!resolved) runCatching {contentFocus.requestFocus()}
-                })
-                Unit
-            }))
-        BoxWithConstraints(Modifier.weight(1f)) {
-        val tailPadding=(maxHeight-120.dp).coerceAtLeast(42.dp)
-        val shortcutHeight=((maxHeight-14.dp)/3-49.dp).coerceIn(64.dp,BrowseTileHeight)
+        TvAmbientRP286(ambientRP286)
+        Box(Modifier.fillMaxSize()) {
+        val pageRP286=screenRP286-TvLookRP286.top
+        val tailPadding=(pageRP286-120.dp).coerceAtLeast(42.dp)
+        val shortcutHeight=((pageRP286-14.dp)/3-49.dp).coerceIn(64.dp,BrowseTileHeight)
         CompositionLocalProvider(LocalShortcutHeightRP270 provides shortcutHeight,
             LocalBringIntoViewSpec provides homeVerticalFocusSpec(keepVisible=true)) {
             LazyColumn(Modifier.fillMaxSize().smoothVerticalDpad { !scroll.isScrollInProgress }
@@ -352,9 +342,10 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                     }
                     up
                 }.onFocusChanged {if(it.hasFocus) menuActive=false}.focusRequester(contentFocus).focusGroup(),state=scroll,
-                contentPadding=PaddingValues(top=8.dp,bottom=tailPadding)) {
+                contentPadding=PaddingValues(top=TvLookRP286.top,bottom=tailPadding)) {
                 item(key="brunio-featured") {
-                    BruniOFeaturedHero(state,rankedHome,featuredHeight,heroVisible && homePreviewAllowed,featuredFocus) { focused ->
+                    BruniOFeaturedHero(state,rankedHome,featuredHeight,screenRP286,heroVisible && homePreviewAllowed,featuredFocus,
+                        Modifier.tvDissolveRP286(scroll,"brunio-featured",140.dp)) { focused ->
 
                         if(focused) {
                             positionRP165.rowKey="brunio-featured"
@@ -391,10 +382,10 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                     SpotlightRail(moodTitle(effectiveMood),picks("discovery-picks"),eyebrow=if(discoveryMood.isEmpty()) tr("PARA ESTE MOMENTO","FOR THIS MOMENT") else tr("TU ÁNIMO · TU SELECCIÓN","YOUR MOOD · YOUR PICKS"),onClick=openItem)
                 }
                 if(discoveryError) shelf(key="discovery-retry") {
-                    FeatureActionCard(tr("No se pudo cargar la selección","Could not load picks"),tr("Presiona para reintentar","Press to retry"),modifier=Modifier.padding(40.dp)) {discoveryRetry++}
+                    FeatureActionCard(tr("No se pudo cargar la selección","Could not load picks"),tr("Presiona para reintentar","Press to retry"),modifier=Modifier.padding(TvLookRP286.margin)) {discoveryRetry++}
                 }
                 if(simple) shelf(key="simple-actions") {
-                    Column(Modifier.padding(horizontal=40.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.padding(horizontal=TvLookRP286.margin,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                         Text(tr("Elige una portada y presiona OK para ver sus opciones.","Choose a cover and press OK to see its options."),color=Color.White,fontSize=20.sp)
                         Row(horizontalArrangement=Arrangement.spacedBy(14.dp)) {
                             FocusButton(tr("Buscar","Search")) {onNavigate(Screen.SEARCH)}
@@ -404,7 +395,7 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                     }
                 }
                 shelf(key="continue") {
-                    if(picks("continue").isEmpty()) Column(Modifier.fillMaxWidth().padding(horizontal=40.dp,vertical=18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                    if(picks("continue").isEmpty()) Column(Modifier.fillMaxWidth().padding(horizontal=TvLookRP286.margin,vertical=18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                         Text(tr("Seguir viendo","Continue Watching"),color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold)
                         val loading = !state.continueHomeReadyRP129 && state.tmdb.token.isNotBlank()
                         Text(if(loading) tr("Cargando tu progreso…","Loading your progress…") else tr("Lo que empieces a ver aparecerá aquí.","Titles you start watching will appear here."),color=Muted,fontSize=14.sp)
@@ -417,11 +408,11 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                 shelf(key="live_favorites") {LiveFavoritesHomeRP205(state)}
                 shelf(key="streaming") { CollectionRail(tr("Plataformas","Streaming"),StreamingTiles,openCollection) }
                 shelf(key="genres_home") { Column {
-                    Row(Modifier.fillMaxWidth().padding(start=34.dp,end=34.dp,bottom=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(start=TvLookRP286.margin,end=TvLookRP286.margin,bottom=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                         Text(tr("Explora por género","Browse by genre"),color=Color.White,fontSize=22.sp,lineHeight=27.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
                     }
                     HomeHorizontalRail {
-                    LazyRow(modifier=Modifier.fillMaxWidth().smoothHorizontalDpad().firstCardOnDown(genreScroll,firstGenre),state=genreScroll,contentPadding=PaddingValues(horizontal=34.dp,vertical=6.dp),horizontalArrangement=Arrangement.spacedBy(18.dp)) {
+                    LazyRow(modifier=Modifier.fillMaxWidth().smoothHorizontalDpad().firstCardOnDown(genreScroll,firstGenre),state=genreScroll,contentPadding=PaddingValues(horizontal=TvLookRP286.margin,vertical=6.dp),horizontalArrangement=Arrangement.spacedBy(18.dp)) {
                         items(state.genres.take(genreLimit),key={it.id}) { genre -> GenreCard(genre.copy(coverUrl=state.genreCovers[genre.id] ?: genre.coverUrl),fixedBounds=true,modifier=(if(genre.id==state.genres.firstOrNull()?.id) Modifier.focusRequester(firstGenre) else Modifier).then(homeReturnFocus("genre:${genre.id}"))) { state.launch { state.openGenre(genre) } } }
                         if(genreLimit<state.genres.size) item(key="more-genres") {
                             LoadMoreTile(Modifier.width(BrowseTileWidth).height(LocalShortcutHeightRP270.current)) {genreLimit+=20}
@@ -433,7 +424,7 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                     if(picks("comfort_comedies").isNotEmpty()) {
                         SpotlightRail(tr("Comedias para desconectar","Comfort comedies"),picks("comfort_comedies"),
                             eyebrow=tr("TUS FAVORITAS · RISAS · BUENA COMPAÑÍA","FAMILIAR FAVORITES · LAUGHS · GOOD COMPANY"),onClick=openItem)
-                    } else Column(Modifier.padding(horizontal=40.dp,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                    } else Column(Modifier.padding(horizontal=TvLookRP286.margin,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                         Text(tr("Comedias para desconectar","Comfort comedies"),color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold)
                         Text(if(state.comfortComedyLoading) tr("Preparando historias para ti…","Preparing stories for you…") else state.comfortComedyMessage.ifBlank {tr("Descubre tu próxima comedia favorita.","Find your next favorite comedies.")},color=Muted)
                         if(!state.comfortComedyLoading) FocusButton(tr("Ver comedias","Explore comedies")) {state.launch {state.loadComfortComedyHome()}}
@@ -443,7 +434,7 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                     if(state.novelasMatch && picks("novelas").isNotEmpty()) {
                         SpotlightRail(tr("Novelas que atrapan","Telenovelas to fall for"),picks("novelas"),
                             eyebrow=tr("GRANDES AMORES · SECRETOS · HISTORIAS INOLVIDABLES","BIG LOVE · SECRETS · UNFORGETTABLE STORIES"),onClick=openItem)
-                    } else Column(Modifier.padding(horizontal=40.dp,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                    } else Column(Modifier.padding(horizontal=TvLookRP286.margin,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                         Text(tr("Novelas que atrapan","Telenovelas to fall for"),color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold)
                         Text(if(state.novelasLoading) tr("Preparando historias para ti…","Preparing stories for you…") else state.novelasMessage.ifBlank {tr("Descubre tus próximas novelas favoritas.","Find your next favorite telenovelas.")},color=Muted)
                         if(!state.novelasLoading) FocusButton(tr("Ver novelas","Explore telenovelas")) {state.launch {state.loadNovelasHome()}}
@@ -504,7 +495,7 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                     if(state.holidayHomeMatches && picks("christmas_movies").isNotEmpty()) {
                         SpotlightRail(tr("Películas navideñas","Christmas Movies"),picks("christmas_movies"),
                             eyebrow=tr("UN POCO DE MAGIA NAVIDEÑA","A LITTLE CHRISTMAS MAGIC"),onClick=openItem)
-                    } else Column(Modifier.padding(horizontal=40.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    } else Column(Modifier.padding(horizontal=TvLookRP286.margin,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                         Text(tr("Películas navideñas","Christmas Movies"),color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold)
                         Text(if(state.holidayHomeLoading) tr("Cargando…","Loading…") else state.holidayHomeMessage.ifBlank {tr("Carga la selección de Navidad.","Load the Christmas selection.")},color=Muted,fontSize=14.sp)
                         if(!state.holidayHomeLoading) FocusButton(tr("Reintentar","Retry")) {state.launch {state.loadHolidayHome()}}
@@ -537,9 +528,30 @@ fun HomeScreen(state: AppState,onNavigate: (Screen) -> Unit) {
                 }
             }
         }
-
+        Sidebar(Screen.HOME,state.activeProfile.name,onNavigate,state.unreadNoticeCount,state.activeProfile,
+            homeHeader=homeHeader,homeHeaderFallback=homeHeaderFallback,
+            onHeaderFocused={menuActive=true},onEditPicture={ state.profilePhotoEditor=state.activeProfile },kids=state.kidsMode,
+            onPassport={state.openPairing(passport=true)},
+            onMoveDown=({
+                // RP198: exit header toward the visible shelf; preserve scroll and row memory.
+                cancelHeaderWork()
+                headerWork.add(scope.launch {
+                    withFrameNanos { }
+                    val selectedRow=positionRP165.rowKey
+                    val visible=scroll.layoutInfo.visibleItemsInfo.any {it.key==selectedRow}
+                    val target=when {
+                        visible && selectedRow=="brunio-featured" -> featuredFocus
+                        visible -> rowFocusRP198[selectedRow]
+                        heroVisible && rankedHome.isNotEmpty() -> featuredFocus
+                        else -> null
+                    }
+                    val resolved=target?.let {runCatching {it.requestFocus()}.getOrDefault(false)} ?: false
+                    if(!resolved) runCatching {contentFocus.requestFocus()}
+                })
+                Unit
+            }))
         }
-        }
+    }
     }
     }
 }
@@ -639,13 +651,14 @@ private fun CollectionRail(title: String, rows: List<CollectionTile>, onClick: (
     var selectedTileRP61 by androidx.compose.runtime.saveable.rememberSaveable(title) {mutableStateOf(rows.firstOrNull()?.id)}
     val tileFocusRP61=remember {mutableMapOf<String,FocusRequester>()}
     Column(Modifier.fillMaxWidth().height(208.dp)) {
-        Text(title, color = Color.White, fontSize = 22.sp, lineHeight=26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 40.dp,end=40.dp, bottom = 8.dp))
+        Text(title, color = Color.White, fontSize = 22.sp, lineHeight=26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal=TvLookRP286.margin).padding(bottom = 8.dp))
         HomeHorizontalRail {
         LazyRow(
-            modifier=Modifier.fillMaxWidth().padding(horizontal=32.dp).clipToBounds().smoothHorizontalDpad().firstCardOnDown(railScroll,firstCard,restoreIndex={rows.indexOfFirst {it.id==selectedTileRP61}.coerceAtLeast(0)},restoreFocus={index ->rows.getOrNull(index)?.let {tileFocusRP61[it.id]}}),
+            modifier=Modifier.fillMaxWidth().smoothHorizontalDpad().firstCardOnDown(railScroll,firstCard,restoreIndex={rows.indexOfFirst {it.id==selectedTileRP61}.coerceAtLeast(0)},restoreFocus={index ->rows.getOrNull(index)?.let {tileFocusRP61[it.id]}}),
             state=railScroll,
-            contentPadding = PaddingValues(horizontal=8.dp,vertical=8.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            // Each tile sits 7 dp inside its slot.
+            contentPadding = PaddingValues(horizontal=TvLookRP286.margin-7.dp,vertical=8.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             items(visible, key = { it.id }) { tile ->
                 val tileFocus=remember(tile.id) {FocusRequester()}
@@ -836,7 +849,7 @@ private fun GenreCard(g: GenreDefinition,modifier: Modifier=Modifier,fixedBounds
             Box(modifier.width(BrowseTileWidth).height(if(fixedBounds) LocalShortcutHeightRP270.current else BrowseTileHeight).graphicsLayer { scaleX=scale;scaleY=scale }
                 .onFocusChanged { focused=it.isFocused }.tvClick(onClick).clickable(onClick=onClick)
                 .clip(RoundedCornerShape(14.dp)).background(Panel)
-                .border(if(focused) 2.dp else 1.dp,if(focused) Accent else PanelBorder,RoundedCornerShape(14.dp))) {
+                .border(if(focused) 2.dp else 1.dp,if(focused) tvFocusInkRP286() else PanelBorder,RoundedCornerShape(14.dp))) {
                 if(g.coverUrl.isNotBlank()) AsyncImage(g.coverUrl,g.title,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color(0xEA08080D)))))
                 Text(g.title,color=Color.White,fontSize=18.sp,lineHeight=22.sp,fontWeight=FontWeight.Bold,

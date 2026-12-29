@@ -57,7 +57,7 @@ internal fun ExploreShortcutsRP194(
     )
     val rowHeight=LocalShortcutHeightRP270.current+43.dp
     Column(Modifier.fillMaxWidth().height(rowHeight)) {
-        Text(tr("Explorar","Explore"),color=Color.White,fontSize=22.sp,lineHeight=27.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(start=34.dp,bottom=4.dp))
+        Text(tr("Explorar","Explore"),color=Color.White,fontSize=22.sp,lineHeight=27.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(start=tvMarginRP286(34.dp),bottom=4.dp))
         HomeShortcutRail("explore-shortcuts",entries,{it.destination.name}) {entry,modifier ->
             val action=when(entry.destination) {
                 ExploreDestinationRP194.TRAILERS -> onTrailers
@@ -76,7 +76,7 @@ internal fun ExploreShortcutsRP194(
 @Composable
 private fun ExploreShortcutCardRP194(entry:ExploreArtworkRP194,modifier:Modifier,onClick:()->Unit) {
     var focused by remember {mutableStateOf(false)}
-    val stroke by animateColorAsState(if(focused) Accent else Color.White.copy(alpha=.12f),tween(120),label="exploreStroke")
+    val stroke by animateColorAsState(if(focused) tvFocusInkRP286() else Color.White.copy(alpha=.12f),tween(120),label="exploreStroke")
     val shape=RoundedCornerShape(15.dp)
     Box(
         modifier.width(BrowseTileWidth).height(LocalShortcutHeightRP270.current)

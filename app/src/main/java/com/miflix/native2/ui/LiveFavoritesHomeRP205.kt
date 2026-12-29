@@ -57,10 +57,10 @@ internal fun LiveFavoritesHomeRP205(state:AppState,mobile:Boolean=false) {
     if(!mobile) {
         Column(Modifier.fillMaxWidth().height(height+40.dp)) {
             Text(title,color=Color.White,fontSize=22.sp,lineHeight=27.sp,fontWeight=FontWeight.Bold,
-                modifier=Modifier.padding(start=40.dp,bottom=8.dp))
+                modifier=Modifier.padding(start=tvMarginRP286(40.dp),bottom=8.dp))
             if(favorites.isEmpty()) {
                 Text(tr("Añade canales a favoritos desde TV en vivo para verlos aquí.","Favorite channels in Live TV to show them here."),
-                    modifier=Modifier.padding(horizontal=40.dp),color=Muted,fontSize=13.sp)
+                    modifier=Modifier.padding(horizontal=tvMarginRP286(40.dp)),color=Muted,fontSize=13.sp)
             } else HomeShortcutRail("live-favorites",favorites,{it.provider+":"+it.channel.type+":"+it.channel.id}) {entry,modifier ->
                 val channel=entry.channel
                 var focused by remember {mutableStateOf(false)}
@@ -68,7 +68,7 @@ internal fun LiveFavoritesHomeRP205(state:AppState,mobile:Boolean=false) {
                 Box(modifier.then(homeReturnFocus("live-favorites:${entry.provider}:${channel.type}:${channel.id}"))
                     .width(homePosterSlotWidth()).height(height-12.dp).padding(horizontal=6.dp)
                     .onFocusChanged {focused=it.isFocused}.tvClick(click).clickable(onClick=click)) {
-                    Box(Modifier.fillMaxSize().border(2.dp,if(focused) Accent else Color.Transparent,RoundedCornerShape(18.dp))
+                    Box(Modifier.fillMaxSize().border(2.dp,if(focused) tvFocusInkRP286() else Color.Transparent,RoundedCornerShape(18.dp))
                         .padding(3.dp).clip(RoundedCornerShape(16.dp)).background(Panel)) {
                         LoadingArtworkRP58(channel.poster,channel.name,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color(0xD9050505)))))

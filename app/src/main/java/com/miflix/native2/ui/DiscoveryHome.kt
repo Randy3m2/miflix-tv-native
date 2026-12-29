@@ -68,7 +68,7 @@ private fun MoodTile(mood:String,selected:Boolean,modifier:Modifier=Modifier,ima
         else ->Color(0xffcab2ff)
     }
     val shape=RoundedCornerShape(16.dp)
-    val stroke by animateColorAsState(if(focused) Accent else if(selected) hue else Color.White.copy(alpha=.14f),tween(115),label="mood-focus-border")
+    val stroke by animateColorAsState(if(focused) tvFocusInkRP286() else if(selected) hue else Color.White.copy(alpha=.14f),tween(115),label="mood-focus-border")
     Box(modifier.width(BrowseTileWidth).height(LocalShortcutHeightRP270.current)
         .onFocusChanged {focused=it.isFocused}.clip(shape)
         .background(Brush.linearGradient(listOf(hue.copy(alpha=.3f),Color(0xff121521))))
@@ -109,7 +109,7 @@ internal fun MoodSelectorRowRP193(
     val rowHeight=LocalShortcutHeightRP270.current+43.dp
     Column(Modifier.fillMaxWidth().height(rowHeight)) {
         Text(tr("Elige tu estado de ánimo","Pick your vibe"),color=Color.White,fontSize=22.sp,lineHeight=27.sp,
-            fontWeight=FontWeight.Bold,modifier=Modifier.padding(start=34.dp,bottom=4.dp))
+            fontWeight=FontWeight.Bold,modifier=Modifier.padding(start=tvMarginRP286(34.dp),bottom=4.dp))
         HomeShortcutRail("mood-selector",DiscoveryMoods,{it.ifEmpty {"for-me"}}) {value,modifier ->
             MoodTile(value,mood==value,modifier.then(homeReturnFocus("mood:"+value.ifEmpty {"default"})),image=art[value]) {onMood(value)}
         }

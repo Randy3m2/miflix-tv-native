@@ -56,7 +56,7 @@ internal fun homeVerticalFocusSpec(keepVisible: Boolean = false):BringIntoViewSp
 /** One catalog group per remaining viewport. Header and artwork move as a unit in either direction. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-internal fun HomeShelfFrame(@Suppress("UNUSED_PARAMETER") index:Int,@Suppress("UNUSED_PARAMETER") scroll:LazyListState,modifier:Modifier=Modifier,content:@Composable ()->Unit) {
+internal fun HomeShelfFrame(@Suppress("UNUSED_PARAMETER") index:Int,scroll:LazyListState,modifier:Modifier=Modifier,content:@Composable ()->Unit) {
     // Focus moves immediately through Compose's lazy focus search. There is no separate
     // scroll job and no focus request delayed until an animation completes.
     val position=LocalHomePositionRP165.current
@@ -71,7 +71,7 @@ internal fun HomeShelfFrame(@Suppress("UNUSED_PARAMETER") index:Int,@Suppress("U
         if(active && target>=0 && position.rowKey==rowKey && target<scroll.layoutInfo.totalItemsCount)
             if(scroll.firstVisibleItemIndex!=target || scroll.firstVisibleItemScrollOffset!=0) scroll.animateScrollToItem(target)
     }
-    BoxWithConstraints(modifier.padding(vertical=if(rowKey in shortcutKeysRP270) 3.dp else 8.dp).onFocusChanged {
+    BoxWithConstraints(modifier.tvDissolveRP286(scroll,rowKey).padding(vertical=if(rowKey in shortcutKeysRP270) 3.dp else 8.dp).onFocusChanged {
         active=it.hasFocus
         if(active) position?.rowKey=rowKey
     }.focusGroup()) {
@@ -115,7 +115,7 @@ internal fun <T> HomeShortcutRail(
                 .firstCardOnDown(scroll,first,
                     restoreIndex={rows.indexOfFirst {id(it)==savedId}.coerceAtLeast(0)},
                     restoreFocus={index -> rows.getOrNull(index)?.let {focus[id(it)]}}),
-            state=scroll,horizontalArrangement=androidx.compose.foundation.layout.Arrangement.spacedBy(18.dp),contentPadding=androidx.compose.foundation.layout.PaddingValues(horizontal=34.dp,vertical=6.dp)
+            state=scroll,horizontalArrangement=androidx.compose.foundation.layout.Arrangement.spacedBy(18.dp),contentPadding=androidx.compose.foundation.layout.PaddingValues(horizontal=tvMarginRP286(34.dp),vertical=6.dp)
         ) {
             items(minOf(limit,rows.size),key={id(rows[it])}) {index ->
                 val row=rows[index]

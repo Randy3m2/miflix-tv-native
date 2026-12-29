@@ -271,6 +271,17 @@ internal fun MobileDetailsRP133(state:AppState) {
     if(addCollectionRP204) MobileCollectionsRP204(state,adding=item) {addCollectionRP204=false}
     var friendsOpen by remember {mutableStateOf(false)}
     var episodeMenu by remember {mutableStateOf<EpisodeSummary?>(null)}
+    val externalAllowed=!state.kidsMode && !state.selectedUpcoming
+    var externalRequest by remember(item.cloudId,state.localExtrasScope()) {mutableStateOf<MobileExternalRequest?>(null)}
+    fun externalRequestFor(browser:Boolean,ep:EpisodeSummary?=null):MobileExternalRequest {
+        val resume=state.progress[item.cloudId]
+        val target=ep ?: if(item.type=="series") state.episodes.firstOrNull {it.season==(resume?.season ?: 1) && it.episode==(resume?.episode ?: 1)} else null
+        return MobileExternalRequest(browser,com.miflix.native2.data.MobileExternalPlayback.target(item,target))
+    }
+    if(externalAllowed) externalRequest?.let {request->
+        MobileExternalPlaybackSheet(state,item,request) {externalRequest=null}
+    }
+
     var castPersonRP141 by remember(item.cloudId) {mutableStateOf<CastMember?>(null)}
     castPersonRP141?.let {person->MobileFilmographyRP141(state,person) {castPersonRP141=null}}
     LaunchedEffect(item.cloudId,state.watchedFriendsOwnerRP93) {friends=runCatching {state.friendsWhoWatchedRP93(item.cloudId)}.getOrDefault(emptyList())}
@@ -284,6 +295,10 @@ internal fun MobileDetailsRP133(state:AppState) {
     episodeMenu?.let {ep->MobileSheetRP133(ep.title,{episodeMenu=null}) {
         MobileButtonRP133(tr("Reproducir","Play"),"play",Modifier.fillMaxWidth()) {episodeMenu=null;state.launch {state.playEpisode(ep)}}
         MobileButtonRP133(tr("Elegir fuente","Choose source"),"link",Modifier.fillMaxWidth()) {episodeMenu=null;state.launch {state.chooseEpisodeSources(ep)}}
+        if(externalAllowed) {
+            MobileButtonRP133(tr("Compartir enlace de reproducción","Share streaming link"),"share",Modifier.fillMaxWidth()) {episodeMenu=null;externalRequest=externalRequestFor(false,ep)}
+            MobileButtonRP133(tr("Reproducir en navegador externo","Play on an external browser"),"link",Modifier.fillMaxWidth()) {episodeMenu=null;externalRequest=externalRequestFor(true,ep)}
+        }
         MobileButtonRP133(tr("Marcar visto","Mark watched"),"check",Modifier.fillMaxWidth()) {state.markWatched(item,ep.season,ep.episode);episodeMenu=null}
     }}
     LazyColumn(contentPadding=PaddingValues(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
@@ -299,13 +314,13 @@ internal fun MobileDetailsRP133(state:AppState) {
             Text(item.overview,color=Color.White,fontSize=15.sp,lineHeight=22.sp)
             val resume=state.progress[item.cloudId]
             if(item.type=="series" && (resume?.episode ?: 0)>0) Text(tr("Te quedaste en el episodio ","You left off at episode ")+resume?.episode,color=MobileTintRP133,fontSize=13.sp)
-            MobileButtonRP133(tr("Reproducir","Play"),"play",Modifier.fillMaxWidth(),selected=true,enabled=!state.selectedUpcoming) {state.launch {
+            MobileButtonRP133(tr("Reproducir","Play"),"play",Modifier.fillMaxWidth(),selected=true,enabled=!state.selectedUpcoming,onLongClick=if(externalAllowed) ({externalRequest=externalRequestFor(true)}) else null) {state.launch {
                 if(item.type=="series") state.episodes.firstOrNull {it.season==(resume?.season ?: 1) && it.episode==(resume?.episode ?: 1)}?.let {state.playEpisode(it)} ?: state.playSeriesFromStart() else state.playMovie()
             }}
             MobileButtonRP133(tr("Añadir a colección personalizada","Add to custom collection"),"list",Modifier.fillMaxWidth()) {addCollectionRP204=true}
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
                 MobileDetailActionRP140(if(item.cloudId in state.favorites) "check" else "plus",tr("Mi lista","My list"),selected=item.cloudId in state.favorites) {state.toggleFavorite(item)}
-                MobileDetailActionRP140("share",tr("Compartir","Share")) {shareMobileRP140(context,item,detail?.imdbId)}
+                MobileDetailActionRP140("share",tr("Compartir","Share")) {shareMobileRP140(context,item,detail?.imdbId,if(externalAllowed) ({externalRequest=externalRequestFor(false)}) else null)}
                 MobileDetailActionRP140("play",tr("Tráiler","Trailer")) {state.launch {
                     val trailer=detail?.trailers?.firstOrNull() ?: state.tmdb.previewTrailers(item).firstOrNull()
                     if(trailer==null) state.error=tr("No hay un tráiler disponible para este contenido.","No trailer is available for this title.")

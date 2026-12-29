@@ -18,13 +18,14 @@ internal fun mobileAddonRP140(stream:StreamChoice)=stream.addonName.trim().ifBla
 private val shareClientRP140 by lazy {OkHttpClient.Builder().callTimeout(8,TimeUnit.SECONDS).build()}
 private var shareJobRP140:Job?=null
 private var shareDialogRP140:android.app.AlertDialog?=null
-internal fun shareMobileRP140(context:Context,item:MediaSummary,knownImdb:String?=null) {
+internal fun shareMobileRP140(context:Context,item:MediaSummary,knownImdb:String?=null,onStreamingLink:(()->Unit)?=null) {
     val activity=context.playbackActivity() ?: return
     if(shareDialogRP140?.isShowing==true || shareJobRP140?.isActive==true) return
     shareDialogRP140=android.app.AlertDialog.Builder(activity,android.R.style.Theme_DeviceDefault_Dialog_Alert)
         .setTitle(tr("Compartir contenido","Share content"))
-        .setItems(arrayOf("BruniO",tr("Enlace de IMDb","IMDb link"))) {_,choice->
+        .setItems((listOf("BruniO",tr("Enlace de IMDb","IMDb link")) + if(onStreamingLink!=null) listOf(tr("Enlace de reproducción","Streaming link")) else emptyList()).toTypedArray()) {_,choice->
             if(choice==0) sendMobileShareRP140(context,item,com.miflix.native2.data.MobileShareRP140.link(item))
+            else if(choice==2) onStreamingLink?.invoke()
             else {
                 Toast.makeText(context,tr("Buscando enlace de IMDb…","Finding IMDb link…"),Toast.LENGTH_SHORT).show()
                 shareJobRP140=activity.lifecycleScope.launch {
@@ -47,13 +48,13 @@ internal fun shareMobileRP140(context:Context,item:MediaSummary,knownImdb:String
     dialog.show()
 }
 
-private fun sendMobileShareRP140(context:Context,item:MediaSummary,url:String) {
+internal fun sendMobileShareRP140(context:Context,item:MediaSummary,url:String,caption:String?=null,withCover:Boolean=true,subject:String=item.title) {
     if(shareJobRP140?.isActive==true) return
     val activity=context.playbackActivity() ?: return
     Toast.makeText(context,tr("Preparando contenido…","Preparing content…"),Toast.LENGTH_SHORT).show()
     shareJobRP140=activity.lifecycleScope.launch {
-        val text=com.miflix.native2.data.MobileShareRP140.text(item,url)
-        val cover=withContext(Dispatchers.IO) {runCatching {
+        val text=caption ?: com.miflix.native2.data.MobileShareRP140.text(item,url)
+        val cover=if(!withCover) null else withContext(Dispatchers.IO) {runCatching {
             val url=item.poster ?: return@runCatching null
             if(!url.startsWith("https://")) return@runCatching null
             shareClientRP140.newCall(Request.Builder().url(url).build()).execute().use {response->
@@ -74,7 +75,7 @@ private fun sendMobileShareRP140(context:Context,item:MediaSummary,url:String) {
                 FileProvider.getUriForFile(context,context.packageName+".updates",file) to mime
             }
         }.getOrNull()}
-        val send=Intent(Intent.ACTION_SEND).setType(cover?.second ?: "text/plain").putExtra(Intent.EXTRA_TEXT,text).putExtra(Intent.EXTRA_SUBJECT,item.title)
+        val send=Intent(Intent.ACTION_SEND).setType(cover?.second ?: "text/plain").putExtra(Intent.EXTRA_TEXT,text).putExtra(Intent.EXTRA_SUBJECT,subject)
         if(cover!=null) {send.putExtra(Intent.EXTRA_STREAM,cover.first);send.clipData=android.content.ClipData.newRawUri("Cover",cover.first);send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)}
         runCatching {activity.startActivity(Intent.createChooser(send,tr("Compartir contenido","Share content")))}
             .onFailure {Toast.makeText(context,tr("No se pudo compartir","Unable to share"),Toast.LENGTH_SHORT).show()}

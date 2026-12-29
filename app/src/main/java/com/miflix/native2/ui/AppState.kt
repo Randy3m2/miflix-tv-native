@@ -3786,6 +3786,18 @@ class AppState(context: Context) {
         chooseSources(item, imdb, ep.season, ep.episode)
     }
 
+    // Read-only lookup for the mobile external playback picker. Never start the player,
+    // materialize account-linked native sources, or write playback progress.
+    internal suspend fun mobileExternalSources(item:MediaSummary,season:Int,episode:Int):List<StreamChoice> {
+        if(!BuildConfig.APPLICATION_ID.startsWith("com.brunio.mobile") || kidsMode || selectedUpcoming || selected?.cloudId!=item.cloudId) return emptyList()
+        val owner=localExtrasScope()
+        fun valid()=owner==localExtrasScope() && !kidsMode && !selectedUpcoming && screen==Screen.DETAILS && selected?.cloudId==item.cloudId
+        val imdb=details?.takeIf {it.summary.cloudId==item.cloudId}?.imdbId ?: tmdb.details(item).imdbId ?: return emptyList()
+        if(!valid()) return emptyList()
+        val rows=resolveCachedSourcesRP90(item,imdb,season,episode)
+        return if(valid()) rows.filter {com.miflix.native2.data.MobileExternalPlayback.exportable(it)}.distinctBy {it.url} else emptyList()
+    }
+
     suspend fun chooseCurrentSources() {
         val item = selected ?: return
         val imdb = details?.imdbId ?: return

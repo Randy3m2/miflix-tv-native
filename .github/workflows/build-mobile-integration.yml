@@ -34,7 +34,7 @@ jobs:
         run: |
           LOG="$RUNNER_TEMP/mobile-build.log"
           set +e
-          gradle :mobile:testDebugUnitTest :mobile:assembleDebug --console=plain > "$LOG" 2>&1
+          gradle :app:testDebugUnitTest :mobile:testDebugUnitTest :mobile:assembleDebug --console=plain > "$LOG" 2>&1
           result=$?
           set -e
           if [ "$result" -ne 0 ]; then
@@ -54,7 +54,7 @@ jobs:
       - name: Upload preview APK
         uses: actions/upload-artifact@v4
         with:
-          name: BruniO-Mobile-RP286-Integrated-Preview
+          name: BruniO-Mobile-RP287-Integrated-Preview
           path: mobile/build/outputs/apk/debug/mobile-debug.apk
           if-no-files-found: error
       - name: Restore existing release signing key if configured
@@ -82,7 +82,7 @@ jobs:
         if: steps.signing.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: BruniO-Mobile-RP286-Integrated-Signed
+          name: BruniO-Mobile-RP287-Integrated-Signed
           path: BruniO-Mobile.apk
           if-no-files-found: error
       - name: Remove temporary signing key

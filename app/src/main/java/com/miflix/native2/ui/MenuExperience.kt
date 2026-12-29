@@ -31,7 +31,7 @@ internal object MenuActivity {
     fun touch() {lastInput=SystemClock.elapsedRealtime()}
 }
 
-internal data class PlaybackLoading(val item: com.miflix.native2.model.MediaSummary,val season: Int,val episode: Int,val artwork: String?,val playbackId: String?=null,val message: String="",val logo:String?=null,val artworkId:String=java.util.UUID.randomUUID().toString())
+internal data class PlaybackLoading(val item: com.miflix.native2.model.MediaSummary,val season: Int,val episode: Int,val artwork: String?,val playbackId: String?=null,val message: String="",val logo:String?=null,val artworkId:String=java.util.UUID.randomUUID().toString(),val startedAtMs:Long=0L)
 
 @Composable
 internal fun PlaybackLoadingCover(load: PlaybackLoading,onCancel: (() -> Unit)?=null) {

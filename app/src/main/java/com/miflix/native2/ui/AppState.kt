@@ -32,6 +32,8 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -1433,7 +1435,7 @@ class AppState(context: Context) {
     private val playbackCacheMutex=Mutex()
     private var sourcePrefetchRevisionRP90 by mutableIntStateOf(0)
     private fun sourcePrefetchKeyRP90()="source_prefetch_rp90:${localExtrasScope()}"
-    internal val sourcePrefetchEnabledRP90:Boolean get() {sourcePrefetchRevisionRP90;return playbackPrefs.getBoolean(sourcePrefetchKeyRP90(),!BuildConfig.APPLICATION_ID.startsWith("com.brunio.mobile"))}
+    internal val sourcePrefetchEnabledRP90:Boolean get() {sourcePrefetchRevisionRP90;return playbackPrefs.getBoolean(sourcePrefetchKeyRP90(),true)}
     internal fun saveSourcePrefetchRP90(enabled:Boolean) {
         playbackPrefs.edit().putBoolean(sourcePrefetchKeyRP90(),enabled).apply()
         sourcePrefetchRevisionRP90++
@@ -1445,6 +1447,7 @@ class AppState(context: Context) {
         val tv = TvSourceLookup()
         lateinit var result:Deferred<SourceLookupResultRP258<StreamChoice>>
         var mobileWaiters=0
+        var retainedByPlay=false
     }
     private val sourceLookups=linkedMapOf<PlaybackCacheKey,SourceLookup>()
 
@@ -1496,7 +1499,7 @@ class AppState(context: Context) {
         if(valid()) mobileWarmSourceList(current.item,imdb,next.season,next.episode,::valid)
     }
     internal suspend fun prepareNextPrebufferRP167(current:PlayerRequest,next:EpisodeSummary,safe:()->Boolean) {
-        if(!smartPrebufferEnabledRP167 || appContext.packageName=="com.brunio.mobile" || easyModeRP79 || kidsMode || watchParty!=null || current.live || playerRequest?.playbackId!=current.playbackId)return
+        if(!smartPrebufferEnabledRP167 || InstantPlayRP287.mobile(appContext.packageName) || easyModeRP79 || kidsMode || watchParty!=null || current.live || playerRequest?.playbackId!=current.playbackId)return
         val memory=appContext.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager ?: return
         if(memory.isLowRamDevice || memory.memoryClass<256)return
         val runtime=Runtime.getRuntime();if(runtime.maxMemory()-(runtime.totalMemory()-runtime.freeMemory())<48L*1024*1024)return
@@ -1521,6 +1524,7 @@ class AppState(context: Context) {
         preparedVideoRP91=entry;smartNextEntryRP167=entry;smartNextOriginRP167=current.playbackId
         val listener=object:androidx.media3.common.Player.Listener {override fun onPlayerError(error:androidx.media3.common.PlaybackException){if(preparedVideoRP91===entry)discardPreparedVideoRP91()}}
         entry.listener=listener;player.addListener(listener)
+        if(valid() && instantPrebufferAllowed()) player.prepare()
         entry.expiryJob=appScope.launch {delay(55_000);if(preparedVideoRP91===entry)discardPreparedVideoRP91()}
     }
     private var preparedVideoRP91:PreparedVideoRP91?=null
@@ -1532,7 +1536,7 @@ class AppState(context: Context) {
     )
     private var warmRetryPlanRP92:WarmRetryPlanRP92?=null
     private fun validWarmRetryRP92(plan:WarmRetryPlanRP92)=warmRetryPlanRP92===plan &&
-        detailsWarmupKeyRP90(plan.item)==plan.identity && !playerReleaseRP87.hasActive() &&
+        detailsWarmupKeyRP90(plan.item)==plan.identity && playbackLoading==null && !playerReleaseRP87.hasActive() &&
         android.os.SystemClock.elapsedRealtime()-plan.createdAt in 0 until WarmVideoPolicyRP91.TTL_MS
 
     internal fun trackSettingsRawRP92(item:MediaSummary,easy:Boolean):String {
@@ -1570,7 +1574,7 @@ class AppState(context: Context) {
         return entry.player
     }
     private suspend fun prepareVideoRP91(item:MediaSummary,imdb:String,season:Int,episode:Int,identity:Any,streams:List<StreamChoice>) {
-        if(detailsWarmupKeyRP90(item)!=identity || playerReleaseRP87.hasActive()) return
+        if(detailsWarmupKeyRP90(item)!=identity || playbackLoading!=null || playerReleaseRP87.hasActive()) return
         val progressKey=if(item.type=="series") "${item.cloudId}:s${season}e${episode}" else item.cloudId
         val saved=progress[progressKey] ?: progress[item.cloudId]?.takeIf {item.type!="series" || (it.season==season && it.episode==episode)}
         val position=saved?.position ?: 0L
@@ -1586,11 +1590,12 @@ class AppState(context: Context) {
             (memory ?: StreamOrdering.best(streams,audio,bandwidth,seconds,order,secondary,ascending,spanish)) to
                 StreamOrdering.fallbackCandidates(streams,audio,bandwidth,seconds,order,secondary,ascending,spanish)
         }
-        if(detailsWarmupKeyRP90(item)!=identity || playerReleaseRP87.hasActive()) return
+        if(detailsWarmupKeyRP90(item)!=identity || playbackLoading!=null || playerReleaseRP87.hasActive()) return
         val chosen=choices.first ?: return
         val alternatives=choices.second
-        val ordered=(listOf(chosen)+alternatives).distinctBy {it.url}
+        val ordered=(listOf(chosen)+alternatives).distinctBy {it.url}.filter(InstantPlayRP287::direct)
         val candidates=ordered.take(WarmRetryPolicyRP92.limit(ordered.size,autoplayNextLink))
+        if(candidates.isEmpty()) return
         discardPreparedVideoRP91()
         val plan=WarmRetryPlanRP92(item,imdb,season,episode,identity,candidates,position,android.os.SystemClock.elapsedRealtime())
         warmRetryPlanRP92=plan
@@ -1639,6 +1644,7 @@ class AppState(context: Context) {
                         }
                     }
                     entry.listener=listener;player.addListener(listener)
+                    if(instantPrebufferAllowed()) try {player.prepare()} catch(e:Exception) {discardPreparedVideoRP91(keepRetry=true);throw e}
                     entry.expiryJob=launch {delay(WarmVideoPolicyRP91.TTL_MS);if(preparedVideoRP91===entry) discardPreparedVideoRP91()}
                     return
                 } catch(e:CancellationException) {throw e} catch(_:Exception) {plan.rejected.add(candidate.url)}
@@ -1646,6 +1652,16 @@ class AppState(context: Context) {
         } finally {plan.running=false}
     }
 
+    private fun instantPrebufferAllowed():Boolean {
+        if(!InstantPlayRP287.enabled(easyModeRP79,LiteEdition.enabled,watchParty!=null,kidsMode)) return false
+        val am=appContext.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager ?: return false
+        val memory=android.app.ActivityManager.MemoryInfo().also {am.getMemoryInfo(it)}
+        val runtime=Runtime.getRuntime()
+        val network=appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager ?: return false
+        if(InstantPlayRP287.mobile(appContext.packageName) && MobilePerformancePolicy.snapshot(appContext)?.let(MobilePerformancePolicy::allowSourceWarmup)!=true) return false
+        return InstantPlayRP287.canPrebuffer(am.isLowRamDevice,memory.lowMemory,am.memoryClass,memory.availMem,
+            runtime.maxMemory()-(runtime.totalMemory()-runtime.freeMemory()),!network.isActiveNetworkMetered)
+    }
     private fun warmupTargetRP90(item:MediaSummary):Pair<Int,Int> {
         val saved=progress[item.cloudId]
         val target=DetailsPrefetchRP90.target(item.type,saved?.season ?: 0,saved?.episode ?: 0,saved?.percent ?: 0.0)
@@ -1668,17 +1684,13 @@ class AppState(context: Context) {
         sourceWarmupJobRP90?.takeUnless {it===job}?.cancel()
         sourceWarmupJobRP90=job;sourceWarmupKeyRP90=key
         try {
-            if(BuildConfig.APPLICATION_ID.startsWith("com.brunio.mobile")) {
-                withTimeoutOrNull(13_000L) {
-                    mobileWarmSourceList(item,imdb,target.first,target.second) {detailsWarmupKeyRP90(item)==identity}
-                }
-            } else {
-                val streams=withTimeoutOrNull(12000L) {
-                    resolveCachedSourcesRP90(item,imdb,target.first,target.second)
-                }.orEmpty()
-                if(streams.isNotEmpty() && sourceSelection==null && playbackPrefs.getBoolean(sourcePrefetchKeyRP90(),false))
-                    prepareVideoRP91(item,imdb,target.first,target.second,identity,streams)
-            }
+            if(InstantPlayRP287.mobile(appContext.packageName) && MobilePerformancePolicy.snapshot(appContext)?.let(MobilePerformancePolicy::allowSourceWarmup)!=true) return
+            val streams=withTimeoutOrNull(13_000L) {
+                resolveCachedSourcesRP90(item,imdb,target.first,target.second,
+                    onEarly=if(instantPrebufferAllowed()) ({_:SourceLookup -> }) else null)
+            }.orEmpty()
+            if(streams.isNotEmpty() && sourceSelection==null && playbackLoading==null && instantPrebufferAllowed())
+                prepareVideoRP91(item,imdb,target.first,target.second,identity,streams)
         } catch(e:CancellationException) {throw e} catch(_:Exception) {
             // Play can retry a failed speculative lookup.
         } finally {
@@ -1693,6 +1705,10 @@ class AppState(context: Context) {
         discardPreparedVideoRP91()
     }
     internal fun leaveDetailsWarmupRP90(cloudId:String) {
+        if(screen!=Screen.PLAYER && (screen!=Screen.DETAILS || selected?.cloudId!=cloudId)) {
+            val stale=sourceLookups.keys.filter {it.cloudId==cloudId}
+            stale.forEach {key->sourceLookups.remove(key)?.result?.cancel()}
+        }
         if(screen!=Screen.PLAYER || playerRequest?.let {preparedMatchRP91(it)}==null) discardPreparedVideoRP91()
         if(screen!=Screen.DETAILS && screen!=Screen.PLAYER && selected?.cloudId==cloudId && playbackLoading?.item?.cloudId==cloudId) invalidatePlaybackWork()
     }
@@ -1700,10 +1716,10 @@ class AppState(context: Context) {
     private fun playbackCacheKey(item: MediaSummary,imdb: String,season: Int,episode: Int)=PlaybackCacheKey(
         session?.userId,activeProfile.id,item.cloudId,imdb,season,episode,item.year,item.title,
         streamRepo.manifests().toList(),nativeSourceEnabled,nativeRevision,nativeOnlyRP75,nativeSpanishOnlyRP77,nativeSizeAscendingRP77,streamSizeBytes,audioLanguage,secondaryAudioLanguageRP62,easyModeRP79)
-    private suspend fun resolvePlaybackSources(item: MediaSummary,imdb: String,season: Int,episode: Int,onBatch:(suspend (List<StreamChoice>)->Unit)?=null, onOutcome:((SourceLookupResultRP258<StreamChoice>)->Unit)?=null):List<StreamChoice> {
+    private suspend fun resolvePlaybackSources(item: MediaSummary,imdb: String,season: Int,episode: Int,onBatch:(suspend (List<StreamChoice>)->Unit)?=null,onEarly:((SourceLookup)->Unit)?=null, onOutcome:((SourceLookupResultRP258<StreamChoice>)->Unit)?=null):List<StreamChoice> {
         val key=playbackCacheKey(item,imdb,season,episode)
         if(sourceWarmupKeyRP90!=null && sourceWarmupKeyRP90!=key) sourceWarmupJobRP90?.cancel()
-        return resolveCachedSourcesRP90(item,imdb,season,episode,onBatch,onOutcome)
+        return resolveCachedSourcesRP90(item,imdb,season,episode,onBatch,onOutcome,onEarly)
     }
     private suspend fun sortPlaybackRowsRP92(rows:List<StreamChoice>,item:MediaSummary?=null):List<StreamChoice> {
         val audio=audioLanguage;val secondary=secondaryAudioLanguageRP62;val order=sourceProviderOrderRP2()
@@ -1714,7 +1730,7 @@ class AppState(context: Context) {
         }
     }
     private suspend fun resolveCachedSourcesRP90(item: MediaSummary,imdb: String,season: Int,episode: Int,
-        onBatch:(suspend (List<StreamChoice>)->Unit)?=null,onOutcome:((SourceLookupResultRP258<StreamChoice>)->Unit)?=null):List<StreamChoice> {
+        onBatch:(suspend (List<StreamChoice>)->Unit)?=null,onOutcome:((SourceLookupResultRP258<StreamChoice>)->Unit)?=null,onEarly:((SourceLookup)->Unit)?=null):List<StreamChoice> {
         val key=playbackCacheKey(item,imdb,season,episode)
         if(easyModeRP79) return playbackCacheMutex.withLock {
             playbackLinkCache.get(key)?.let {return@withLock sortPlaybackRowsRP92(it.rows)}
@@ -1753,6 +1769,24 @@ class AppState(context: Context) {
             return outcome.rows
         }
         try {
+            if(onEarly!=null && onBatch==null) return coroutineScope {
+                val audio=audioLanguage
+                val early=async {
+                    lookup.tv.batches.first {InstantPlayRP287.earlyRows(it,audio).isNotEmpty()}
+                    delay(InstantPlayRP287.EARLY_GRACE_MS)
+                    sortPlaybackRowsRP92(InstantPlayRP287.earlyRows(lookup.tv.batches.value,audio),item)
+                }
+                try {
+                    select<List<StreamChoice>> {
+                        lookup.result.onAwait {result -> onOutcome?.invoke(result);result.rows}
+                        early.onAwait {rows ->
+                            if(rows.isEmpty()) outcomeRows() else {
+                                lookup.retainedByPlay=true;onEarly(lookup);rows
+                            }
+                        }
+                    }
+                } finally {early.cancel()}
+            }
             if(onBatch==null) return outcomeRows()
             return coroutineScope {
                 val updates=launch {lookup.tv.batches.collect {if(it.isNotEmpty()) onBatch(it)}}
@@ -1760,7 +1794,7 @@ class AppState(context: Context) {
             }
         } finally {
             if(mobile) lookup.mobileWaiters--
-            if(mobile && lookup.mobileWaiters==0 && !lookup.result.isCompleted && sourceLookups[key]===lookup) {
+            if(mobile && lookup.mobileWaiters==0 && !lookup.retainedByPlay && !lookup.result.isCompleted && sourceLookups[key]===lookup) {
                 sourceLookups.remove(key)
                 lookup.result.cancel()
             }
@@ -2472,7 +2506,7 @@ class AppState(context: Context) {
         private set
     fun beginPlaybackLoading(item: MediaSummary,season: Int=0,episode: Int=0,art: String?=null) {
         val knownLogo=details?.takeIf {it.summary.cloudId==item.cloudId}?.logo
-        val load=PlaybackLoading(item,season,episode,item.backdrop ?: item.poster,logo=knownLogo)
+        val load=PlaybackLoading(item,season,episode,item.backdrop ?: item.poster,logo=knownLogo,startedAtMs=android.os.SystemClock.elapsedRealtime())
         playbackLoading=load
         if(knownLogo.isNullOrBlank()) launch {
             try {
@@ -4229,11 +4263,11 @@ class AppState(context: Context) {
     }
 
     private data class SourceFallbackPlan(val owner: String?,val profile: String,val generation: Long,
-        val rows: List<StreamChoice>,val budget: com.miflix.native2.player.SourceFallbackBudget,
-        var playbackId: String,var busy: Boolean=false)
+        var rows: List<StreamChoice>,val budget: com.miflix.native2.player.SourceFallbackBudget,
+        var playbackId: String,var busy: Boolean=false,var lateLookup:SourceLookup?=null)
     private var sourceFallback: SourceFallbackPlan?=null
     private suspend fun materializeAutomaticSource(rows: List<StreamChoice>,budget: com.miflix.native2.player.SourceFallbackBudget,
-        owner: String?,valid: () -> Boolean): StreamChoice {
+        owner: String?,valid: () -> Boolean,trace:InstantPlayTraceRP287?=null): StreamChoice {
         var index=0
         while(true) {
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
@@ -4242,14 +4276,15 @@ class AppState(context: Context) {
             try {
                 return if(candidate.nativeSource==null) candidate else {
                     check(nativeStore.enabled(owner)) {tr("El motor nativo está apagado","Native engine is disabled")}
-                    withTimeoutOrNull(15_000) {nativeSources.materialize(candidate,nativeStore.token(owner),valid)}
+                    withTimeoutOrNull(InstantPlayRP287.NATIVE_PREPARE_MS) {nativeSources.materialize(candidate,nativeStore.token(owner),valid)}
                         ?: throw java.io.IOException("Source preparation timed out")
                 }
             } catch(e: CancellationException) {throw e} catch(e: Exception) {
-                if(!autoplayNextLink && !familyFallback(rows.first())) throw e
+                if((!autoplayNextLink && !familyFallback(rows.first())) || trace?.mayRetry(android.os.SystemClock.elapsedRealtime())==false) throw e
                 val next=budget.nextIndex()
                 if(next<0) throw e
                 index=next
+                trace?.retry()
                 playbackLoading=playbackLoading?.copy(message=sourceRetryMessage(index,rows.size,familyFallback(rows.first())))
             }
         }
@@ -4260,7 +4295,7 @@ class AppState(context: Context) {
         if(silent || LiteEdition.enabled) "" else tr("El enlace falló. Probando el siguiente…","Source failed. Trying the next link…")+" (${index+1}/${count})"
     /** Reuses the already loaded list; no add-on search or Supabase read is made here. */
     suspend fun tryNextPlaybackSource(req: PlayerRequest,position: Long,playing: Boolean): Boolean {
-        if(playerRequest?.playbackId!=req.playbackId || req.live) return false
+        if(playerRequest?.playbackId!=req.playbackId || req.live || req.instantPlayTrace?.mayRetry(android.os.SystemClock.elapsedRealtime())==false) return false
         nativeSources.forgetResolvedLink(req.stream.url)
         if(req.sourceMemoryKeyRP16.isNotBlank()) lastSourceRP16.remove(req.sourceMemoryKeyRP16)
         if(!(autoplayNextLink || familyFallback(req.stream)) || !appForeground || screen!=Screen.PLAYER || watchParty!=null) return false
@@ -4294,14 +4329,26 @@ class AppState(context: Context) {
         if(!online) return false
         plan.busy=true
         try {
-            while(valid()) {
-                val index=plan.budget.nextIndex()
+            while(valid() && req.instantPlayTrace?.mayRetry(android.os.SystemClock.elapsedRealtime())!=false) {
+                var index=plan.budget.nextIndex()
+                if(index<0 && plan.lateLookup!=null) {
+                    val late=plan.lateLookup!!;plan.lateLookup=null
+                    val full=try {withTimeoutOrNull(InstantPlayRP287.LATE_FALLBACK_WAIT_MS) {late.result.await()}?.rows ?: late.tv.batches.value}
+                    catch(e:CancellationException) {kotlinx.coroutines.currentCoroutineContext().ensureActive();late.tv.batches.value}
+                    catch(_:Exception) {late.tv.batches.value}
+                    if(!valid()) return false
+                    val extra=StreamOrdering.fallbackCandidates(full,audioLanguage,providerOrder=sourceProviderOrderRP2(),secondaryAudio=secondaryAudioLanguageRP62,nativeSizeAscending=nativeSizeAscendingRP77,nativeSpanishOnly=nativeSpanishOnlyRP77)
+                    plan.rows=(plan.rows+extra).distinctBy {it.url}
+                    plan.budget.extend(plan.rows.size)
+                    index=plan.budget.nextIndex()
+                }
                 if(index<0) {sourceFallback=null;return false}
                 val candidate=plan.rows[index]
+                req.instantPlayTrace?.retry()
                 beginPlaybackLoading(req.item,req.season,req.episode)
                 playbackLoading=playbackLoading?.copy(message=sourceRetryMessage(index,plan.rows.size,familyFallback(plan.rows.first())))
                 val resolved=try {
-                    if(candidate.nativeSource==null) candidate else withTimeoutOrNull(15_000) {
+                    if(candidate.nativeSource==null) candidate else withTimeoutOrNull(InstantPlayRP287.NATIVE_PREPARE_MS) {
                         nativeSources.materialize(candidate,nativeStore.token(plan.owner),::valid)
                     } ?: throw java.io.IOException("Source preparation timed out")
                 } catch(e: CancellationException) {throw e} catch(_: Exception) {continue}
@@ -4361,12 +4408,15 @@ class AppState(context: Context) {
         val rememberedRP16=if(!LiteEdition.enabled && selectedStream==null && watchParty==null && (resumeOverride ?: targetProgressRP16?.position ?: 0L)>0L)
             lastSourceRP16.get(memoryKeyRP16)?.takeIf {StreamOrdering.nativeAllowedRP77(it,audioLanguage,nativeSpanishOnlyRP77) && StreamFilters.allowed(it,item.type,item.year,streamSizeBytes,item.title) &&
                 runCatching {java.net.URI(it.url).scheme in setOf("http","https")}.getOrDefault(false)} else null
+        val instant=InstantPlayRP287.enabled(easyModeRP79,LiteEdition.enabled,watchParty!=null,kidsMode)
+        val trace=if(instant) InstantPlayTraceRP287(playbackLoading?.startedAtMs?.takeIf {it>0} ?: android.os.SystemClock.elapsedRealtime()) else null
         if(selectedStream==null) {
             val warmKey=playbackCacheKey(item,imdb,season,episode)
             var joins=0
             while(sourceWarmupKeyRP90==warmKey && joins++<WarmRetryPolicyRP92.MAX_ATTEMPTS) {
                 val pending=sourceWarmupJobRP90 ?: break
                 if(pending===kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]) break
+                if(instant) {withTimeoutOrNull(InstantPlayRP287.WARM_JOIN_MS) {pending.join()};break}
                 pending.join()
                 if(sourceWarmupJobRP90===pending) break
             }
@@ -4378,7 +4428,7 @@ class AppState(context: Context) {
         val expectedPositionRP91=if(selectedStream==null) resumeOverride ?: targetProgressRP16?.position ?: 0L else requestedPosition
         val preparedRP91=preparedVideoRP91?.takeIf {entry ->
             entry.request.item.cloudId==item.cloudId && entry.request.season==season && entry.request.episode==episode &&
-            entry.identity==warmIdentityRP91(item,imdb,season,episode) && entry.player.playerError==null &&
+            entry.identity==warmIdentityRP91(item,imdb,season,episode) && entry.player.playerError==null && entry.originalUrl !in rejectedWarmRP92 &&
             WarmVideoPolicyRP91.fresh(android.os.SystemClock.elapsedRealtime()-entry.createdAt,entry.request.resumeMs,expectedPositionRP91) &&
             (selectedStream==null || (entry.originalUrl==selectedStream.url &&
                 entry.request.stream.requestHeaders==selectedStream.requestHeaders && watchParty==null &&
@@ -4389,12 +4439,17 @@ class AppState(context: Context) {
             discardPreparedVideoRP91()
         }
         val sizeLimit=streamSizeBytes
+        var lateLookup:SourceLookup?=null
         val streamsJob = async {
-            val rows=if(rememberedRP16!=null && rememberedRP16.url !in rejectedWarmRP92) listOf(rememberedRP16)
+            val rows=if(instant && preparedRP91!=null && selectedStream==null) {
+                val lookupKey=playbackCacheKey(item,imdb,season,episode)
+                lateLookup=sourceLookups[lookupKey]?.also {it.retainedByPlay=true}
+                listOf(preparedRP91.request.stream)+(playbackLinkCache.get(lookupKey)?.rows ?: lateLookup?.tv?.batches?.value.orEmpty())
+            } else if(rememberedRP16!=null && rememberedRP16.url !in rejectedWarmRP92) listOf(rememberedRP16)
                 else if(selectedStream!=null) kotlinx.coroutines.withContext(Dispatchers.Default) {
                     (listOf(selectedStream)+fallbackStreams).distinctBy {it.url}.filter {StreamFilters.allowed(it,item.type,item.year,sizeLimit,item.title)}
                 }
-                else resolvePlaybackSources(item,imdb,season,episode)
+                else resolvePlaybackSources(item,imdb,season,episode,onEarly=if(instant && autoplayNextLink) ({lookup:SourceLookup -> lateLookup=lookup}) else null)
             if(selectedStream!=null) rows else rows.filter {it.url !in rejectedWarmRP92}
         }
         val preferredSubtitleRP78=subtitleLanguage
@@ -4410,6 +4465,7 @@ class AppState(context: Context) {
         } }
         runCatching {
             val streams = streamsJob.await()
+            trace?.sourcesReady(android.os.SystemClock.elapsedRealtime())
             if(!valid()) return@run
             val bandwidth=if(adaptiveSource) androidx.media3.exoplayer.upstream.DefaultBandwidthMeter.getSingletonInstance(appContext).bitrateEstimate else 0L
             val seconds=(details?.takeIf {it.summary.cloudId==item.cloudId}?.runtimeMinutes ?: 0)*60
@@ -4429,7 +4485,8 @@ class AppState(context: Context) {
                 if(LiteEdition.enabled) ordered.take(LitePlaybackPolicy.MAX_SOURCES) else if(com.miflix.native2.data.StreamLanguagePriority.prefersSpanish(audioLanguage)) ordered else ordered.take(com.miflix.native2.player.SourceFallbackBudget.MAX_ATTEMPTS)
             } else listOf(chosen)
             val budget=com.miflix.native2.player.SourceFallbackBudget(retryRows.size,com.miflix.native2.data.StreamLanguagePriority.prefersSpanish(audioLanguage))
-            val best=preparedRP91?.request?.stream ?: materializeAutomaticSource(retryRows,budget,playbackOwner,::valid)
+            val best=preparedRP91?.request?.stream ?: materializeAutomaticSource(retryRows,budget,playbackOwner,::valid,trace)
+            trace?.linkReady(android.os.SystemClock.elapsedRealtime(),preparedRP91!=null)
             val externalSubs = if(subsJob.isCompleted) subsJob.await() else emptyList()
             val mergedSubs = (best.subtitles + externalSubs)
                 .distinctBy { it.url }
@@ -4438,14 +4495,14 @@ class AppState(context: Context) {
                 }.thenBy { it.label })
             if(!valid()) return@run
             val enriched = best.copy(subtitles = mergedSubs)
-            playerRequest = PlayerRequest(item, enriched, season, episode, requestedPosition,sourceMemoryKeyRP16=memoryKeyRP16)
-            if(rememberedRP16!=null && rememberedRP16.url !in rejectedWarmRP92) playerRequest?.let {rememberedStartRP16=RememberedStartRP16(it.playbackId,imdb,playbackOwner,playbackProfile,ticket.generation)}
+            playerRequest = PlayerRequest(item, enriched, season, episode, requestedPosition,sourceMemoryKeyRP16=memoryKeyRP16,instantPlayTrace=trace)
+            if((rememberedRP16!=null && rememberedRP16.url !in rejectedWarmRP92) || (preparedRP91!=null && retryRows.size==1 && lateLookup==null)) playerRequest?.let {rememberedStartRP16=RememberedStartRP16(it.playbackId,imdb,playbackOwner,playbackProfile,ticket.generation)}
             playbackLoading=playbackLoading?.copy(playbackId=playerRequest?.playbackId)
             screen = Screen.PLAYER
             playerRequest?.let { onStarted?.invoke(it) }
             val req=playerRequest
-            if(automaticFallback && req!=null && retryRows.size>1) sourceFallback=SourceFallbackPlan(playbackOwner,playbackProfile,ticket.generation,
-                retryRows,budget,req.playbackId)
+            if(automaticFallback && req!=null && (retryRows.size>1 || lateLookup!=null)) sourceFallback=SourceFallbackPlan(playbackOwner,playbackProfile,ticket.generation,
+                retryRows,budget,req.playbackId,lateLookup=lateLookup)
         }.onFailure { if(it is CancellationException) throw it; if(valid()) {playbackLoading=null;if(!LiteEdition.enabled && !easyModeRP79) error=it.message} }
         if(valid()) busyMessage=null
     }
@@ -5257,7 +5314,8 @@ data class PlayerRequest(
     val sportsOwnerRP71: String = "",
     val sportsRecordingRP72: Boolean = false,
     val sportsFailedRP137: Set<String> = emptySet(),
-    val sportsRefreshedRP137: Boolean = false
+    val sportsRefreshedRP137: Boolean = false,
+    val instantPlayTrace: InstantPlayTraceRP287? = null
 )
 
 data class SourceSelection(

@@ -628,6 +628,8 @@ internal object UpdateNotes {
             "Choose Load more at the end of the Series or Movies row. Press Right or OK to see the next titles."
     )
     val changes=if(mobileReleaseRP135) listOf(
+        "RP287: Instant Play: inicio con fuentes disponibles, precarga limitada y métricas locales de reproducción." to
+            "RP287: Instant Play: early playable sources, bounded prebuffering and local startup timing.",
         "RP286: Validación estricta de títulos, años, temporadas, episodios y archivos de TorBox." to
             "RP286: Strict TorBox validation of titles, years, seasons, episodes and cached files.",
         "RP285: Tarjetas TorBox con resolución, tamaño, formatos y orden por calidad o tamaño; BruniO Native aparece primero." to

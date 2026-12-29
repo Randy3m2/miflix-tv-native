@@ -8,6 +8,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -70,6 +71,16 @@ fun PlaybackInfoDialog(player: ExoPlayer, request: PlayerRequest, close: () -> U
         val bitrate=f?.averageBitrate?.takeIf { it>0 } ?: f?.peakBitrate?.takeIf { it>0 }
         return bitrate?.let { String.format(Locale.US,"%.2f Mbps",it/1_000_000.0) } ?: "—"
     }
+    val instant=request.instantPlayTrace?.snapshot()
+    fun elapsed(ms:Long?)=ms?.let {String.format(Locale.US,"%.2f s",it/1000.0)} ?: "—"
+    val startupFacts=instant?.let {
+        listOf(tr("Primer fotograma","First frame") to elapsed(it.firstFrameMs),
+            tr("Búsqueda","Source lookup") to elapsed(it.searchMs),
+            tr("Preparación del enlace","Link preparation") to elapsed(it.preparationMs),
+            tr("Reproductor listo","Player ready") to elapsed(it.playerReadyMs),
+            tr("Reintentos","Retries") to it.retries.toString(),
+            tr("Precarga","Preloaded") to if(it.warmed) tr("Sí","Yes") else tr("No","No"))
+    }.orEmpty()
     if(LocalMobileBrunioRP133.current) {
         MobilePanelRP279(tr("Información de reproducción","Playback information"),close) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom=18.dp)) {
@@ -77,6 +88,7 @@ fun PlaybackInfoDialog(player: ExoPlayer, request: PlayerRequest, close: () -> U
                 MobileFactsRP279(listOf(tr("Origen","Source") to presentation.heading,
                     tr("Tamaño del archivo","File Size") to (request.stream.videoSize.takeIf {it>0}?.let {String.format(Locale.US,"%.2f GiB",it/1073741824.0)} ?: tr("No informado","Not reported")),
                     tr("Motor de reproducción","Playback engine") to "Media3 · ExoPlayer",tr("Búfer","Buffer") to String.format(Locale.US,"%.1f s",buffer/1000.0)))
+                if(startupFacts.isNotEmpty()) {MobileGroupRP279("Instant Play");MobileFactsRP279(startupFacts)}
                 Spacer(Modifier.height(14.dp))
                 Column(Modifier.padding(horizontal=20.dp)) {
                     Text(tr("Nombre del archivo","File name"),color=MobileLookRP274.soft,fontSize=13.sp)
@@ -115,6 +127,10 @@ fun PlaybackInfoDialog(player: ExoPlayer, request: PlayerRequest, close: () -> U
                         Box(Modifier.weight(1f)) {InfoLine(tr("Nombre del archivo","File name"),com.miflix.native2.data.PartySourcePolicy.label(request.stream.filename).ifBlank {"—"})}
                         Box(Modifier.width(160.dp)) {InfoLine(tr("Tamaño del archivo","File Size"),request.stream.videoSize.takeIf {it>0}?.let {String.format(Locale.US,"%.2f GiB",it/1073741824.0)} ?: tr("No informado","Not reported"))}
                     }}
+                    if(startupFacts.isNotEmpty()) {
+                        item {Text("INSTANT PLAY",color=Muted,fontSize=12.sp)}
+                        items(startupFacts) {(label,value)->InfoLine(label,value)}
+                    }
                     item {Text("VIDEO",color=Muted,fontSize=12.sp)}
                     item {Row(horizontalArrangement=Arrangement.spacedBy(26.dp)) {
                         Box(Modifier.weight(1f)) {InfoLine(tr("Códec","Codec"),listOfNotNull(video?.sampleMimeType,video?.codecs).joinToString(" · ").ifBlank {"—"})}

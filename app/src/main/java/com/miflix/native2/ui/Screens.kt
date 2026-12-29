@@ -1751,7 +1751,7 @@ internal data class PlaybackSetupRP92(
 
 internal data class PlaybackPreferencesRP92(
     val easy:Boolean,val strictSpanish:Boolean,val audio:String,val secondary:String,val subtitle:String,
-    val rawTracks:String,val play:Boolean,val subtitleLabel:String
+    val rawTracks:String,val play:Boolean,val subtitleLabel:String,val instant:Boolean=false
 )
 
 internal fun playbackPreferencesRP92(state:AppState,request:PlayerRequest):PlaybackPreferencesRP92 {
@@ -1762,14 +1762,14 @@ internal fun playbackPreferencesRP92(state:AppState,request:PlayerRequest):Playb
     return PlaybackPreferencesRP92(easy,easy && state.easySpanishOnlyRP83 && !request.live,
         state.audioLanguage,state.secondaryAudioLanguageRP62,subtitle,raw,
         !state.isPlaybackParked(request) && (request.sourceFallbackPlaying ?: if(state.partyRole==PartyRole.GUEST) state.watchParty?.playing ?: true else true),
-        tr("Subtítulo","Subtitle"))
+        tr("Subtítulo","Subtitle"),com.miflix.native2.data.InstantPlayRP287.enabled(easy,com.miflix.native2.data.LiteEdition.enabled,state.watchParty!=null,state.kidsMode))
 }
 
 private class UnsupportedBluRayLayout(message:String): IllegalArgumentException(message)
 
 internal fun playbackSetupRP92(context:android.content.Context,prefs:PlaybackPreferencesRP92,request:PlayerRequest,
     timing:com.miflix.native2.player.SubtitleTiming):PlaybackSetupRP92 {
-    val tvVod=!request.live && context.packageName!="com.brunio.mobile"
+    val tvVod=!request.live && !com.miflix.native2.data.InstantPlayRP287.mobile(context.packageName)
     if(tvVod) {
         val discLayout=listOf(request.stream.filename,Uri.parse(request.stream.url).path.orEmpty()).any {
             val path=it.lowercase(java.util.Locale.ROOT)
@@ -1795,13 +1795,14 @@ internal fun playbackSetupRP92(context:android.content.Context,prefs:PlaybackPre
         .setHandleAudioBecomingNoisy(true)
         .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context,http)))
         .setLoadControl(if(tvVod) tvVodLoadControl(lowMemory) else androidx.media3.exoplayer.DefaultLoadControl.Builder()
-            .setBufferDurationsMs(15000,50000,1000,1500).setTargetBufferBytes(if(com.miflix.native2.data.LiteEdition.enabled) com.miflix.native2.data.LitePlaybackPolicy.BUFFER_BYTES else 48*1024*1024)
+            .setBufferDurationsMs(15000,50000,if(prefs.instant && !request.live) com.miflix.native2.data.InstantPlayRP287.START_BUFFER_MS else 1000,if(prefs.instant && !request.live) com.miflix.native2.data.InstantPlayRP287.REBUFFER_MS else 1500).setTargetBufferBytes(if(com.miflix.native2.data.LiteEdition.enabled) com.miflix.native2.data.LitePlaybackPolicy.BUFFER_BYTES else 48*1024*1024)
             .setPrioritizeTimeOverSizeThresholds(false).build())
     if(!request.live) builder.setAudioAttributes(androidx.media3.common.AudioAttributes.Builder()
         .setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),true)
     val media=MediaItem.Builder().setUri(request.stream.url)
     if(request.liveMime.isNotBlank()) media.setMimeType(request.liveMime)
-    if(request.stream.subtitles.isNotEmpty()) media.setSubtitleConfigurations(request.stream.subtitles
+    val initialSubtitles=if(prefs.instant && !request.live) com.miflix.native2.data.InstantPlayRP287.initialSubtitles(request.stream.subtitles,text) else request.stream.subtitles
+    if(initialSubtitles.isNotEmpty()) media.setSubtitleConfigurations(initialSubtitles
         .filter { !com.miflix.native2.data.LiteEdition.enabled || MandanguitaTracks.rank(request.stream,it.lang,it.label)>=0 }
         .sortedBy {if(normalizeMediaLanguage(it.lang)==text) 0 else 1}.take(if(com.miflix.native2.data.LiteEdition.enabled) 2 else 60).map {sub ->
             MediaItem.SubtitleConfiguration.Builder(Uri.parse(sub.url)).apply {
@@ -1952,7 +1953,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             val active=prepared ?: createPlaybackPlayerRP91(context,state,request,timing)
             if(prepared!=null) {
                 try {
-                    active.prepare()
+                    if(active.playbackState==Player.STATE_IDLE) active.prepare()
                     active.playWhenReady=!state.isPlaybackParked(request) && (request.sourceFallbackPlaying ?: true)
                 } catch(e:Exception) {
                     active.release()
@@ -2368,6 +2369,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
     }
     LaunchedEffect(player,request.playbackId) {
         val watchdog=com.miflix.native2.player.SourceStallWatchdog()
+        val instantWatchdog=com.miflix.native2.player.InstantStartupWatchdogRP287()
         while(!request.live) {
             delay(500)
             val eligible=state.playerRequest?.playbackId==request.playbackId && state.watchParty==null &&
@@ -2377,7 +2379,9 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             val failure=player.playerError
             if(eligible && failure!=null && (silentFamilyPlayback || com.miflix.native2.player.SourceFallbackBudget.sourceFailure(failure.errorCode))) {
                 advanceSourceOrShow(playerFailureDetails(failure))
-            } else if(watchdog.shouldAdvance(android.os.SystemClock.elapsedRealtime(),firstFrame,
+            } else if(if(request.instantPlayTrace!=null && !firstFrame && state.autoplayNextLink)
+                    instantWatchdog.shouldAdvance(android.os.SystemClock.elapsedRealtime(),player.bufferedPosition,firstFrame,eligible)
+                else watchdog.shouldAdvance(android.os.SystemClock.elapsedRealtime(),firstFrame,
                     player.playbackState==Player.STATE_BUFFERING,eligible)) {
                 advanceSourceOrShow(if(state.autoplayNextLink) tr("La fuente se quedó cargando. Probando otro enlace.","The source stalled. Trying another link.") else tr("La fuente se quedó cargando. Elige otro enlace manualmente.","The source stalled. Choose another link manually."))
             }
@@ -2590,10 +2594,10 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             }
 
             override fun onIsPlayingChanged(value:Boolean) {retry404RP144.onPlaying(value)}
-            override fun onRenderedFirstFrame() {if(state.playerRequest?.playbackId!=request.playbackId) return;if(!com.miflix.native2.data.LiteEdition.enabled && !firstFrame && state.localExtrasScope()==assistantOwnerRP158) com.miflix.native2.data.AssistantLocalRP158.recordWatch(context,assistantOwnerRP158,request.item,request.season,request.episode,request.playbackId);if(!firstFrame && (!strictSpanishRP83 || spanishVerifiedRP83)) state.rememberSuccessfulPlaybackRP16(request);state.recordSuccessfulLiveChannel(request);if(!firstFrame) LiveHubPlaybackRP41.remember(context,state,request);state.socialPlaybackStarted(request,player.currentPosition,player.duration);if(!firstFrame) state.markLidomSourceWorking(request);firstFrame=true;if(!silentFamilyPlayback || !strictSpanishRP83 || spanishVerifiedRP83) state.finishPlaybackLoading(request.playbackId)}
+            override fun onRenderedFirstFrame() {if(state.playerRequest?.playbackId!=request.playbackId) return;request.instantPlayTrace?.firstFrame(android.os.SystemClock.elapsedRealtime());if(!com.miflix.native2.data.LiteEdition.enabled && !firstFrame && state.localExtrasScope()==assistantOwnerRP158) com.miflix.native2.data.AssistantLocalRP158.recordWatch(context,assistantOwnerRP158,request.item,request.season,request.episode,request.playbackId);if(!firstFrame && (!strictSpanishRP83 || spanishVerifiedRP83)) state.rememberSuccessfulPlaybackRP16(request);state.recordSuccessfulLiveChannel(request);if(!firstFrame) LiveHubPlaybackRP41.remember(context,state,request);state.socialPlaybackStarted(request,player.currentPosition,player.duration);if(!firstFrame) state.markLidomSourceWorking(request);firstFrame=true;if(!silentFamilyPlayback || !strictSpanishRP83 || spanishVerifiedRP83) state.finishPlaybackLoading(request.playbackId)}
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if(state.playerRequest?.playbackId!=request.playbackId) return
-                if(playbackState==Player.STATE_READY) state.socialPlaybackReady(request,player.currentPosition,player.duration)
+                if(playbackState==Player.STATE_READY) {request.instantPlayTrace?.playerReady(android.os.SystemClock.elapsedRealtime());state.socialPlaybackReady(request,player.currentPosition,player.duration)}
                 if (playbackState == Player.STATE_ENDED) {
                     state.socialPlaybackEnded(request)
                     if(state.watchParty==null && !request.live && request.momentEndMs<=0) state.localExtras.episodeEnded(request.playbackId,request.item.type=="series")
@@ -2606,6 +2610,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             }
         }
         player.addListener(listener)
+        if(player.playbackState==Player.STATE_READY) request.instantPlayTrace?.playerReady(android.os.SystemClock.elapsedRealtime())
         paused = !player.playWhenReady
         tracks = player.currentTracks
         if(tracks.groups.isNotEmpty()) listener.onTracksChanged(tracks)
@@ -3004,7 +3009,9 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         }
         if(playerMenu in listOf("content","speed","audio","subtitles")) PlayerOptionsDialog(playerMenu!!, player, tracks, speed,
             onSpeed={ speed=it; player.setPlaybackSpeed(it) },spanishOnlyRP83=strictSpanishRP83,mandanguitaAudio=trustedMandanguita,
-            externalSubtitles=externalSubtitles.filter { extra -> request.stream.subtitles.none { it.url==extra.url } }, subtitleLoading=subtitleLoading,
+            externalSubtitles=if(com.miflix.native2.data.InstantPlayRP287.enabled(state.easyModeRP79,com.miflix.native2.data.LiteEdition.enabled,state.watchParty!=null,state.kidsMode) && !request.live) (request.stream.subtitles+externalSubtitles).distinctBy {it.url}.filter {extra ->
+                player.currentMediaItem?.localConfiguration?.subtitleConfigurations.orEmpty().none {it.uri.toString()==extra.url}
+            } else externalSubtitles.filter {extra->request.stream.subtitles.none {it.url==extra.url}}, subtitleLoading=subtitleLoading,
             onExternalSubtitle={ selected ->
                 player.currentMediaItem?.let { media ->
                     val label="BruniO · ${selected.label}"

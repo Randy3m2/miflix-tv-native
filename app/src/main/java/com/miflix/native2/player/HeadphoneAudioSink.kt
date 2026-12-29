@@ -78,18 +78,26 @@ internal fun headphoneAudioProcessor(stereoOutput: () -> Boolean): AudioProcesso
 
 @UnstableApi
 @Suppress("DEPRECATION")
-internal fun headphoneAwareAudioSink(context: Context,captureRP206:SubtitleAutoSyncRP206?=null): AudioSink {
-    val processor = headphoneAudioProcessor { hasHeadphoneOutput(context) }
+internal fun headphoneAwareAudioSink(context: Context,captureRP206:SubtitleAutoSyncRP206?=null,
+    forceStereoPcmRP276:Boolean=false): AudioSink {
+    // The TV probe showed decoded output buffers but an audio clock which never
+    // started. Force standard 16-bit decoded stereo PCM for the affected route.
+    // Do not change headphone, phone, live or unrelated source behavior.
+    val processor = headphoneAudioProcessor { forceStereoPcmRP276 || hasHeadphoneOutput(context) }
     val sink = DefaultAudioSink.Builder(context).setEnableFloatOutput(false)
         .setEnableAudioTrackPlaybackParams(false).setAudioProcessors(if(captureRP206!=null) arrayOf(processor,SubtitleVoiceTapRP206(captureRP206)) else arrayOf(processor)).build()
     return object : ForwardingAudioSink(sink) {
         override fun supportsFormat(format: Format): Boolean =
             getFormatSupport(format) != AudioSink.SINK_FORMAT_UNSUPPORTED
         override fun getFormatSupport(format: Format): Int =
-            if (hasHeadphoneOutput(context) && format.sampleMimeType != MimeTypes.AUDIO_RAW)
+            if (requiresDecodedStereoRP276(forceStereoPcmRP276,hasHeadphoneOutput(context)) &&
+                format.sampleMimeType != MimeTypes.AUDIO_RAW)
                 AudioSink.SINK_FORMAT_UNSUPPORTED else super.getFormatSupport(format)
         override fun getFormatOffloadSupport(format: Format): AudioOffloadSupport =
-            if (hasHeadphoneOutput(context)) AudioOffloadSupport.DEFAULT_UNSUPPORTED
+            if (requiresDecodedStereoRP276(forceStereoPcmRP276,hasHeadphoneOutput(context))) AudioOffloadSupport.DEFAULT_UNSUPPORTED
             else super.getFormatOffloadSupport(format)
     }
 }
+
+internal fun requiresDecodedStereoRP276(forceCompatibility:Boolean,headphones:Boolean):Boolean =
+    forceCompatibility || headphones

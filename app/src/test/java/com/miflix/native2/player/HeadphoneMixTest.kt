@@ -4,6 +4,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HeadphoneMixTest {
+    @Test fun compatibilityUsesDecodedStereoEvenWithoutHeadphones() {
+        assertFalse(requiresDecodedStereoRP276(false,false))
+        assertTrue(requiresDecodedStereoRP276(false,true))
+        assertTrue(requiresDecodedStereoRP276(true,false))
+        assertTrue(requiresDecodedStereoRP276(true,true))
+        val mix=headphoneMixCoefficients(6,requiresDecodedStereoRP276(true,false))
+        assertEquals(12,mix.size)
+        assertTrue(mix[4]>0f && mix[5]>0f)
+    }
     @Test fun speakerRouteRetainsEveryChannel() {
         for (channels in 1..8) {
             val mix = headphoneMixCoefficients(channels, false)

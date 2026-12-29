@@ -38,6 +38,11 @@ internal object StreamOrdering {
         sorted(streams,preferredAudio,bandwidthBps,durationSeconds,providerOrder,secondaryAudio,nativeSizeAscending,nativeSpanishOnly,devicePenalty).firstOrNull()
     fun fallbackCandidates(streams: List<StreamChoice>,preferredAudio: String,bandwidthBps: Long=0,durationSeconds: Int=0,providerOrder:List<String> = emptyList(),secondaryAudio:String = "",nativeSizeAscending:Boolean=false,nativeSpanishOnly:Boolean=false,devicePenalty:(StreamChoice)->Int={0}): List<StreamChoice> {
         val rows=sorted(streams,preferredAudio,bandwidthBps,durationSeconds,providerOrder,secondaryAudio,nativeSizeAscending,nativeSpanishOnly,devicePenalty)
+        if(NativePriorityRP295.MARKER in providerOrder) {
+            val native=rows.filter(::nativeRP77).distinctBy {it.url}.take(NativePriorityRP295.NATIVE_ATTEMPTS)
+            val fallback=rows.filterNot(::nativeRP77).distinctBy {it.url}.take((fallbackLimit-native.size).coerceAtLeast(0))
+            return native+fallback
+        }
         if(secondaryAudio.isNotBlank()) {
             // Exhaust primary-language sources before secondary, then unknown releases.
             val primary=rows.filter {hasAudioRP62(it,preferredAudio)}.distinctBy {it.url}
@@ -58,12 +63,13 @@ internal object StreamOrdering {
     )
 
     fun sorted(streams: List<StreamChoice>, preferredAudio: String = "",bandwidthBps: Long=0,durationSeconds: Int=0,providerOrder:List<String> = emptyList(),secondaryAudio:String = "",nativeSizeAscending:Boolean=false,nativeSpanishOnly:Boolean=false,devicePenalty:(StreamChoice)->Int={0}): List<StreamChoice> {
+        val nativePriority=NativePriorityRP295.MARKER in providerOrder
         val spanish = StreamLanguagePriority.prefersSpanish(preferredAudio)
         val english = StreamLanguagePriority.prefersEnglish(preferredAudio)
         val preferredOther = preferredAudio.isNotBlank() && !spanish && !english
         val preferVariant = spanish || StreamLanguagePriority.prefersSpanish(secondaryAudio)
         // Keep the same stable tie breakers. No regex or language parsing inside the comparator.
-        return streams.asSequence().filter { playable(it) && nativeAllowedRP77(it, preferredAudio, nativeSpanishOnly) }
+        return streams.asSequence().filter { playable(it) && nativeAllowedRP77(it, preferredAudio, nativeSpanishOnly) && (!nativePriority || NativePriorityRP295.allowed(it)) }
             .map { row ->
                 val language = when {
                     secondaryAudio.isNotBlank() -> when {
@@ -89,7 +95,7 @@ internal object StreamOrdering {
                 Ranked(row, language, region, devicePenalty(row), provider, over, if (over) rate else 0L, quality,
                     NativeVodPolicyRP77.sizeKey(bytes, nativeSizeAscending && nativeRP77(row)))
             }
-            .sortedWith(compareBy<Ranked> { it.language }.thenBy { it.region }.thenBy { it.device }.thenBy { it.provider }
+            .sortedWith(compareBy<Ranked> {if(nativePriority) NativePriorityRP295.providerRank(it.stream) else 0}.thenBy { it.language }.thenBy { it.region }.thenBy { it.device }.thenBy { it.provider }
                 .thenBy { it.overBudget }.thenBy { it.excessRate }.thenByDescending { it.quality }
                 .thenByDescending { it.size })
             .map { it.stream }

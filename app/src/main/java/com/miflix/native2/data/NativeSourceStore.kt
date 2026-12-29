@@ -22,6 +22,8 @@ class NativeSourceStore(context: Context) {
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())
         }.generateKey()
     }
+    fun cloudLinked(owner:String?)=owner!=null && prefs.getBoolean("cloud_linked_rp295_$owner",false)
+    fun setCloudLinked(owner:String,value:Boolean) {prefs.edit().putBoolean("cloud_linked_rp295_$owner",value).apply()}
     fun enabled(owner: String?)=owner!=null && prefs.getBoolean("enabled_$owner",false)
     fun hasKey(owner: String?)=owner!=null && prefs.contains("key_$owner")
     fun onlyNative(owner:String?)=owner!=null && prefs.getBoolean("only_native_rp75_$owner",false)
@@ -43,5 +45,5 @@ class NativeSourceStore(context: Context) {
         prefs.edit().putString("key_$owner",Base64.encodeToString(cipher.iv,Base64.NO_WRAP)+":"+Base64.encodeToString(encrypted,Base64.NO_WRAP)).apply()
     }
     fun enable(owner: String,value: Boolean) { prefs.edit().putBoolean("enabled_$owner",value).apply() }
-    fun clear(owner: String) { prefs.edit().remove("key_$owner").remove("enabled_$owner").remove("only_native_rp75_$owner").apply() }
+    fun clear(owner: String) { prefs.edit().remove("key_$owner").remove("enabled_$owner").remove("only_native_rp75_$owner").remove("cloud_linked_rp295_$owner").apply() }
 }

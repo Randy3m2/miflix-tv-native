@@ -50,6 +50,14 @@ class SupabaseRepository(private val url: String, private val key: String) {
         return (response.optJSONObject("home") ?: JSONObject()) to response.optLong("updatedAt",0L)
     }
 
+    /** Never put the token in account JSON or profile backups. This deliberately uses its own opt-in function. */
+    internal suspend fun torBoxSyncRP295(session:CloudSession,action:String,token:String?=null,enabled:Boolean?=null):JSONObject {
+        val payload=JSONObject().put("action",action)
+        if(token!=null) payload.put("token",token)
+        if(enabled!=null) payload.put("enabled",enabled)
+        return JSONObject(Http.text("$url/functions/v1/brunio-torbox-sync","POST",headers(session),payload.toString(),timeoutMs=5000))
+    }
+
     suspend fun login(email: String, password: String): CloudSession {
         val body = JSONObject().put("email", email).put("password", password).toString()
         val j = JSONObject(Http.text("$url/auth/v1/token?grant_type=password", "POST", headers(), body))

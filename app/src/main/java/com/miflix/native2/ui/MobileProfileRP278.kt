@@ -144,9 +144,10 @@ internal fun MobileAddonsRP278(state:AppState,torbox:()->Unit,back:()->Unit) {
     var remove by remember {mutableStateOf<String?>(null)}
     val scope=rememberCoroutineScope()
     val permits=remember {Semaphore(3)}
-    LaunchedEffect(state.addonManifests.toList()) {
+    val activeManifests=state.activeVodManifestsRP295()
+    LaunchedEffect(activeManifests) {
         launch {runCatching {state.inspectAddonOrderRP2()}}
-        state.addonManifests.forEach {manifest->launch {permits.withPermit {runCatching {AddonArtworkRP126.load(manifest)}.getOrNull()?.let {metadata[manifest]=it}}}}
+        activeManifests.forEach {manifest->launch {permits.withPermit {runCatching {AddonArtworkRP126.load(manifest)}.getOrNull()?.let {metadata[manifest]=it}}}}
     }
     fun name(manifest:String)=metadata[manifest]?.name ?: state.orderedSourceAddonsRP2(language).firstOrNull {it.id==AddonPriorityRP2.id(manifest)}?.name ?: "Add-on"
     fun check() {
@@ -170,7 +171,7 @@ internal fun MobileAddonsRP278(state:AppState,torbox:()->Unit,back:()->Unit) {
             MobileSettingRP278("BruniO + TorBox","link",value=if(state.nativeSourceEnabled) tr("Activado","On") else tr("Desactivado","Off"),click=torbox)
             MobileDividerRP278()
         }
-        item("new") {Column(Modifier.widthIn(max=560.dp).padding(horizontal=20.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        if(!state.nativePriorityRP295) item("new") {Column(Modifier.widthIn(max=560.dp).padding(horizontal=20.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             MobileFieldRP278(url,{url=it;checked=null},"https://…/manifest.json",keyboard=KeyboardType.Uri) {check()}
             val found=checked
             if(found==null) MobilePillRP274(if(busy) tr("Comprobando…","Checking…") else tr("Comprobar add-on","Check add-on"),Modifier.fillMaxWidth(),primary=false,enabled=!busy && url.isNotBlank()) {check()}
@@ -183,21 +184,24 @@ internal fun MobileAddonsRP278(state:AppState,torbox:()->Unit,back:()->Unit) {
         }}
         item("order") {Column(Modifier.padding(top=14.dp)) {
             MobileHeadingRP274(tr("Orden de prioridad","Priority order"))
-            MobileNoteRP276(tr("BruniO busca primero en el add-on de arriba. Cada idioma guarda su orden.","BruniO tries the top add-on first. Each language keeps its own order."),Modifier.padding(horizontal=20.dp))
-            MobileTabsRP277(listOf("es" to "Español","en" to "English"),language,20.dp) {language=it}
+            MobileNoteRP276(if(state.nativePriorityRP295) tr("Solo Native y RenTV. Los demás complementos permanecen pausados.","Only Native and RenTV. Your other add-ons remain paused.") else tr("BruniO busca primero en el add-on de arriba. Cada idioma guarda su orden.","BruniO tries the top add-on first. Each language keeps its own order."),Modifier.padding(horizontal=20.dp))
+            if(!state.nativePriorityRP295) MobileTabsRP277(listOf("es" to "Español","en" to "English"),language,20.dp) {language=it}
         }}
+        if(state.nativePriorityRP295) item("native-priority") {
+            MobileSettingRP278("BruniO Native · TorBox","link",detail=tr("Primera prioridad · Instant Play","First priority · Instant Play"),click=torbox)
+        }
         itemsIndexed(rows,key={_,it->it.id}) {index,addon->
-            val manifest=state.addonManifests.firstOrNull {AddonPriorityRP2.id(it)==addon.id}
+            val manifest=activeManifests.firstOrNull {AddonPriorityRP2.id(it)==addon.id}
             val details=metadata[manifest]
-            Row(Modifier.fillMaxWidth().then(if(manifest!=null) Modifier.clickable(onClickLabel=tr("Opciones","Options"),role=Role.Button) {options=manifest} else Modifier).heightIn(min=70.dp).padding(start=20.dp,end=8.dp,top=8.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth().then(if(manifest!=null && !state.nativePriorityRP295) Modifier.clickable(onClickLabel=tr("Opciones","Options"),role=Role.Button) {options=manifest} else Modifier).heightIn(min=70.dp).padding(start=20.dp,end=8.dp,top=8.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(MobileLookRP274.glass),contentAlignment=Alignment.Center) {
                     if(!details?.logo.isNullOrBlank()) AsyncImage(details?.logo,null,Modifier.fillMaxSize()) else MobileGlyphRP274("link",size=19.dp)
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(details?.name ?: addon.name,color=Color.White,fontSize=16.sp,lineHeight=21.sp,fontWeight=FontWeight.SemiBold,maxLines=2,overflow=TextOverflow.Ellipsis)
-                    if(manifest!=null) Text(MobileProfileFormatRP278.limit(state.addonLimitRP7(manifest)),color=MobileLookRP274.soft,fontSize=14.sp,maxLines=2)
+                    Text(if(state.nativePriorityRP295) "RenTV / Mandanguita" else details?.name ?: addon.name,color=Color.White,fontSize=16.sp,lineHeight=21.sp,fontWeight=FontWeight.SemiBold,maxLines=2,overflow=TextOverflow.Ellipsis)
+                    if(manifest!=null) Text(if(state.nativePriorityRP295) tr("Alternativa","Fallback") else MobileProfileFormatRP278.limit(state.addonLimitRP7(manifest)),color=MobileLookRP274.soft,fontSize=14.sp,maxLines=2)
                 }
-                Row {
+                if(!state.nativePriorityRP295) Row {
                     if(index>0) MobileGlyphButtonRP274("up",tr("Subir prioridad","Raise priority")) {state.moveSourceAddonRP2(addon.id,-1,language)} else Spacer(Modifier.size(44.dp))
                     if(index<rows.lastIndex) MobileGlyphButtonRP274("down",tr("Bajar prioridad","Lower priority")) {state.moveSourceAddonRP2(addon.id,1,language)} else Spacer(Modifier.size(44.dp))
                 }

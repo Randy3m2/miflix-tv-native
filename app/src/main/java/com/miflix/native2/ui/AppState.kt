@@ -1389,6 +1389,10 @@ class AppState(context: Context) {
     val nativeSourceEnabled: Boolean get() { nativeRevision;return nativeStore.enabled(session?.userId) }
     val nativeSourceConfigured: Boolean get() { nativeRevision;return nativeStore.hasKey(session?.userId) }
     val nativeOnlyRP75:Boolean get() {nativeRevision;return nativeStore.onlyNative(session?.userId)}
+    internal val nativePriorityRP295:Boolean get() = nativeSourceEnabled && !LiteEdition.enabled && !easyModeRP79
+    internal fun activeVodManifestsRP295():List<String> =
+        NativePriorityRP295.manifests(streamRepo.manifests(),nativePriorityRP295)
+    private val nativeFallbackRepoRP295=StreamRepository(BundledAddonsRP12.mandanguita)
     internal val offerNativeSetupRP75:Boolean get() {nativeRevision;return nativeStore.offerSetup(session?.userId)}
     internal fun dismissNativeSetupRP75() {
         session?.userId?.let {nativeStore.dismissSetup(it);nativeRevision++}
@@ -1407,29 +1411,136 @@ class AppState(context: Context) {
         playbackPrefs.edit().putBoolean(nativeOptionKeyRP77(name),value).apply()
         nativeOptionsRevisionRP77++;nativeSources.invalidate();invalidatePlaybackWork()
     }
+    private val nativeCloudMutexRP295=Mutex()
+    var nativeCloudBusyRP295 by mutableStateOf(false)
+        private set
+    var nativeCloudStatusRP295 by mutableStateOf("")
+        private set
+    internal val nativeCloudLinkedRP295:Boolean get() {nativeRevision;return nativeStore.cloudLinked(session?.userId)}
+    private fun nativeConfigChangedRP295() {
+        nativeRevision++;nativeSources.invalidate();invalidatePlaybackWork()
+    }
+    private suspend fun restoreNativeAccountRP295(account:CloudSession,revision:Int) = nativeCloudMutexRP295.withLock {
+        if(LiteEdition.enabled || session?.userId!=account.userId || nativeRevision!=revision || nativeSourceSaving || nativeCloudBusyRP295) return@withLock
+        try {
+            val result=cloud.torBoxSyncRP295(account,"read")
+            if(session?.userId!=account.userId || nativeRevision!=revision || nativeSourceSaving) return@withLock
+            when(result.optString("state")) {
+                "linked" -> {
+                    val token=result.optString("token")
+                    if(token.length !in 16..256 || token.any {it.isWhitespace()}) return@withLock
+                    val owner=account.userId
+                    val enabled=result.optBoolean("enabled")
+                    if(token!=nativeStore.token(owner) || enabled!=nativeStore.enabled(owner) || !nativeStore.cloudLinked(owner)) {
+                        nativeStore.save(owner,token);nativeStore.enable(owner,enabled);nativeStore.setCloudLinked(owner,true)
+                        nativeStore.dismissSetup(owner);nativeConfigChangedRP295()
+                    }
+                    nativeCloudStatusRP295=tr("TorBox sincronizado con tu cuenta.","TorBox synced with your account.")
+                }
+                "unlinked" -> if(nativeStore.cloudLinked(account.userId)) {
+                    nativeStore.clear(account.userId);nativeConfigChangedRP295()
+                }
+                else -> Unit
+            }
+            Unit
+        } catch(e:CancellationException) {throw e} catch(_:Exception) {
+            // Older server deployments and network loss must not break sign-in or local playback.
+        }
+    }
+    fun syncNativeAccountRP295() {
+        val account=session ?: return
+        if(nativeCloudBusyRP295 || nativeSourceSaving || kidsMode || easyModeRP79 || LiteEdition.enabled) return
+        val token=nativeStore.token(account.userId)
+        if(token.isBlank()) return
+        val revision=nativeRevision
+        nativeCloudBusyRP295=true;nativeCloudStatusRP295=""
+        appScope.launch {
+            try {
+                nativeCloudMutexRP295.withLock {
+                    if(session?.userId!=account.userId || revision!=nativeRevision) return@withLock
+                    val result=cloud.torBoxSyncRP295(account,"link",token,nativeStore.enabled(account.userId))
+                    check(result.optString("state")=="linked")
+                    if(session?.userId==account.userId && revision==nativeRevision) {
+                        nativeStore.setCloudLinked(account.userId,true);nativeRevision++
+                        nativeCloudStatusRP295=tr("TorBox sincronizado con tu cuenta.","TorBox synced with your account.")
+                    }
+                }
+            } catch(e:CancellationException) {throw e} catch(_:Exception) {
+                if(session?.userId==account.userId) nativeCloudStatusRP295=tr("No se pudo sincronizar. Tu clave sigue guardada en este dispositivo.","Could not sync. Your key remains saved on this device.")
+            } finally {nativeCloudBusyRP295=false}
+        }
+    }
     fun toggleNativeSources() {
-        val owner=session?.userId ?: run { error=tr("Inicia sesión primero","Sign in first");return }
+        val account=session ?: run { error=tr("Inicia sesión primero","Sign in first");return }
+        val owner=account.userId
+        if(nativeCloudBusyRP295 || nativeSourceSaving) return
         if(!nativeSourceEnabled && nativeStore.token(owner).isBlank()) { error=tr("Guarda primero tu API key de TorBox","Save your TorBox API key first");return }
-        nativeStore.enable(owner,!nativeSourceEnabled);nativeRevision++;nativeSources.invalidate();invalidatePlaybackWork()
+        val enable=!nativeSourceEnabled
+        if(!nativeStore.cloudLinked(owner)) {
+            nativeStore.enable(owner,enable);nativeConfigChangedRP295();return
+        }
+        nativeCloudBusyRP295=true
+        appScope.launch {
+            try {
+                nativeCloudMutexRP295.withLock {
+                    if(session?.userId!=owner) return@withLock
+                    check(cloud.torBoxSyncRP295(account,"enable",enabled=enable).optString("state")=="linked")
+                    if(session?.userId==owner) {nativeStore.enable(owner,enable);nativeConfigChangedRP295()}
+                }
+            } catch(e:CancellationException) {throw e} catch(_:Exception) {
+                if(session?.userId==owner) nativeCloudStatusRP295=tr("No se pudo actualizar la cuenta. Reintenta.","Could not update the account. Try again.")
+            } finally {nativeCloudBusyRP295=false}
+        }
     }
     suspend fun saveNativeSourceKey(value: String,activateRP75:Boolean=false,onlyNativeRP75:Boolean=true) {
-        val owner=session?.userId ?: error(tr("Inicia sesión primero","Sign in first"))
-        if(nativeSourceSaving) return
+        val account=session ?: error(tr("Inicia sesión primero","Sign in first"))
+        val owner=account.userId
+        if(nativeSourceSaving || nativeCloudBusyRP295) return
         nativeSourceSaving=true;nativeSourceStatus=""
         try {
             val token=value.trim();require(token.length in 16..256 && token.none { it.isWhitespace() }) { tr("API key inválida","Invalid API key") }
             nativeSources.validate(token)
             if(session?.userId!=owner) return
+            // A previously opted-in account must update its encrypted cloud copy before replacing the local key.
+            if(nativeStore.cloudLinked(owner)) {
+                nativeCloudMutexRP295.withLock {
+                    check(session?.userId==owner)
+                    try {check(cloud.torBoxSyncRP295(account,"link",token,activateRP75 || nativeStore.enabled(owner)).optString("state")=="linked")}
+                    catch(e:CancellationException) {throw e}
+                    catch(_:Exception) {error(tr("No se pudo actualizar la clave sincronizada. Reintenta.","Could not update the synced key. Try again."))}
+                }
+                if(session?.userId!=owner) return
+            }
             nativeStore.save(owner,token)
             nativeStore.dismissSetup(owner)
             if(activateRP75) {nativeStore.setOnlyNative(owner,onlyNativeRP75);nativeStore.enable(owner,true)}
-            nativeRevision++;nativeSources.invalidate();invalidatePlaybackWork()
+            nativeConfigChangedRP295()
             nativeSourceStatus=if(activateRP75) tr("TorBox conectado. Motor nativo activado.","TorBox connected. Native engine enabled.")
                 else tr("Clave verificada y guardada. Puedes activar el motor.","Key verified and saved. You can enable the engine.")
         } finally { nativeSourceSaving=false }
     }
     fun clearNativeSourceKey() {
-        session?.userId?.let { nativeStore.clear(it) };nativeRevision++;nativeSources.invalidate();invalidatePlaybackWork();nativeSourceStatus=""
+        val account=session ?: return
+        val owner=account.userId
+        if(nativeCloudBusyRP295 || nativeSourceSaving) return
+        if(!nativeStore.cloudLinked(owner)) {
+            nativeStore.clear(owner);nativeConfigChangedRP295();nativeSourceStatus="";return
+        }
+        nativeCloudBusyRP295=true
+        appScope.launch {
+            try {
+                nativeCloudMutexRP295.withLock {
+                    if(session?.userId!=owner) return@withLock
+                    check(cloud.torBoxSyncRP295(account,"unlink").optString("state")=="unlinked")
+                    if(session?.userId==owner) {
+                        nativeStore.clear(owner);nativeConfigChangedRP295();nativeSourceStatus=""
+                        nativeCloudStatusRP295=tr("TorBox desvinculado de tu cuenta.","TorBox disconnected from your account.")
+                    }
+                }
+            } catch(e:CancellationException) {throw e} catch(_:Exception) {
+                if(session?.userId==owner) nativeCloudStatusRP295=tr("No se pudo desvincular. Reintenta.","Could not disconnect. Try again.")
+            } finally {nativeCloudBusyRP295=false}
+        }
     }
     private data class PlaybackCacheKey(
         val owner: String?,val profile: String,val cloudId: String,val imdb: String,
@@ -1446,8 +1557,9 @@ class AppState(context: Context) {
     private val playbackCacheMutex=Mutex()
     private var sourcePrefetchRevisionRP90 by mutableIntStateOf(0)
     private fun sourcePrefetchKeyRP90()="source_prefetch_rp90:${localExtrasScope()}"
-    internal val sourcePrefetchEnabledRP90:Boolean get() {sourcePrefetchRevisionRP90;return playbackPrefs.getBoolean(sourcePrefetchKeyRP90(),true)}
+    internal val sourcePrefetchEnabledRP90:Boolean get() {sourcePrefetchRevisionRP90;return nativePriorityRP295 || playbackPrefs.getBoolean(sourcePrefetchKeyRP90(),true)}
     internal fun saveSourcePrefetchRP90(enabled:Boolean) {
+        if(nativePriorityRP295 && !enabled) return
         playbackPrefs.edit().putBoolean(sourcePrefetchKeyRP90(),enabled).apply()
         sourcePrefetchRevisionRP90++
         if(!enabled) {discardPreparedVideoRP91();sourceWarmupJobRP90?.cancel();sourceWarmupJobRP90=null;sourceWarmupKeyRP90=null}
@@ -1514,7 +1626,7 @@ class AppState(context: Context) {
     internal suspend fun prepareNextSourceRP293(current:PlayerRequest,next:EpisodeSummary,decoderWindow:()->Boolean,safe:()->Boolean) {
         if(current.live || current.item.type!="series" || current.momentEndMs>0 || easyModeRP79 || kidsMode || watchParty!=null) return
         val owner=localExtrasScope()
-        fun valid()=owner==localExtrasScope() && smartPrebufferEnabledRP167 && appForeground &&
+        fun valid()=owner==localExtrasScope() && (smartPrebufferEnabledRP167 || nativePriorityRP295) && appForeground &&
             screen==Screen.PLAYER && !miniPlayer && playbackLoading==null && !easyModeRP79 && !kidsMode &&
             watchParty==null && queueEntries.isEmpty() && randomEpisodeCloud!=current.item.cloudId &&
             playerRequest?.playbackId==current.playbackId && safe() && linkWarmupAllowedRP292()
@@ -1527,7 +1639,7 @@ class AppState(context: Context) {
         }
         val imdb=details?.takeIf {it.summary.cloudId==current.item.cloudId}?.imdbId ?: tmdb.details(current.item).imdbId ?: return
         if(!valid()) return
-        val streams=resolveCachedSourcesRP90(current.item,imdb,next.season,next.episode)
+        val streams=resolveCachedSourcesRP90(current.item,imdb,next.season,next.episode,onEarly=if(nativePriorityRP295) ({_:SourceLookup->Unit}) else null)
         if(!valid() || streams.isEmpty()) return
         val warmKey=playbackCacheKey(current.item,imdb,next.season,next.episode)
         val chosen=chooseWarmSourceRP293(current.item,streams) ?: return
@@ -1541,7 +1653,7 @@ class AppState(context: Context) {
                 }
             } ?: return
         } else chosen.takeIf(InstantPlayRP287::direct) ?: return
-        if(InstantPlayRP287.mobile(appContext.packageName) || !valid() || !autoplayNext || !tvNextDecoderAllowedRP293()) return
+        if(InstantPlayRP287.mobile(appContext.packageName) || !smartPrebufferEnabledRP167 || !valid() || !autoplayNext || !tvNextDecoderAllowedRP293()) return
         // Avoid simultaneous UHD decoding; link-only warming is still available at every resolution.
         if(StreamOrdering.quality(current.stream) !in 1..1080 || StreamOrdering.quality(resolved) !in 1..1080) return
         // Keep the secondary player's lifetime short, so it is fresh even after the autoplay countdown.
@@ -1623,7 +1735,7 @@ class AppState(context: Context) {
         val progressKey=if(item.type=="series") "${item.cloudId}:s${season}e${episode}" else item.cloudId
         val saved=progress[progressKey] ?: progress[item.cloudId]?.takeIf {item.type!="series" || (it.season==season && it.episode==episode)}
         val position=saved?.position ?: 0L
-        val memory=if(position>0) lastSourceRP16.get(lastSourceKeyRP16(item,season,episode))?.takeIf {
+        val memory=if(position>0 && !nativePriorityRP295) lastSourceRP16.get(lastSourceKeyRP16(item,season,episode))?.takeIf {
             StreamOrdering.nativeAllowedRP77(it,audioLanguage,nativeSpanishOnlyRP77) && StreamFilters.allowed(it,item.type,item.year,streamSizeBytes,item.title) &&
                 runCatching {java.net.URI(it.url).scheme in setOf("http","https")}.getOrDefault(false)
         } else null
@@ -1773,7 +1885,7 @@ class AppState(context: Context) {
             if(!linkWarmupAllowedRP292()) return
             // Wait for the ranked set rather than warming a lower-priority direct source before native results arrive.
             val streams=withTimeoutOrNull(13_000L) {
-                resolveCachedSourcesRP90(item,imdb,target.first,target.second)
+                resolveCachedSourcesRP90(item,imdb,target.first,target.second,onEarly=if(nativePriorityRP295) ({_:SourceLookup->Unit}) else null)
             }.orEmpty()
             fun validLink()=detailsWarmupKeyRP90(item)==identity && sourceSelection==null &&
                 (playbackLoading==null || playbackLoading?.let {it.item.cloudId==item.cloudId && it.season==target.first && it.episode==target.second}==true)
@@ -1805,7 +1917,7 @@ class AppState(context: Context) {
 
     private fun playbackCacheKey(item: MediaSummary,imdb: String,season: Int,episode: Int)=PlaybackCacheKey(
         session?.userId,activeProfile.id,item.cloudId,imdb,season,episode,item.year,item.title,
-        streamRepo.manifests().toList(),nativeSourceEnabled,nativeRevision,nativeOnlyRP75,nativeSpanishOnlyRP77,nativeSizeAscendingRP77,streamSizeBytes,audioLanguage,secondaryAudioLanguageRP62,easyModeRP79)
+        activeVodManifestsRP295(),nativeSourceEnabled,nativeRevision,nativeOnlyRP75,nativeSpanishOnlyRP77,nativeSizeAscendingRP77,streamSizeBytes,audioLanguage,secondaryAudioLanguageRP62,easyModeRP79)
     private suspend fun resolvePlaybackSources(item: MediaSummary,imdb: String,season: Int,episode: Int,onBatch:(suspend (List<StreamChoice>)->Unit)?=null,onEarly:((SourceLookup)->Unit)?=null, onOutcome:((SourceLookupResultRP258<StreamChoice>)->Unit)?=null):List<StreamChoice> {
         val key=playbackCacheKey(item,imdb,season,episode)
         if(sourceWarmupKeyRP90!=null && sourceWarmupKeyRP90!=key) sourceWarmupJobRP90?.cancel()
@@ -1838,7 +1950,7 @@ class AppState(context: Context) {
             session.result=appScope.async(start=kotlinx.coroutines.CoroutineStart.LAZY) {
                 try {
                     val outcome = session.tv.run(
-                        deadlineMs=if(mobile) 12_000L else SourceLookupResultRP258.TV_DEADLINE_MS,
+                        deadlineMs=if(key.nativeEnabled && !key.easy) 12_000L else if(mobile) 12_000L else SourceLookupResultRP258.TV_DEADLINE_MS,
                         fetch = { fetchPlaybackSources(item, imdb, season, episode, session.tv) },
                         rank = { sortPlaybackRowsRP92(it) }
                     )
@@ -1862,9 +1974,15 @@ class AppState(context: Context) {
             if(onEarly!=null && onBatch==null) return coroutineScope {
                 val audio=audioLanguage
                 val early=async {
-                    lookup.tv.batches.first {InstantPlayRP287.earlyRows(it,audio).isNotEmpty()}
-                    delay(InstantPlayRP287.EARLY_GRACE_MS)
-                    sortPlaybackRowsRP92(InstantPlayRP287.earlyRows(lookup.tv.batches.value,audio),item)
+                    if(key.nativeEnabled && !key.easy) {
+                        val batch=lookup.tv.batches.first {NativePriorityRP295.earlyRows(it,audio,key.nativeSpanishOnly).isNotEmpty()}
+                        // Native has completed its exact-file search. Do not wait for the fallback provider.
+                        sortPlaybackRowsRP92(batch,item)
+                    } else {
+                        lookup.tv.batches.first {InstantPlayRP287.earlyRows(it,audio).isNotEmpty()}
+                        delay(InstantPlayRP287.EARLY_GRACE_MS)
+                        sortPlaybackRowsRP92(InstantPlayRP287.earlyRows(lookup.tv.batches.value,audio),item)
+                    }
                 }
                 try {
                     select<List<StreamChoice>> {
@@ -1933,7 +2051,7 @@ class AppState(context: Context) {
             easyStreamsRP79.resolve(imdb,item.type,season,episode,item.year,streamSizeBytes,item.title,audioLanguage),
             audioLanguage,secondaryAudio=secondaryAudioLanguageRP62)
         val native=owner!=null && nativeStore.enabled(owner)
-        val sourceRepo=if(native) StreamRepository("").apply {setManifests(streamRepo.manifests().filter {it==BundledAddonsRP12.mandanguita})} else streamRepo
+        val sourceRepo=if(native) nativeFallbackRepoRP295 else streamRepo
         suspend fun addons():List<StreamChoice> {
             if(sourceRepo.manifests().isEmpty()) return emptyList()
             return if (tv != null) {
@@ -1949,10 +2067,8 @@ class AppState(context: Context) {
             return@supervisorScope if (tv == null) sortPlaybackRowsRP92(rows) else rows
         }
         val token=nativeStore.token(owner)
-        val onlyNative=nativeOnlyRP75
-        val addon=async {
-            if(onlyNative || streamRepo.manifests().isEmpty()) emptyList() else addons()
-        }
+        // Only RenTV/Mandanguita can run alongside Native; other installed add-ons are suspended.
+        val addon=async {addons()}
         var failure: String?=null
         tv?.begin(TvSourceLookup.NATIVE)
         val builtIn=try {
@@ -1996,7 +2112,7 @@ class AppState(context: Context) {
         addonLimitRevisionRP7++;invalidatePlaybackWork()
     }
     internal fun sourcePageSizesRP12():Map<String,Int> =
-        streamRepo.manifests().associate {com.miflix.native2.data.SourcePickerGroupingRP259.installedKey(AddonPriorityRP2.id(it)) to addonLimitRP7(it)}
+        activeVodManifestsRP295().associate {com.miflix.native2.data.SourcePickerGroupingRP259.installedKey(AddonPriorityRP2.id(it)) to addonLimitRP7(it)}
     private var addonOrderRevision by mutableIntStateOf(0)
     var addonOrderLoading by mutableStateOf(false)
         private set
@@ -2017,16 +2133,19 @@ class AppState(context: Context) {
     }
     internal fun orderedSourceAddonsRP2(language:String=audioLanguage):List<InstalledSourceAddonRP2> {
         addonOrderRevision;profileAddonRevision
+        if(nativePriorityRP295) return nativeFallbackRepoRP295.sourceAddons()
         return AddonPriorityRP2.ordered(streamRepo.sourceAddons(),savedAddonOrder(language),language)
     }
-    private fun sourceProviderOrderRP2()=if(easyModeRP79) easyStreamsRP79.sourceAddonNames() else orderedSourceAddonsRP2().map {it.name}
+    private fun sourceProviderOrderRP2()=if(easyModeRP79) easyStreamsRP79.sourceAddonNames() else if(nativePriorityRP295) listOf(NativePriorityRP295.MARKER) else orderedSourceAddonsRP2().map {it.name}
     suspend fun inspectAddonOrderRP2() {
-        val scope=profileAddonScope();val manifests=streamRepo.manifests()
+        val scope=profileAddonScope();val manifests=activeVodManifestsRP295()
+        val repo=if(nativePriorityRP295) nativeFallbackRepoRP295 else streamRepo
         addonOrderLoading=true
-        try {streamRepo.inspectSourceAddons();if(scope==profileAddonScope() && manifests==streamRepo.manifests()) addonOrderRevision++}
+        try {repo.inspectSourceAddons();if(scope==profileAddonScope() && manifests==activeVodManifestsRP295()) addonOrderRevision++}
         finally {addonOrderLoading=false}
     }
     internal fun moveSourceAddonRP2(id:String,delta:Int,language:String) {
+        if(nativePriorityRP295) return
         val rows=orderedSourceAddonsRP2(language).toMutableList();val index=rows.indexOfFirst {it.id==id};val target=index+delta
         if(index<0 || target !in rows.indices) return
         java.util.Collections.swap(rows,index,target)
@@ -2999,6 +3118,7 @@ class AppState(context: Context) {
         easyHomeOwnerRP79=""
         extrasLoaded=false;continueHomeReadyRP129=false
         cloudIdentityReadyRP83=true
+        if(!LiteEdition.enabled) {val revision=nativeRevision;appScope.launch {restoreNativeAccountRP295(s,revision)}}
         flushSettingsRP83()
     }
 
@@ -3960,7 +4080,7 @@ class AppState(context: Context) {
             val coordinates=providerEpisodeRP107(candidate,season,episode)
             val account=session?.userId
             val nativeEnabled=account!=null && nativeStore.enabled(account)
-            val sources=if(nativeEnabled && nativeOnlyRP75) resolvePlaybackSources(candidate,imdb,season,episode).take(1)
+            val sources=if(nativeEnabled) resolvePlaybackSources(candidate,imdb,season,episode).take(1)
                 else com.miflix.native2.data.withAnimeEpisodeFallback(
                     coordinates,tmdb.displayEpisode(candidate.id,coordinates.first,coordinates.second)
                 ) { target ->
@@ -4405,7 +4525,7 @@ class AppState(context: Context) {
                         ?: throw java.io.IOException("Source preparation timed out")
                 }
             } catch(e: CancellationException) {throw e} catch(e: Exception) {
-                if((!autoplayNextLink && !familyFallback(rows.first())) || trace?.mayRetry(android.os.SystemClock.elapsedRealtime())==false) throw e
+                if((!autoplayNextLink && !nativePriorityRP295 && !familyFallback(rows.first())) || trace?.mayRetry(android.os.SystemClock.elapsedRealtime())==false) throw e
                 val next=budget.nextIndex()
                 if(next<0) throw e
                 index=next
@@ -4423,12 +4543,12 @@ class AppState(context: Context) {
         if(playerRequest?.playbackId!=req.playbackId || req.live || req.instantPlayTrace?.mayRetry(android.os.SystemClock.elapsedRealtime())==false) return false
         nativeSources.forgetResolvedLink(req.stream.url)
         if(req.sourceMemoryKeyRP16.isNotBlank()) lastSourceRP16.remove(req.sourceMemoryKeyRP16)
-        if(!(autoplayNextLink || familyFallback(req.stream)) || !appForeground || screen!=Screen.PLAYER || watchParty!=null) return false
+        if(!(autoplayNextLink || nativePriorityRP295 || familyFallback(req.stream)) || !appForeground || screen!=Screen.PLAYER || watchParty!=null) return false
         val remembered=rememberedStartRP16?.takeIf {it.playbackId==req.playbackId}
         if(remembered!=null && sourceFallback==null) {
             rememberedStartRP16=null
             fun stillValid()=playerRequest?.playbackId==req.playbackId && session?.userId==remembered.owner &&
-                activeProfile.id==remembered.profile && playbackWork.generation==remembered.generation && (autoplayNextLink || familyFallback(req.stream)) && watchParty==null
+                activeProfile.id==remembered.profile && playbackWork.generation==remembered.generation && (autoplayNextLink || nativePriorityRP295 || familyFallback(req.stream)) && watchParty==null
             if(!stillValid()) return false
             val fresh=try {
                 val key=playbackCacheKey(req.item,remembered.imdb,req.season,req.episode)
@@ -4445,7 +4565,7 @@ class AppState(context: Context) {
                 com.miflix.native2.player.SourceFallbackBudget(rows.size,com.miflix.native2.data.StreamLanguagePriority.prefersSpanish(audioLanguage)),req.playbackId)
         }
         val plan=sourceFallback ?: return false
-        fun valid()=(autoplayNextLink || familyFallback(plan.rows.first())) && sourceFallback===plan && plan.playbackId==req.playbackId && playerRequest?.playbackId==req.playbackId &&
+        fun valid()=(autoplayNextLink || nativePriorityRP295 || familyFallback(plan.rows.first())) && sourceFallback===plan && plan.playbackId==req.playbackId && playerRequest?.playbackId==req.playbackId &&
             session?.userId==plan.owner && activeProfile.id==plan.profile && playbackWork.generation==plan.generation &&
             screen==Screen.PLAYER && appForeground && watchParty==null && !req.live
         if(!valid() || plan.busy) return false
@@ -4530,7 +4650,7 @@ class AppState(context: Context) {
         val memoryKeyRP16=lastSourceKeyRP16(item,season,episode)
         val progressKeyRP16=if(item.type=="series") "${item.cloudId}:s${season}e${episode}" else item.cloudId
         val targetProgressRP16=progress[progressKeyRP16] ?: progress[item.cloudId]?.takeIf {item.type!="series" || (it.season==season && it.episode==episode)}
-        val rememberedRP16=if(!LiteEdition.enabled && selectedStream==null && watchParty==null && (resumeOverride ?: targetProgressRP16?.position ?: 0L)>0L)
+        val rememberedRP16=if(!LiteEdition.enabled && !nativePriorityRP295 && selectedStream==null && watchParty==null && (resumeOverride ?: targetProgressRP16?.position ?: 0L)>0L)
             lastSourceRP16.get(memoryKeyRP16)?.takeIf {StreamOrdering.nativeAllowedRP77(it,audioLanguage,nativeSpanishOnlyRP77) && StreamFilters.allowed(it,item.type,item.year,streamSizeBytes,item.title) &&
                 runCatching {java.net.URI(it.url).scheme in setOf("http","https")}.getOrDefault(false)} else null
         val instant=InstantPlayRP287.enabled(easyModeRP79,LiteEdition.enabled,watchParty!=null,kidsMode)
@@ -4572,9 +4692,9 @@ class AppState(context: Context) {
                 listOf(preparedRP91.request.stream)+(playbackLinkCache.get(lookupKey)?.rows ?: lateLookup?.tv?.batches?.value.orEmpty())
             } else if(rememberedRP16!=null && rememberedRP16.url !in rejectedWarmRP92) listOf(rememberedRP16)
                 else if(selectedStream!=null) kotlinx.coroutines.withContext(Dispatchers.Default) {
-                    (listOf(selectedStream)+fallbackStreams).distinctBy {it.url}.filter {StreamFilters.allowed(it,item.type,item.year,sizeLimit,item.title)}
+                    (listOf(selectedStream)+fallbackStreams).distinctBy {it.url}.filter {StreamFilters.allowed(it,item.type,item.year,sizeLimit,item.title) && (!nativePriorityRP295 || NativePriorityRP295.allowed(it))}
                 }
-                else resolvePlaybackSources(item,imdb,season,episode,onEarly=if(instant && autoplayNextLink) ({lookup:SourceLookup -> lateLookup=lookup}) else null)
+                else resolvePlaybackSources(item,imdb,season,episode,onEarly=if(instant && (autoplayNextLink || nativePriorityRP295)) ({lookup:SourceLookup -> lateLookup=lookup}) else null)
             if(selectedStream!=null) rows else rows.filter {it.url !in rejectedWarmRP92}
         }
         val preferredSubtitleRP78=subtitleLanguage
@@ -4603,8 +4723,8 @@ class AppState(context: Context) {
                 ?: throw IllegalStateException(if(streamRepo.hasTorrentOnlyResults())
                     tr("Estos complementos solo devolvieron torrents. Se necesitan enlaces directos HTTP/HTTPS.","These add-ons only returned torrents. Direct HTTP/HTTPS links are required.")
                     else tr("No se encontraron enlaces reproducibles","No playable sources found"))
-            val automaticFallback=(autoplayNextLink || familyFallback(chosen)) && watchParty==null
-            val retryRows=if(automaticFallback) {
+            val automaticFallback=(autoplayNextLink || nativePriorityRP295 || familyFallback(chosen)) && watchParty==null
+            var retryRows=if(automaticFallback) {
                 val ranked=StreamOrdering.fallbackCandidates(streams,audioLanguage,bandwidth,seconds,sourceProviderOrderRP2(),secondaryAudioLanguageRP62,nativeSizeAscendingRP77,nativeSpanishOnlyRP77,devicePenalty)
                 val candidates=(when {
                     LiteEdition.enabled -> streams.sortedBy {LitePlaybackPolicy.qualityRank(StreamOrdering.quality(it))}
@@ -4614,8 +4734,23 @@ class AppState(context: Context) {
                 val ordered=(listOf(chosen)+candidates).distinctBy {it.url}
                 if(LiteEdition.enabled) ordered.take(LitePlaybackPolicy.MAX_SOURCES) else if(com.miflix.native2.data.StreamLanguagePriority.prefersSpanish(audioLanguage)) ordered else ordered.take(com.miflix.native2.player.SourceFallbackBudget.MAX_ATTEMPTS)
             } else listOf(chosen)
-            val budget=com.miflix.native2.player.SourceFallbackBudget(retryRows.size,com.miflix.native2.data.StreamLanguagePriority.prefersSpanish(audioLanguage))
-            val best=preparedRP91?.request?.stream ?: materializeAutomaticSource(retryRows,budget,playbackOwner,::valid,trace)
+            var budget=com.miflix.native2.player.SourceFallbackBudget(retryRows.size,com.miflix.native2.data.StreamLanguagePriority.prefersSpanish(audioLanguage))
+            val best=preparedRP91?.request?.stream ?: try {
+                materializeAutomaticSource(retryRows,budget,playbackOwner,::valid,trace)
+            } catch(e:CancellationException) {throw e} catch(e:Exception) {
+                // Native was released early. If none of its candidates could open,
+                // allow the already-running RenTV request to finish; never revive other providers.
+                val pending=lateLookup
+                if(!nativePriorityRP295 || pending==null || !valid()) throw e
+                val full=withTimeoutOrNull(InstantPlayRP287.LATE_FALLBACK_WAIT_MS) {pending.result.await()}?.rows ?: pending.tv.batches.value
+                val attempted=retryRows.map {it.url}.toSet()
+                val alternative=StreamOrdering.fallbackCandidates(full,audioLanguage,bandwidth,seconds,sourceProviderOrderRP2(),secondaryAudioLanguageRP62,nativeSizeAscendingRP77,nativeSpanishOnlyRP77,devicePenalty)
+                    .filter {it.url !in attempted && MandanguitaTracks.matches(it)}
+                if(alternative.isEmpty() || !valid()) throw e
+                retryRows=alternative;lateLookup=null
+                budget=com.miflix.native2.player.SourceFallbackBudget(retryRows.size,com.miflix.native2.data.StreamLanguagePriority.prefersSpanish(audioLanguage))
+                materializeAutomaticSource(retryRows,budget,playbackOwner,::valid,trace)
+            }
             trace?.linkReady(android.os.SystemClock.elapsedRealtime(),preparedRP91!=null)
             val externalSubs = if(subsJob.isCompleted) subsJob.await() else emptyList()
             val mergedSubs = (best.subtitles + externalSubs)
@@ -5215,6 +5350,7 @@ class AppState(context: Context) {
     }
 
     fun signOut() {
+        nativeCloudStatusRP295="";nativeSourceStatus="";nativeRevision++
         previousLiveChannels.clear();previousLiveRevision++
         sharedMoments.clear();sharedMomentsOwner=""
         profileSocialSession()?.let { presenceEvents.queue(it,"","",0,0,null,System.currentTimeMillis()) }

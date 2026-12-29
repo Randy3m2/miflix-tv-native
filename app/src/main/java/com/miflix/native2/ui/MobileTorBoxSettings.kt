@@ -52,6 +52,7 @@ internal fun MobileTorBoxSettings(state:AppState,close:()->Unit) {
     }
     MobileSheetRP133("BruniO + TorBox",close) {
         Text(if(state.nativeSourceConfigured) tr("Cuenta vinculada","Account linked") else tr("Cuenta sin vincular","Account not linked"),color=MobileTintRP133,fontWeight=FontWeight.Bold)
+        if(state.nativeSourceEnabled) Text(tr("Native primero · Instant Play. RenTV / Mandanguita es la única alternativa; todos los demás complementos se pausan.","Native first · Instant Play. RenTV / Mandanguita is the only fallback; all other add-ons are paused."),color=Muted,fontSize=14.sp)
         device?.let {code->
             Text(tr("Autoriza BruniO con este código:","Authorize BruniO using this code:"),color=Muted)
             Text(code.code,color=Color.White,fontSize=30.sp,fontWeight=FontWeight.Bold)
@@ -62,7 +63,7 @@ internal fun MobileTorBoxSettings(state:AppState,close:()->Unit) {
             MobileButtonRP133(tr("Cancelar","Cancel"),"close",Modifier.fillMaxWidth()) {device=null}
         }
         if(device==null && owner!=null) {
-            MobileButtonRP133(tr("Vincular cuenta con código","Link account with code"),"link",Modifier.fillMaxWidth(),selected=true,enabled=!busy && !state.nativeSourceSaving) {
+            MobileButtonRP133(tr("Vincular cuenta con código","Link account with code"),"link",Modifier.fillMaxWidth(),selected=true,enabled=!busy && !state.nativeSourceSaving && !state.nativeCloudBusyRP295) {
                 busy=true;message=""
                 scope.launch {
                     try {device=state.startMobileTorBoxAuthorization(owner)}
@@ -71,7 +72,7 @@ internal fun MobileTorBoxSettings(state:AppState,close:()->Unit) {
                 }
             }
             MobileFieldRP133(key,{key=it},"API key",password=true)
-            MobileButtonRP133(tr("Guardar y activar","Save and enable"),"check",Modifier.fillMaxWidth(),enabled=key.isNotBlank() && !busy && !state.nativeSourceSaving) {
+            MobileButtonRP133(tr("Guardar y activar","Save and enable"),"check",Modifier.fillMaxWidth(),enabled=key.isNotBlank() && !busy && !state.nativeSourceSaving && !state.nativeCloudBusyRP295) {
                 val value=key;key="";busy=true;message=""
                 scope.launch {try {state.saveNativeSourceKey(value,true,false);message=tr("Cuenta conectada","Account connected")}
                     catch(e:CancellationException) {throw e} catch(_:Exception) {report()} finally {busy=false}}
@@ -79,10 +80,15 @@ internal fun MobileTorBoxSettings(state:AppState,close:()->Unit) {
         }
         if(owner==null) Text(tr("Inicia sesión en BruniO primero.","Sign in to BruniO first."),color=Muted)
         if(owner!=null && state.nativeSourceConfigured && device==null) {
-            MobileButtonRP133(if(state.nativeSourceEnabled) tr("Desactivar motor nativo","Disable native engine") else tr("Activar motor nativo","Enable native engine"),modifier=Modifier.fillMaxWidth(),enabled=!busy) {state.toggleNativeSources()}
+            MobileButtonRP133(if(state.nativeSourceEnabled) tr("Desactivar motor nativo","Disable native engine") else tr("Activar motor nativo","Enable native engine"),modifier=Modifier.fillMaxWidth(),enabled=!busy && !state.nativeCloudBusyRP295) {state.toggleNativeSources()}
             MobileButtonRP133(tr("Biblioteca personal","My cloud library"),"list",Modifier.fillMaxWidth(),enabled=!busy) {mode="library"}
-            MobileButtonRP133(tr("Desvincular cuenta","Disconnect account"),"close",Modifier.fillMaxWidth(),enabled=!busy) {state.clearNativeSourceKey();message=tr("Cuenta desvinculada","Account disconnected")}
+            if(!state.nativeCloudLinkedRP295) {
+                Text(tr("Guarda una copia cifrada de la clave en tu cuenta BruniO para conectarte en otros dispositivos.","Save an encrypted copy of the key to your BruniO account to connect on other devices."),color=Muted,fontSize=13.sp)
+                MobileButtonRP133(tr("Sincronizar TorBox con mi cuenta","Sync TorBox with my account"),"refresh",Modifier.fillMaxWidth(),enabled=!busy && !state.nativeCloudBusyRP295) {state.syncNativeAccountRP295()}
+            } else Text(tr("Sincronización de cuenta activa","Account sync is active"),color=MobileTintRP133)
+            MobileButtonRP133(tr("Desvincular cuenta","Disconnect account"),"close",Modifier.fillMaxWidth(),enabled=!busy && !state.nativeCloudBusyRP295) {state.clearNativeSourceKey();message=""}
         }
+        if(state.nativeCloudStatusRP295.isNotBlank()) Text(state.nativeCloudStatusRP295,color=Muted,fontSize=13.sp)
         if(message.isNotBlank()) Text(message,color=Muted,fontSize=13.sp)
     }
 }

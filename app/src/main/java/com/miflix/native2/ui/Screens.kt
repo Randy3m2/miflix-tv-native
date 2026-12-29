@@ -1678,7 +1678,8 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                             helpIndex=-1
                         }) {
                             Text(tr("Inicio más rápido","Faster playback start"),color=Color.White,fontSize=22.sp,fontWeight=tvHeadRP287)
-                            FocusButton(tr("Buscar enlace al abrir detalles","Find source in details")+": "+if(state.sourcePrefetchEnabledRP90) tr("Activado","ON") else tr("Desactivado","OFF"),modifier=Modifier.fillMaxWidth()) {
+                            if(state.nativePriorityRP295) Text(tr("Siempre activo con TorBox","Always on with TorBox"),color=Color.White,fontSize=16.sp)
+                            else FocusButton(tr("Buscar enlace al abrir detalles","Find source in details")+": "+if(state.sourcePrefetchEnabledRP90) tr("Activado","ON") else tr("Desactivado","OFF"),modifier=Modifier.fillMaxWidth()) {
                                 state.saveSourcePrefetchRP90(!state.sourcePrefetchEnabledRP90)
                             }
                             Text(tr("Adelanta la búsqueda del enlace mientras lees la sinopsis.","Finds a source while you read the synopsis."),color=Muted,fontSize=14.sp)
@@ -2272,11 +2273,11 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         if(paused && !state.easyModeRP79) { delay(5000); if(!pauseInfoDismissed) pauseSynopsis = true }
     }
     val mobileNextRP293=LocalMobileBrunioRP133.current
-    val nextContextRP293=state.smartPrebufferEnabledRP167 && !state.easyModeRP79 && !state.kidsMode &&
+    val nextContextRP293=(state.smartPrebufferEnabledRP167 || state.nativePriorityRP295) && !state.easyModeRP79 && !state.kidsMode &&
         state.appForeground && state.watchParty==null && state.queueEntries.isEmpty() &&
         state.randomEpisodeCloud!=request.item.cloudId && !request.live && request.item.type=="series" &&
         request.momentEndMs<=0 && firstFrame && upcoming!=null && !paused && !ended &&
-        (mobileNextRP293 || state.autoplayNext)
+        (mobileNextRP293 || state.autoplayNext || state.nativePriorityRP295)
     val nextEligibleRP293=nextContextRP293 &&
         com.miflix.native2.data.MobilePerformancePolicy.allowNextWindow(durationMs,positionMs,player.bufferedPosition)
     // Do not discard an already prepared handoff merely because the current episode ended.
@@ -3628,6 +3629,7 @@ fun SourcePickerOverlay(state: AppState, selection: SourceSelection) {
     if (nativeId in selection.providerReports && groups.none { it.id == nativeId }) {
         groups.add(com.miflix.native2.data.SourcePickerGroupingRP259.Group(nativeId, "BruniO Native"))
     }
+    if(state.nativePriorityRP295) groups.sortBy {it.id!=nativeId}
     val filteredStreams=com.miflix.native2.data.SourcePickerGroupingRP259.filtered(selection.streams,addonFilter)
     val pages=remember(selection.workGeneration,selection.workSequence) {mutableStateMapOf<String,Int>()}
     val sizes=state.sourcePageSizesRP12()

@@ -25,11 +25,18 @@ internal fun AddonPrioritySettingsRP2(state:AppState,close:()->Unit) {
     var language by remember(owner) {mutableStateOf(AddonPriorityRP2.language(state.audioLanguage))}
     var status by remember(owner) {mutableStateOf("")}
     var moved by remember(owner) {mutableStateOf<Pair<String,Int>?>(null)}
-    LaunchedEffect(owner,state.addonManifests.toList()) {
+    LaunchedEffect(owner,state.activeVodManifestsRP295()) {
         status=""
         try {state.inspectAddonOrderRP2()} catch(e:kotlinx.coroutines.CancellationException) {throw e} catch(_:Exception) {status=tr("No se pudieron comprobar todos los complementos. Vuelve a abrir este panel para reintentar.","Could not check every add-on. Reopen this panel to retry.")}
     }
     val rows=state.orderedSourceAddonsRP2(language)
+    if(state.nativePriorityRP295) {
+        SettingsDialogRC103(tr("Fuentes activas","Active sources"),tr("Los demás complementos están pausados.","All other add-ons are paused."),close) {
+            SettingsHeadingRC103("1. BruniO Native · TorBox",tr("Primera prioridad · Instant Play","First priority · Instant Play"))
+            SettingsHeadingRC103("2. RenTV / Mandanguita",tr("Alternativa automática","Automatic fallback"))
+        }
+        return
+    }
     SettingsDialogRC103(tr("Tus fuentes, en tu orden","Your sources, your order"),tr("Solo complementos instalados que ofrecen enlaces. Se guarda por perfil en esta TV.","Only installed add-ons that provide streams. Saved per profile on this TV."),close) {
         FlowRow(horizontalArrangement=Arrangement.spacedBy(14.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
             FocusButton(tr("Español","Spanish"),primary=language=="es",modifier=Modifier.settingsHelpRC103(tr("Orden para español","Spanish order"),tr("Edita la prioridad usada cuando el audio preferido es español. No cambia tu idioma de reproducción.","Edit the priority used for Spanish audio. This does not change your playback language."),"tracks",tr("Español","Spanish"))) {language="es";moved=null}

@@ -120,6 +120,17 @@ private val mobileGlyphsRP274=mapOf(
     "caret" to "M7 10L12 15L17 10",
     "close" to "M6 6L18 18M18 6L6 18",
     "play" to "M7 4.5V19.5L20 12Z",
+    "person" to "M12 11.5A3.75 3.75 0 1 0 12 4A3.75 3.75 0 0 0 12 11.5ZM5 20V18.8C5 16.4 8 15 12 15S19 16.4 19 18.8V20",
+    "qr" to "M4 4H10V10H4ZM14 4H20V10H14ZM4 14H10V20H4ZM14 14H16.5V16.5M20 14V16.5M14 20H16.5M20 19.5V20",
+    "brush" to "M20 4L10.5 13.5M20 4C21 5 20.5 6.5 19.5 7.5L12.5 15.5L9 12L16.5 4.8C17.5 3.8 19 3.2 20 4ZM9 12.5C6.5 12.5 6 14.5 6 16C6 17.8 5 19 3.5 19.5C7 21 11.5 20 12 16",
+    "globe" to "M20.5 12A8.5 8.5 0 1 1 3.500 12A8.5 8.5 0 0 1 20.5 12ZM3.500 12H20.5M12 3.500C9.500 6 8.500 9 8.500 12S9.500 18 12 20.5C14.500 18 15.500 15 15.500 12S14.500 6 12 3.500Z",
+    "edit" to "M4.500 19.500L5.500 15L15.500 5A2.100 2.100 0 0 1 19 8.500L9 18.500ZM13.500 7L17 10.500",
+    "text" to "M3 18.500L7.500 6.500L12 18.500M4.600 14.500H10.400M14 18.500L17.250 10.500L20.500 18.500M15.200 15.800H19.300",
+    "leaf" to "M12 20.500A8.500 8.500 0 1 0 12 3.500A8.500 8.500 0 0 0 12 20.500ZM8.500 10H8.510M15.500 10H15.510M8 14C9 15.500 10.400 16.200 12 16.200S15 15.500 16 14",
+    "up" to "M12 19V5M6 11L12 5L18 11",
+    "down" to "M12 5V19M6 13L12 19L18 13",
+    "next" to "M9 5L16 12L9 19",
+    "logout" to "M14 4.500H5V19.500H14M10.500 12H20.500M17 8.500L20.500 12L17 15.500",
 )
 
 @Composable
@@ -173,7 +184,7 @@ internal fun MobileSheetRP274(title:String,close:()->Unit,content:@Composable Co
     Dialog(close,properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.6f)).pointerInput(close) {detectTapGestures {close()}},contentAlignment=Alignment.BottomCenter) {
             Column(Modifier.widthIn(max=560.dp).fillMaxWidth().heightIn(max=maxHeight*.8f).clip(RoundedCornerShape(topStart=28.dp,topEnd=28.dp)).background(Color(0xFF161619))
-                .pointerInput(Unit) {detectTapGestures {}}.navigationBarsPadding()) {
+                .pointerInput(Unit) {detectTapGestures {}}.navigationBarsPadding().imePadding()) {
                 Row(Modifier.fillMaxWidth().padding(start=20.dp,end=9.dp,top=12.dp,bottom=4.dp),verticalAlignment=Alignment.CenterVertically) {
                     Text(title,color=Color.White,fontSize=18.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.02).em,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f).semantics {heading()})
                     MobileGlyphButtonRP274("close",tr("Cerrar","Close"),click=close)
@@ -193,23 +204,29 @@ internal fun MobileSheetRowRP274(label:String,icon:String?=null,value:String?=nu
     }
 }
 
+/** Holding the logo for 15 seconds is the only way out of Easy mode. */
+@Composable
+internal fun MobileLogoRP274(state:AppState) {
+    val latestState by rememberUpdatedState(state)
+    Box(Modifier.size(44.dp).pointerInput(state.easyModeRP79) {
+        detectTapGestures(onPress={
+            coroutineScope {
+                val timer=launch {delay(15_000);if(latestState.easyModeRP79) latestState.launch {latestState.setEasyModeRP79(false)}}
+                try {tryAwaitRelease()} finally {timer.cancel()}
+            }
+        })
+    },contentAlignment=Alignment.Center) {
+        Image(painterResource(R.drawable.brunio_icon),if(state.easyModeRP79) tr("Mantén 15 segundos para salir del modo fácil","Hold 15 seconds to exit Easy mode") else "BruniO",
+            Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)))
+    }
+}
+
 @Composable
 internal fun MobileTopBarRP274(state:AppState,back:(()->Unit)?=null,title:String?=null,remote:()->Unit) {
-    val latestState by rememberUpdatedState(state)
     Row(Modifier.fillMaxWidth().padding(start=if(back==null) 14.dp else 6.dp,end=9.dp,top=6.dp,bottom=if(state.screen==Screen.HOME) 0.dp else 8.dp),verticalAlignment=Alignment.CenterVertically) {
         if(back!=null) MobileGlyphButtonRP274("back",tr("Volver","Back"),click=back)
-        // Holding the logo for 15 seconds is the only way out of Easy mode, so it stays there beside the title.
-        if(title==null || state.easyModeRP79) Box(Modifier.size(44.dp).pointerInput(state.easyModeRP79) {
-            detectTapGestures(onPress={
-                coroutineScope {
-                    val timer=launch {delay(15_000);if(latestState.easyModeRP79) latestState.launch {latestState.setEasyModeRP79(false)}}
-                    try {tryAwaitRelease()} finally {timer.cancel()}
-                }
-            })
-        },contentAlignment=Alignment.Center) {
-            Image(painterResource(R.drawable.brunio_icon),if(state.easyModeRP79) tr("Mantén 15 segundos para salir del modo fácil","Hold 15 seconds to exit Easy mode") else "BruniO",
-                Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)))
-        }
+        // In Easy mode the logo stays beside the title: it is the way out.
+        if(title==null || state.easyModeRP79) MobileLogoRP274(state)
         if(title!=null) Text(title,color=Color.White,fontSize=30.sp,lineHeight=36.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.03).em,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f).padding(horizontal=6.dp).semantics {heading()})
         else Spacer(Modifier.weight(1f))
         if(!state.kidsMode && !state.easyModeRP79) {

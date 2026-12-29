@@ -181,6 +181,7 @@ internal fun MobileTabsRP277(options:List<Pair<String,String>>,selected:String,s
     // Names dissolve at the edge while there is more to swipe to, so none looks cut.
     LazyRow(modifier.graphicsLayer(compositingStrategy=CompositingStrategy.Offscreen).drawWithContent {
         drawContent()
+        if(list.canScrollBackward) drawRect(Brush.horizontalGradient(listOf(Color.Transparent,Color.Black),0f,44.dp.toPx()),blendMode=BlendMode.DstIn)
         if(list.canScrollForward) drawRect(Brush.horizontalGradient(listOf(Color.Black,Color.Transparent),size.width-44.dp.toPx(),size.width),blendMode=BlendMode.DstIn)
     }.selectableGroup(),state=list,contentPadding=PaddingValues(horizontal=side),horizontalArrangement=Arrangement.spacedBy(if(small) 20.dp else 24.dp)) {
         items(options,key={it.first}) {(id,label)->MobileTextTabRP274(label,id==selected,if(small) 15.sp else 16.sp) {choose(id)}}

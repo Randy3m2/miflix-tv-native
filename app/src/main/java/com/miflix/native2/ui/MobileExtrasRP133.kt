@@ -111,14 +111,14 @@ internal fun MobileEpisodesRP133(state:AppState,request:PlayerRequest,close:()->
 internal fun MobileUpdateRP133(state:AppState,close:()->Unit) {
     val context=androidx.compose.ui.platform.LocalContext.current
     if(com.miflix.native2.BuildConfig.DEBUG) {
-        MobileSheetRP133(tr("Versión de prueba","Preview version"),close) {
-            Text(tr("Esta instalación Preview se mantiene separada de la versión firmada. La versión estable se genera con el workflow Build BruniO Mobile APK.","This Preview installation is separate from the signed app. Build the stable version with the Build BruniO Mobile APK workflow."),color=Color.White)
+        MobileSheetRP274(tr("Versión de prueba","Preview version"),close) {
+            MobileNoteRP276(tr("Esta instalación Preview se mantiene separada de la versión firmada. La versión estable se genera con el workflow Build BruniO Mobile APK.","This Preview installation is separate from the signed app. Build the stable version with the Build BruniO Mobile APK workflow."),Modifier.padding(horizontal=20.dp))
         }
         return
     }
     LaunchedEffect(Unit) {state.checkForUpdates()}
-    MobileSheetRP133(tr("Actualizaciones","Updates"),close) {
-        Text("BruniO Mobile · "+com.miflix.native2.BuildConfig.VERSION_NAME,color=Color.White)
+    MobileSheetRP274(tr("Actualizaciones","Updates"),close) {Column(Modifier.padding(horizontal=20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        Text("BruniO Mobile · "+com.miflix.native2.BuildConfig.VERSION_NAME,color=MobileLookRP274.soft,fontSize=14.sp)
         Text(when {
             state.updateChecking->tr("Buscando actualizaciones…","Checking for updates…")
             state.updateDownloading->tr("Descargando…","Downloading…")
@@ -127,12 +127,12 @@ internal fun MobileUpdateRP133(state:AppState,close:()->Unit) {
             state.updateInfo?.isNewer==true->tr("Disponible: ","Available: ")+state.updateInfo?.version
             state.error!=null->tr("No se pudo comprobar. Puedes reintentar.","Couldn't check. You can retry.")
             else->tr("BruniO está al día","BruniO is up to date")
-        },color=Muted)
+        },color=Color.White,fontSize=17.sp,lineHeight=23.sp)
         if(state.updateDownloading) Text(if(state.updateTotal>0) "${state.updateBytes*100/state.updateTotal}%" else "${state.updateBytes/1024/1024} MB",color=Color.White)
-        MobileButtonRP133(tr("Comprobar","Check"),"refresh",Modifier.fillMaxWidth(),enabled=!state.updateChecking && !state.updateDownloading) {state.launch {state.checkForUpdates()}}
-        if(state.updateInfo?.isNewer==true && state.downloadedUpdate==null) MobileButtonRP133(tr("Descargar","Download"),"download",Modifier.fillMaxWidth(),enabled=!state.updateDownloading) {state.launch {state.downloadUpdate()}}
-        if(state.downloadedUpdate!=null) MobileButtonRP133(tr("Instalar","Install"),"check",Modifier.fillMaxWidth()) {state.installUpdate(context)}
-    }
+        MobilePillRP274(tr("Comprobar","Check"),Modifier.fillMaxWidth(),"refresh",primary=false,enabled=!state.updateChecking && !state.updateDownloading) {state.launch {state.checkForUpdates()}}
+        if(state.updateInfo?.isNewer==true && state.downloadedUpdate==null) MobilePillRP274(tr("Descargar","Download"),Modifier.fillMaxWidth(),"download",enabled=!state.updateDownloading) {state.launch {state.downloadUpdate()}}
+        if(state.downloadedUpdate!=null) MobilePillRP274(tr("Instalar","Install"),Modifier.fillMaxWidth(),"check") {state.installUpdate(context)}
+    }}
 }
 
 @Composable

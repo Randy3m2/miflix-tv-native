@@ -36,6 +36,8 @@ internal fun MobileAppRP133(state:AppState,destination:Screen) {
     val chromeRP274=destination !in listOf(Screen.PLAYER,Screen.MULTIVIEW)
     // The keyboard needs the room: the floating bar returns when it closes.
     val dockRP274=chromeRP274 && !WindowInsets.isImeVisible
+    // Catalog pages keep the classic column; every other page draws edge to edge with its own header.
+    val columnRP278=destination in listOf(Screen.PLATFORM_DETAIL,Screen.FRANCHISE,Screen.GENRE_DETAIL,Screen.COLLECTION_DETAIL,Screen.YEAR_DETAIL,Screen.DIRECTOR_DETAIL,Screen.MOVIES,Screen.SERIES,Screen.MULTIVIEW,Screen.PLAYER,Screen.SPLASH)
     CompositionLocalProvider(LocalTextStyle provides textStyleRP274) {
     Box(Modifier.fillMaxSize().themePageRP186(mobile=true)) {
         if(destination==Screen.HOME) MobileHomeRP133(state) {remoteRP167=true}
@@ -44,18 +46,17 @@ internal fun MobileAppRP133(state:AppState,destination:Screen) {
         else if(destination==Screen.MY_LIST || destination==Screen.DOWNLOADS) MobileLibraryRP276(state,destination,collectionsRP276,{collectionsRP276=it}) {remoteRP167=true}
         else if(destination==Screen.LIVE_TV || destination==Screen.LIDOM) MobileLiveRP133(state,initial=if(destination==Screen.LIDOM) "LIDOM" else "TV",
             back=if(destination==Screen.LIDOM) ({state.screen=Screen.HOME}) else null) {remoteRP167=true}
+        else if(destination==Screen.FRIENDS || destination==Screen.WATCH_PARTY) MobileFriendsRP133(state) {remoteRP167=true}
+        else if(destination==Screen.CALENDAR) MobileCalendarRP133(state)
+        else if(destination==Screen.PROFILES) MobileProfilesRP133(state)
+        else if(destination==Screen.NOTIFICATIONS) MobileNotificationsRP133(state)
+        else if(!columnRP278) MobileSettingsRP133(state) {remoteRP167=true}
         else Column(Modifier.fillMaxSize().safeDrawingPadding().padding(bottom=if(dockRP274) MobileLookRP274.dockSpace else 0.dp)) {
             if(chromeRP274) {
                 MobileTopBarRP274(state,back=if(destination in primary) null else ({state.screen=when(destination) {Screen.PLATFORM_DETAIL->state.platformReturnScreen;Screen.GENRE_DETAIL->genreReturnRP276(state);else->Screen.HOME}})) {remoteRP167=true}
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when(destination) {
-                    Screen.CALENDAR->MobileCalendarRP133(state)
-                    Screen.HOME,Screen.DETAILS,Screen.SEARCH,Screen.MY_LIST,Screen.DOWNLOADS,Screen.LIVE_TV,Screen.LIDOM->Unit // Drawn edge to edge above.
-                    Screen.FRIENDS,Screen.WATCH_PARTY->MobileFriendsRP133(state)
-                    Screen.SETTINGS->MobileSettingsRP133(state)
-                    Screen.PROFILES->MobileProfilesRP133(state)
-                    Screen.NOTIFICATIONS->MobileNotificationsRP133(state)
                     Screen.PLATFORM_DETAIL->MobilePlatformRP133(state)
                     Screen.FRANCHISE->MobileFranchiseRP133(state)
                     Screen.GENRE_DETAIL->MobileCatalogGridRP133(state,state.genreTitle,state.genreItems) {state.launch {state.loadMoreGenre()}}
@@ -67,12 +68,12 @@ internal fun MobileAppRP133(state:AppState,destination:Screen) {
                     Screen.MULTIVIEW->MobileMultiViewRP133(state)
                     Screen.PLAYER->Unit
                     Screen.SPLASH->BruniOSplashScreen()
-                    else->MobileSettingsRP133(state)
+                    else->Unit // Drawn edge to edge above.
                 }
             }
         }
         if(dockRP274) {
-            if(destination in listOf(Screen.HOME,Screen.DETAILS,Screen.SEARCH,Screen.MY_LIST,Screen.DOWNLOADS,Screen.LIVE_TV,Screen.LIDOM)) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(96.dp).background(Brush.verticalGradient(listOf(Color.Transparent,Color.Black.copy(alpha=.85f)))))
+            if(!columnRP278) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(96.dp).background(Brush.verticalGradient(listOf(Color.Transparent,Color.Black.copy(alpha=.85f)))))
             MobileDockRP274(MobileDockPolicyRP274.screens(state.kidsMode,state.easyModeRP79),MobileDockPolicyRP274.active(destination,state.detailsReturnScreen),
                 Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom+WindowInsetsSides.Horizontal)).padding(bottom=10.dp)) {screen->
                 if(screen==Screen.HOME) state.mobileHomeEntryRP162++

@@ -35,12 +35,12 @@ internal fun HeadphoneAudioRouting(player: ExoPlayer, onRecover: () -> Unit = {}
         }
         fun scheduleRestart() {
             if (pending != null || player.mediaItemCount == 0) return
-            val position = player.currentPosition.coerceAtLeast(0)
-            val playing = player.playWhenReady
-            val mediaIndex = player.currentMediaItemIndex
             val task = Runnable {
                 pending = null
-                if (!disposed) {
+                if (!disposed && player.mediaItemCount>0) {
+                    val position = player.currentPosition.coerceAtLeast(0)
+                    val playing = player.playWhenReady
+                    val mediaIndex = player.currentMediaItemIndex
                     // stop resets the old renderer/sink. prepare negotiates PCM against the new route.
                     player.stop()
                     applyLimit()

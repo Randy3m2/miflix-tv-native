@@ -79,11 +79,12 @@ internal fun headphoneAudioProcessor(stereoOutput: () -> Boolean): AudioProcesso
 
 @UnstableApi
 @Suppress("DEPRECATION")
-internal fun headphoneAwareAudioSink(context: Context,captureRP206:SubtitleAutoSyncRP206?=null): AudioSink {
+internal fun headphoneAwareAudioSink(context: Context,captureRP206:SubtitleAutoSyncRP206?=null, bluetoothDelayMs: ()->Long = {0L}): AudioSink {
     val processor = headphoneAudioProcessor { hasHeadphoneOutput(context) }
     val sink = DefaultAudioSink.Builder(context).setEnableFloatOutput(false)
         .setEnableAudioTrackPlaybackParams(false).setAudioProcessors(if(captureRP206!=null) arrayOf(processor,SubtitleVoiceTapRP206(captureRP206)) else arrayOf(processor)).build()
     return object : ForwardingAudioSink(sink) {
+        override fun getCurrentPositionUs(sourceEnded: Boolean): Long = BluetoothSyncRP300.positionUs(super.getCurrentPositionUs(sourceEnded),bluetoothDelayMs(),sourceEnded)
         override fun supportsFormat(format: Format): Boolean =
             getFormatSupport(format) != AudioSink.SINK_FORMAT_UNSUPPORTED
         override fun getFormatSupport(format: Format): Int =

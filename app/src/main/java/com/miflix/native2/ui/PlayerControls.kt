@@ -54,7 +54,7 @@ internal fun CompactPlayerControls(
     seekable: Boolean, party: Boolean, onParty: () -> Unit, onChat: () -> Unit, onReactions: () -> Unit, onQuickReactions: () -> Unit, onClose: () -> Unit, onMaximize: () -> Unit,
     nextAvailable: Boolean, onNext: () -> Unit, onEpisodes: () -> Unit, onQueue: () -> Unit, onInfo: () -> Unit, onPip: () -> Unit, onMultiView: () -> Unit, onMoment: () -> Unit,
     assistantEnabledRP158:Boolean=false,onAssistantRP158:()->Unit={},onSceneJumpRP158:()->Unit={},previousChannelVisible:Boolean=false,previousChannelAvailable:Boolean=false,previousChannelName:String="",onPreviousChannel:()->Unit={},onScores:()->Unit={},onStatsRP95:()->Unit={},channelFavoriteRP36: @Composable ()->Unit={},badgePlayerRP26:androidx.media3.exoplayer.ExoPlayer?=null,easyModeRP79:Boolean=false,onMobileOverlayRP139:(Boolean)->Unit={},liteSubtitlesEnabled:Boolean=false,onLiteSubtitles:()->Unit={},
-    episodeRP298:com.miflix.native2.model.EpisodeSummary?=null,partyRP298:TvPartyRP298=TvPartyRP298(),quietRP298:Boolean=false,localToolsRP298:(()->Unit)?=null
+    episodeRP298:com.miflix.native2.model.EpisodeSummary?=null,partyRP298:TvPartyRP298=TvPartyRP298(),quietRP298:Boolean=false,localToolsRP298:(()->Unit)?=null,bluetoothSyncAvailableRP300:Boolean=false
 ) {
     if(LocalMobileBrunioRP133.current) {
         MobilePlayerControlsRP133(request,paused,position,duration,seekable,nextAvailable,easyModeRP79,badgePlayerRP26,
@@ -111,6 +111,7 @@ internal fun CompactPlayerControls(
         }
     }
     val more=buildList {
+        if(bluetoothSyncAvailableRP300 && !request.live && !party) add(TvPlayerItemRP298("bluetooth_sync","audio",tr("Sincronizar audio Bluetooth","Bluetooth audio sync")) {onMenu("bluetooth_sync")})
         if(!request.live) add(TvPlayerItemRP298("queue","library",tr("Cola","Queue")) {onQueue()})
         if(!request.live && seekable && !personal) add(TvPlayerItemRP298("moment","share",tr("Grabar momento","Mark a moment")) {onMoment()})
         if(vod) add(TvPlayerItemRP298("score","stats",tr("Fijar marcador en vivo","PIN Live score")) {onScores()})

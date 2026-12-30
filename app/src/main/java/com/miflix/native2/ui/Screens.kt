@@ -2030,6 +2030,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         return
     }
 
+    val bluetoothSyncRP300=rememberBluetoothCalibrationRP300(timing,!mobileRP133 && !state.easyModeRP79 && !request.live && !mini && state.appForeground && state.watchParty==null)
     val attachedView=remember(player) { java.util.concurrent.atomic.AtomicReference<PlayerView?>() }
     val tvPartyRoom=state.watchParty?.roomCode?.takeIf {!mobileRP133 && !request.live && state.partyRole!=null}
     val partyFrames=remember(player,tvPartyRoom,state.partyRole) {PartyFramesRP265()}
@@ -2170,6 +2171,12 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             state.publishPartyPlaybackNotice(playing)
         }
     }
+    fun headsetRewindRP300() {
+        if(state.playerRequest?.playbackId!=request.playbackId || request.live || !player.isCurrentMediaItemSeekable) return
+        player.seekTo(HeadphoneKeysRP300.target(player.currentPosition))
+    }
+    val headsetControlsRP300=!mobileRP133 && !request.live && !mini && state.appForeground && state.watchParty==null
+    HeadphoneMediaButtonsRP300(player,headsetControlsRP300,{userPlayback(it)},{headsetRewindRP300()})
     val assistantOwnerRP158=remember(request.playbackId) {state.localExtrasScope()}
     val assistantOpenRP158=LocalAssistantOpenRP150.current
     val assistantNextRP155 by rememberUpdatedState(upcoming)
@@ -2884,7 +2891,13 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         if(mini || quickReactions || statsOpenRP95) return@onPreviewKeyEvent false
         val code = event.nativeKeyEvent.keyCode
         if(code!=android.view.KeyEvent.KEYCODE_BACK && event.type==KeyEventType.KeyDown && code !in listOf(android.view.KeyEvent.KEYCODE_DPAD_CENTER,android.view.KeyEvent.KEYCODE_ENTER)) exitArmedAt=0L
-        if(code==android.view.KeyEvent.KEYCODE_BACK) false
+        if(headsetControlsRP300 && HeadphoneKeysRP300.handled(code)) {
+            if(event.type==KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount==0) {
+                if(HeadphoneKeysRP300.rewind(code)) headsetRewindRP300()
+                else userPlayback(when(code) {android.view.KeyEvent.KEYCODE_MEDIA_PLAY->true;android.view.KeyEvent.KEYCODE_MEDIA_PAUSE->false;else->!player.playWhenReady})
+            }
+            true
+        } else if(code==android.view.KeyEvent.KEYCODE_BACK) false
         else if(code in listOf(android.view.KeyEvent.KEYCODE_VOLUME_UP,android.view.KeyEvent.KEYCODE_VOLUME_DOWN,android.view.KeyEvent.KEYCODE_VOLUME_MUTE)) false
         else if (dismissKey == code) {
             if (event.type == KeyEventType.KeyUp) dismissKey = null
@@ -3110,6 +3123,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             // Explicit user adjustment, not a recovery loop. Re-read subtitle cues at this position.
             if(player.isCurrentMediaItemSeekable) player.seekTo(player.currentPosition)
         },close={ playerMenu=null;controlInteraction++ })
+        if(playerMenu=="bluetooth_sync") BluetoothSyncDialogRP300(bluetoothSyncRP300) {playerMenu=null;controlInteraction++}
         if(playerMenu=="info") PlaybackInfoDialog(player,request) { playerMenu=null;controlInteraction++ }
         if(playerMenu=="channel_permission") PlayerMenuDialog(onDismissRequest={ playerMenu=null }) {
             val first=remember { FocusRequester() }
@@ -3152,7 +3166,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                 exit=androidx.compose.animation.fadeOut(tween(if(request.live) 0 else 240))
             ) {
             CompactPlayerControls(request, paused, positionMs, durationMs, speed, maximized, playFocus,
-                badgePlayerRP26=player,easyModeRP79=state.easyModeRP79,onMobileOverlayRP139={mobileMenuOpenRP139=it},
+                badgePlayerRP26=player,easyModeRP79=state.easyModeRP79,onMobileOverlayRP139={mobileMenuOpenRP139=it},bluetoothSyncAvailableRP300=bluetoothSyncRP300.route!=null,
                 liteSubtitlesEnabled=state.subtitleLanguage!="off",onLiteSubtitles={state.subtitleLanguage=if(state.subtitleLanguage=="off") "es" else "off"},
                 previousChannelVisible=request.live && !request.sportsRecordingRP72 && state.previousLiveChannelEnabled,
                 previousChannelAvailable=state.previousLiveChannel(request)!=null && state.partyRole!=PartyRole.GUEST,

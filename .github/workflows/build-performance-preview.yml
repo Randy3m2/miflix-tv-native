@@ -2,7 +2,7 @@ name: Build optimized BruniO performance previews
 on:
   workflow_dispatch:
   push:
-    branches: [release-performance]
+    branches: [release-performance, bluetooth-performance]
 permissions:
   contents: read
 concurrency:

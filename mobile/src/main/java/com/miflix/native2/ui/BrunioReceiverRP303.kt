@@ -38,7 +38,7 @@ internal data class BrunioTargetRP303(val name:String,val host:String) {
     }
     suspend fun pair(code:String):BrunioSessionRP303 {
         require(code.matches(Regex("[0-9]{6}")))
-        val result=post("/connect",mapOf("code" to code))
+        val result=post("/connect",mapOf("code" to code,"client" to "app"))
         val token=result.getString("token");require(token.matches(Regex("[0-9a-f]{48}")))
         return BrunioSessionRP303(this,token)
     }

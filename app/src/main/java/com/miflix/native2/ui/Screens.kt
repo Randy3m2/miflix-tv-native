@@ -1902,6 +1902,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
     var quickReactions by remember(request.playbackId) { mutableStateOf(false) }
     var firstFrame by remember(request.playbackId) {mutableStateOf(false)}
     var spanishVerifiedRP83 by remember(request.playbackId) {mutableStateOf(false)}
+    var liteAudioOverrideRP299 by remember(request.playbackId) {mutableStateOf<androidx.media3.common.TrackSelectionOverride?>(null)}
     var hadPlaybackError by remember(request.playbackId) {mutableStateOf(false)}
     var controlsVisible by remember(request.playbackId) { mutableStateOf((!request.live || request.sportsRecordingRP72) && !LiveChannelNavigationRP40.startHidden(request)) }
     var controlInteraction by remember { mutableStateOf(0) }
@@ -2263,7 +2264,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         if(paused && mobileRP133 && !state.easyModeRP79) { delay(5000); if(!pauseInfoDismissed) pauseSynopsis = true }
     }
     val mobileNextRP293=LocalMobileBrunioRP133.current
-    val nextContextRP293=!state.easyModeRP79 && !state.kidsMode &&
+    val nextContextRP293=(!state.easyModeRP79 || com.miflix.native2.data.LiteEdition.enabled) && !state.kidsMode &&
         state.appForeground && state.watchParty==null && state.queueEntries.isEmpty() &&
         state.randomEpisodeCloud!=request.item.cloudId && !request.live && request.item.type=="series" &&
         request.momentEndMs<=0 && firstFrame && upcoming!=null && !paused && !ended &&
@@ -2533,7 +2534,11 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             override fun onTracksChanged(value: androidx.media3.common.Tracks) {
                 if(state.playerRequest?.playbackId!=request.playbackId) return
                 tracks = value
-                if(strictSpanishRP83) {
+                val manual=liteAudioOverrideRP299?.takeIf {com.miflix.native2.data.LiteEdition.enabled}
+                val manualAvailable=manual!=null && value.groups.any {group -> group.type==C.TRACK_TYPE_AUDIO && group.mediaTrackGroup==manual.mediaTrackGroup && manual.trackIndices.all {it in 0 until group.length && group.isTrackSupported(it)}}
+                if(manual!=null && !manualAvailable && value.groups.any {it.type==C.TRACK_TYPE_AUDIO}) liteAudioOverrideRP299=null
+                if(manualAvailable) {spanishVerifiedRP83=true;player.volume=1f;if(firstFrame && silentFamilyPlayback) state.finishPlaybackLoading(request.playbackId)}
+                if(strictSpanishRP83 && !manualAvailable) {
                     val audioGroups=value.groups.filter {it.type==C.TRACK_TYPE_AUDIO}
                     if(audioGroups.isNotEmpty()) {
                         val candidates=audioGroups.flatMap {group -> (0 until group.length).filter {group.isTrackSupported(it)}.mapNotNull {index ->
@@ -3065,7 +3070,17 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         LaunchedEffect(state.easyModeRP79,playerMenu) {
             if(state.easyModeRP79 && !com.miflix.native2.data.EasyModePolicyRP79.allowsPlayerMenu(playerMenu)) playerMenu=null
         }
-        if(playerMenu in listOf("content","speed","audio","subtitles")) PlayerOptionsDialog(state,timingMs,playerMenu!!, player, tracks, speed,
+        if(com.miflix.native2.data.LiteEdition.enabled && playerMenu=="audio") {
+            LiteAudioMenuRP299(player,tracks,liteAudioOverrideRP299,onSelect={selection ->
+                liteAudioOverrideRP299=selection
+                if(selection!=null) {spanishVerifiedRP83=true;player.volume=1f}
+                val params=player.trackSelectionParameters.buildUpon().clearOverridesOfType(C.TRACK_TYPE_AUDIO).setTrackTypeDisabled(C.TRACK_TYPE_AUDIO,false)
+                if(selection!=null) params.setPreferredAudioLanguage(null).setOverrideForType(selection)
+                else params.setPreferredAudioLanguages("es-419","la","lat","es-LA","es-MX","es-ES","es","spa")
+                player.trackSelectionParameters=params.build()
+                playerMenu=null;controlInteraction++
+            },onClose={playerMenu=null;controlInteraction++})
+        } else if(playerMenu in listOf("content","speed","audio","subtitles")) PlayerOptionsDialog(state,timingMs,playerMenu!!, player, tracks, speed,
             onSpeed={ speed=it; player.setPlaybackSpeed(it) },spanishOnlyRP83=strictSpanishRP83,mandanguitaAudio=trustedMandanguita,
             externalSubtitles=if(com.miflix.native2.data.InstantPlayRP287.enabled(state.easyModeRP79,com.miflix.native2.data.LiteEdition.enabled,state.watchParty!=null,state.kidsMode) && !request.live) (request.stream.subtitles+externalSubtitles).distinctBy {it.url}.filter {extra ->
                 player.currentMediaItem?.localConfiguration?.subtitleConfigurations.orEmpty().none {it.uri.toString()==extra.url}

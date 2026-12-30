@@ -279,6 +279,10 @@ private fun EasyDetailsRP79(state:AppState) {
     val item=state.selected ?: return
     val details=state.details?.takeIf {it.summary.cloudId==item.cloudId}
     val summary=details?.summary ?: item
+    val warmTarget=if(LiteEdition.enabled) state.litePrimaryTargetRP299(item) else null
+    LaunchedEffect(item.cloudId,details?.imdbId,warmTarget,state.appForeground) {
+        if(warmTarget!=null && state.appForeground) state.prefetchLiteDetailsRP299(item,warmTarget)
+    }
     val saved=state.progress[item.cloudId]
     val scroll=rememberLazyListState()
     val scope=rememberCoroutineScope()

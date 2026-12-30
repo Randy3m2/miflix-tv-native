@@ -1565,8 +1565,8 @@ class AppState(context: Context) {
         val sizeLimit: Long,val audio: String,val secondaryAudio: String,val easy:Boolean
     )
     private val playbackLinkCache=com.miflix.native2.data.PlaybackLinkCache<PlaybackCacheKey,SourceLookupResultRP258<StreamChoice>>(
-        if(BuildConfig.APPLICATION_ID.startsWith("com.brunio.mobile")) 8 else 12,
-        if(BuildConfig.APPLICATION_ID.startsWith("com.brunio.mobile")) 5*60_000L else PlaybackLinkCache.TTL_MS
+        if(LiteEdition.enabled) 4 else if(BuildConfig.APPLICATION_ID.startsWith("com.brunio.mobile")) 8 else 12,
+        if(LiteEdition.enabled || BuildConfig.APPLICATION_ID.startsWith("com.brunio.mobile")) 5*60_000L else PlaybackLinkCache.TTL_MS
     ) {
         android.os.SystemClock.elapsedRealtime()
     }
@@ -1628,6 +1628,12 @@ class AppState(context: Context) {
         }==true
     }
     internal suspend fun prepareNextSourceRP293(current:PlayerRequest,next:EpisodeSummary,decoderWindow:()->Boolean,safe:()->Boolean) {
+        if(LiteEdition.enabled) {
+            if(current.live || current.item.type!="series" || !appForeground || playbackLoading!=null || playerRequest?.playbackId!=current.playbackId || !safe()) return
+            val imdb=details?.takeIf {it.summary.cloudId==current.item.cloudId}?.imdbId ?: return
+            warmLiteSourcesRP299(current.item,imdb,next.season,next.episode)
+            return // Never construct a speculative player for Lite.
+        }
         if(current.live || current.item.type!="series" || current.momentEndMs>0 || easyModeRP79 || kidsMode || watchParty!=null) return
         val owner=localExtrasScope()
         fun valid()=owner==localExtrasScope() && appForeground &&
@@ -1939,7 +1945,7 @@ class AppState(context: Context) {
         onBatch:(suspend (List<StreamChoice>)->Unit)?=null,onOutcome:((SourceLookupResultRP258<StreamChoice>)->Unit)?=null,onEarly:((SourceLookup)->Unit)?=null):List<StreamChoice> {
         val key=playbackCacheKey(item,imdb,season,episode)
         if(easyModeRP79) return playbackCacheMutex.withLock {
-            playbackLinkCache.get(key)?.let {return@withLock sortPlaybackRowsRP92(it.rows)}
+            playbackLinkCache.get(key)?.let {return@withLock if(LiteEdition.enabled) it.rows else sortPlaybackRowsRP92(it.rows)}
             val streams=fetchPlaybackSources(item,imdb,season,episode)
             if(streams.isNotEmpty() && key==playbackCacheKey(item,imdb,season,episode)) playbackLinkCache.put(key,SourceLookupResultRP258(streams, complete=true))
             streams
@@ -2972,14 +2978,36 @@ class AppState(context: Context) {
             }
         }
     }
+    /** The primary action and its warmup use the same canonical episode identity. */
+    internal fun litePrimaryTargetRP299(item:MediaSummary):Pair<Int,Int>? {
+        if(!LiteEdition.enabled || selected?.cloudId!=item.cloudId || selectedUpcoming || details?.summary?.cloudId!=item.cloudId) return null
+        if(item.type=="movie") return 0 to 0
+        if(item.type!="series") return null
+        val saved=progress[item.cloudId]
+        if(saved!=null && saved.season>0 && saved.episode>0) return saved.season to saved.episode
+        return if(currentSeason==1) episodes.firstOrNull()?.let {it.season to it.episode} else 1 to 1
+    }
+    private suspend fun warmLiteSourcesRP299(item:MediaSummary,imdb:String,season:Int,episode:Int) {
+        if(!LiteEdition.enabled || !appForeground || imdb.isBlank()) return
+        val key=playbackCacheKey(item,imdb,season,episode)
+        if(playbackLinkCache.get(key)!=null) return
+        try {withTimeoutOrNull(27_000L) {resolveCachedSourcesRP90(item,imdb,season,episode)}}
+        catch(e:CancellationException) {throw e} catch(_:Exception) { /* Play retries on demand. */ }
+    }
+    internal suspend fun prefetchLiteDetailsRP299(item:MediaSummary,target:Pair<Int,Int>) {
+        if(!LiteEdition.enabled || screen!=Screen.DETAILS || playbackLoading!=null || litePrimaryTargetRP299(item)!=target) return
+        val imdb=details?.takeIf {it.summary.cloudId==item.cloudId}?.imdbId ?: return
+        warmLiteSourcesRP299(item,imdb,target.first,target.second)
+    }
     suspend fun easyResumeRP79(item:MediaSummary) {
-        this.open(item)
+        if(!LiteEdition.enabled || selected?.cloudId!=item.cloudId || details?.summary?.cloudId!=item.cloudId) this.open(item)
         if(!easyModeRP79 || selected?.cloudId!=item.cloudId || details==null || selectedUpcoming) return
         if(item.type!="series") playMovie()
         else {
             val saved=progress[item.cloudId]
             val season=saved?.season?.coerceAtLeast(1) ?: 1
-            if(currentSeason!=season) loadSeason(season)
+            val display=if(LiteEdition.enabled) tmdb.displaySeason(item.id,season,saved?.episode ?: 1) else season
+            if(currentSeason!=display || episodes.isEmpty()) loadSeason(display)
             val episode=episodes.firstOrNull {it.season==(saved?.season ?: 1) && it.episode==(saved?.episode ?: 1)} ?: episodes.firstOrNull()
             episode?.let {playEpisode(it)}
         }

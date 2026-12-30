@@ -1557,7 +1557,7 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                                 "lists",checked=state.compactCardsRP264) {state.setCompactCardsRP264(true)}
                         }
                     }
-                    if(category=="appearance" && BuildConfig.APPLICATION_ID!="com.brunio.mobile") item(key="launcher-rp167") {TvHomeSettingsRP167(state)}
+                    if(category=="appearance" && !BuildConfig.APPLICATION_ID.startsWith("com.brunio.mobile")) item(key="launcher-rp167") {TvHomeSettingsRP167(state)}
                     if(category=="appearance") item(key="home-order") {SettingsSectionCard {
                         SettingsHeadingRC103(tr("Diseña tu inicio","Shape your Home"),tr("Tus filas favoritas, en el lugar que prefieras.","Your favorite rows, right where you want them."))
                         SettingsTileRC103(tr("Orden de filas de Inicio","Home row order"),tr("Decide qué aparece primero.","Decide what comes first."),"lists") {showHomeOrder=true}

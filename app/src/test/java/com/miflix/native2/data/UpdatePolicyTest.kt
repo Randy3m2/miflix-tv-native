@@ -20,6 +20,18 @@ class UpdatePolicyTest {
         assertFalse(UpdatePolicy.releaseUrl("https://github.com.evil.test/randy3m2/miflix-tv-native/releases/download/x/a.apk"))
         assertFalse(UpdatePolicy.releaseUrl("https://user@github.com/randy3m2/miflix-tv-native/releases/download/x/a.apk"))
     }
+    @Test fun forkChannelsNeverUseUpstreamOrLegacyBeta() {
+        for((id,family) in listOf("com.miflix.native2.fork" to "native","com.brunio.mobile.fork" to "mobile","com.brunio.lite.fork" to "lite")) {
+            for(beta in listOf(false,true)) {
+                assertEquals(UpdatePolicy.FORK,UpdatePolicy.repo(id,beta))
+                val channel="fork-"+family+(if(beta) "-beta-latest" else "-latest")
+                assertEquals(channel,UpdatePolicy.channel(id,beta))
+                assertTrue(UpdatePolicy.metadataApiUrl("https://api.github.com/repos/"+UpdatePolicy.FORK+"/releases/tags/"+channel))
+                assertTrue(UpdatePolicy.matchesChannel("https://github.com/"+UpdatePolicy.FORK+"/releases/download/"+channel+"/update.json",id,beta))
+                assertFalse(UpdatePolicy.matchesChannel("https://github.com/"+UpdatePolicy.FORK+"/releases/download/"+family+"-beta-latest/update.json",id,beta))
+            }
+        }
+    }
     @Test fun redirectsAllowGithubAssetCdnButRejectExternalHosts() {
         assertTrue(UpdatePolicy.downloadHost("https://release-assets.githubusercontent.com/a?token=example"))
         assertFalse(UpdatePolicy.downloadHost("https://example.test/a.apk"))

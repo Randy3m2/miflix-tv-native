@@ -1,0 +1,120 @@
+name: Publish independent BruniO APKs
+on:
+  push:
+    branches: [fork-release]
+  workflow_dispatch:
+    inputs:
+      channel:
+        type: choice
+        options: [stable, beta]
+        default: stable
+permissions:
+  contents: read
+concurrency:
+  group: brunio-independent-publication
+  cancel-in-progress: false
+jobs:
+  preflight:
+    if: github.repository == 'dioniciogarcia/BruniOTV' && github.ref == 'refs/heads/fork-release'
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: check
+        run: |
+          if [ ! -f signing/fork-certificate-sha256.txt ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Awaiting owner-generated signing key and public fingerprint."
+            exit 0
+          fi
+          grep -Exq '[[:xdigit:]]{64}' signing/fork-certificate-sha256.txt
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+  build:
+    needs: preflight
+    if: needs.preflight.outputs.ready == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [app, mobile, lite]
+    runs-on: ubuntu-latest
+    env:
+      BRUNIO_FORK_RELEASE: 'true'
+      CHANNEL: ${{ inputs.channel || 'stable' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+      - run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - name: Materialize private signing key and verify pinned certificate
+        env:
+          FORK_KEYSTORE: ${{ secrets.BRUNIO_FORK_SIGNING_KEYSTORE_BASE64 }}
+          MIFLIX_SIGNING_STORE_PASSWORD: ${{ secrets.BRUNIO_FORK_SIGNING_STORE_PASSWORD }}
+          MIFLIX_SIGNING_KEY_ALIAS: ${{ secrets.BRUNIO_FORK_SIGNING_KEY_ALIAS }}
+          MIFLIX_SIGNING_KEY_PASSWORD: ${{ secrets.BRUNIO_FORK_SIGNING_KEY_PASSWORD }}
+          MIFLIX_TMDB_TOKEN: ${{ secrets.MIFLIX_TMDB_TOKEN }}
+        run: |
+          set -eu
+          umask 077
+          python3 - <<'PY'
+          import base64, os, pathlib
+          names=['FORK_KEYSTORE','MIFLIX_SIGNING_STORE_PASSWORD','MIFLIX_SIGNING_KEY_ALIAS','MIFLIX_SIGNING_KEY_PASSWORD','MIFLIX_TMDB_TOKEN']
+          missing=[name for name in names if not os.environ.get(name)]
+          if missing: raise SystemExit('Missing signing or catalog secret: '+', '.join(missing))
+          path=pathlib.Path(os.environ['RUNNER_TEMP'])/'brunio-fork.p12'
+          path.write_bytes(base64.b64decode(os.environ['FORK_KEYSTORE'].strip(),validate=True))
+          path.chmod(0o600)
+          PY
+          keytool -exportcert -keystore "$RUNNER_TEMP/brunio-fork.p12" -storetype PKCS12 -alias "$MIFLIX_SIGNING_KEY_ALIAS" -storepass:env MIFLIX_SIGNING_STORE_PASSWORD -file "$RUNNER_TEMP/fork-cert.der"
+          expected="$(tr -d '\r\n' < signing/fork-certificate-sha256.txt | tr '[:upper:]' '[:lower:]')"
+          actual="$(sha256sum "$RUNNER_TEMP/fork-cert.der" | cut -d' ' -f1)"
+          test "$actual" = "$expected" || { echo "::error::Signing key does not match pinned fork certificate"; exit 1; }
+      - name: Verify Lite catalog credentials
+        if: matrix.module == 'lite'
+        env:
+          MIFLIX_TMDB_TOKEN: ${{ secrets.MIFLIX_TMDB_TOKEN }}
+        run: python3 verification/verify_lite_catalog.py
+      - name: Test and assemble optimized release
+        env:
+          MIFLIX_SIGNING_STORE_PASSWORD: ${{ secrets.BRUNIO_FORK_SIGNING_STORE_PASSWORD }}
+          MIFLIX_SIGNING_KEY_ALIAS: ${{ secrets.BRUNIO_FORK_SIGNING_KEY_ALIAS }}
+          MIFLIX_SIGNING_KEY_PASSWORD: ${{ secrets.BRUNIO_FORK_SIGNING_KEY_PASSWORD }}
+          MIFLIX_TMDB_TOKEN: ${{ secrets.MIFLIX_TMDB_TOKEN }}
+        run: |
+          export MIFLIX_SIGNING_KEYSTORE_PATH="$RUNNER_TEMP/brunio-fork.p12"
+          gradle :${{ matrix.module }}:testReleaseUnitTest :${{ matrix.module }}:assembleRelease --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.jvmargs="-Xmx5g -Dfile.encoding=UTF-8" --console=plain
+          test -s "${{ matrix.module }}/build/outputs/mapping/release/mapping.txt"
+      - name: Verify signed, non-debuggable fork package and version
+        run: python3 scripts/prepare_fork_update.py ${{ matrix.module }} ${{ matrix.module }}/build/outputs/apk/release/${{ matrix.module }}-release.apk --channel "$CHANNEL"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fork-${{ matrix.module }}
+          path: fork-dist/
+          if-no-files-found: error
+      - name: Remove private signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/brunio-fork.p12" "$RUNNER_TEMP/fork-cert.der"
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CHANNEL: ${{ inputs.channel || 'stable' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: fork-*
+          path: dist
+      - name: Publish immutable APKs, then permanent Downloader links
+        run: bash scripts/publish_fork_apks.sh

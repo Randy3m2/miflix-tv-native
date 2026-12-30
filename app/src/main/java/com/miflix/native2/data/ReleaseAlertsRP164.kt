@@ -23,7 +23,7 @@ internal object ReleaseAlertsRP164 {
  private const val WORK="brunio_release_alerts_rp164"
  private const val CHANNEL="brunio_my_list_releases_rp164"
  private fun prefs(c:Context)=c.getSharedPreferences("brunio_release_alerts_rp164",0)
- fun enabled(c:Context)=c.packageName=="com.brunio.mobile"
+ fun enabled(c:Context)=c.packageName=="com.brunio.mobile" || c.packageName=="com.brunio.mobile.fork"
  fun configure(c:Context,owner:String,name:String,ids:List<String>,token:String,language:String,isEnabled:Boolean) {
   if(!enabled(c) || c is GuestContextRP150) return
   val p=prefs(c)

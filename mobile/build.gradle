@@ -62,6 +62,7 @@ android {
     buildTypes {
         debug { applicationIdSuffix '.preview'; manifestPlaceholders = [mobileAppLabel: 'BruniO Mobile Preview'] }
         release {
+            if (System.getenv('BRUNIO_FORK_RELEASE') == 'true') applicationIdSuffix '.fork'
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), rootProject.file('config/brunio-keep.pro')

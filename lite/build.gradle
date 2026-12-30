@@ -65,6 +65,7 @@ android {
     }
     buildTypes {
         release {
+            if (System.getenv('BRUNIO_FORK_RELEASE') == 'true') applicationIdSuffix '.fork'
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), rootProject.file('config/brunio-keep.pro')

@@ -23,7 +23,7 @@ internal object WidgetDatesRP164 {
  }
 }
 internal object BrunioWidgetsRP164 {
- private fun mobile(c:Context)=c.packageName=="com.brunio.mobile"
+ private fun mobile(c:Context)=c.packageName=="com.brunio.mobile" || c.packageName=="com.brunio.mobile.fork"
  private fun owner(c:Context):String {
   val active=CalendarStoreRP120.active(c);val user=LocalStore(c).loadSession()?.userId ?: "local"
   return active.takeIf {it.startsWith("$user:")} ?: ""

@@ -16,7 +16,7 @@ import org.json.JSONObject
 internal object TvHomeRP167 {
  private val lock=Mutex()
  private fun prefs(c:Context)=c.getSharedPreferences("brunio_tv_home_rp167",0)
- fun supported(c:Context)=Build.VERSION.SDK_INT>=26 && !Build.MANUFACTURER.equals("Amazon",true) && c.packageName!="com.brunio.mobile" && c.packageManager.resolveContentProvider(TvContractCompat.AUTHORITY,0)!=null
+ fun supported(c:Context)=Build.VERSION.SDK_INT>=26 && !Build.MANUFACTURER.equals("Amazon",true) && !c.packageName.startsWith("com.brunio.mobile") && c.packageManager.resolveContentProvider(TvContractCompat.AUTHORITY,0)!=null
  fun enabled(c:Context)=prefs(c).getBoolean("enabled",true)
  fun setEnabled(c:Context,value:Boolean){prefs(c).edit().putBoolean("enabled",value).apply()}
  fun channel(c:Context,role:String)=prefs(c).getLong("channel:$role",-1)

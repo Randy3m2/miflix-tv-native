@@ -40,7 +40,7 @@ internal class UpdateMetadataRP187(
         val url=meta.getString("downloadUrl");val hash=meta.getString("sha256").lowercase(java.util.Locale.ROOT)
         val size=meta.getLong("sizeBytes")
         // Older TV metadata has no applicationId; its channel must still match.
-        if(beta || UpdatePolicy.family(applicationId)=="lite" || meta.has("applicationId"))
+        if(beta || UpdatePolicy.forkEdition(applicationId) || UpdatePolicy.family(applicationId)=="lite" || meta.has("applicationId"))
             require(meta.getString("applicationId")==applicationId)
         require(UpdatePolicy.matchesChannel(url,applicationId,beta) && java.net.URI(url).path.endsWith(".apk",ignoreCase=true))
         require(code>0 && version.length<=80 && Regex("\\d+\\.\\d+\\.\\d+(?:-[A-Za-z0-9.-]+)?").matches(version))

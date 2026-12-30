@@ -32,6 +32,16 @@ class UpdateMetadataRP187Test {
             }
         }
     }
+    @Test fun independentStableRequiresExplicitExactIdentity()=runBlocking {
+        val id="com.miflix.native2.fork"
+        val url="https://github.com/dioniciogarcia/BruniOTV/releases/download/fork-native-v2.0.0-rp302/BruniO-TV.apk"
+        val body=metadata(id,22439).put("downloadUrl",url)
+        val good=UpdateMetadataRP187(id,{body.toString()},{})
+        assertTrue(good.check(22438).isNewer)
+        for(bad in listOf(JSONObject(body.toString()).apply {remove("applicationId")},JSONObject(body.toString()).put("applicationId","com.miflix.native2"),JSONObject(body.toString()).put("downloadUrl",url.replace("fork-native-","native-")))) {
+            try {UpdateMetadataRP187(id,{bad.toString()},{ }).check(22438);fail("Wrong fork identity or channel")} catch(_:UpdateCheckUnavailableRP187) {}
+        }
+    }
     @Test fun directMetadataNeedsNoReleaseApiAndKeepsVerifiedFields()=runBlocking {
         val calls=mutableListOf<String>()
         val repo=UpdateMetadataRP187("com.brunio.mobile",{calls.add(it);metadata().toString()},{})

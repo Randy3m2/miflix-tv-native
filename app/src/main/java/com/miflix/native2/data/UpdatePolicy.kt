@@ -6,20 +6,22 @@ internal object UpdatePolicy {
     const val MAX_BYTES=400L*1024*1024
     const val UPSTREAM="Randy3m2/miflix-tv-native"
     const val FORK="dioniciogarcia/BruniOTV"
+    fun forkEdition(applicationId:String)=applicationId in setOf("com.miflix.native2.fork","com.brunio.mobile.fork","com.brunio.lite.fork")
     fun family(applicationId:String)=when {
-        applicationId=="com.brunio.lite" -> "lite"
+        applicationId=="com.brunio.lite" || applicationId=="com.brunio.lite.fork" -> "lite"
         applicationId.startsWith("com.brunio.mobile") -> "mobile"
         else -> "native"
     }
-    fun repo(applicationId:String,beta:Boolean)=if(beta || family(applicationId)=="lite") FORK else UPSTREAM
-    fun channel(applicationId:String,beta:Boolean)=family(applicationId)+(if(beta) "-beta-latest" else "-latest")
+    fun repo(applicationId:String,beta:Boolean)=if(forkEdition(applicationId) || beta || family(applicationId)=="lite") FORK else UPSTREAM
+    private fun channelFamily(applicationId:String)=(if(forkEdition(applicationId)) "fork-" else "")+family(applicationId)
+    fun channel(applicationId:String,beta:Boolean)=channelFamily(applicationId)+(if(beta) "-beta-latest" else "-latest")
     fun matchesChannel(value:String,applicationId:String,beta:Boolean):Boolean=runCatching {
         val u=URI(value)
         if(!releaseUrl(value)) return@runCatching false
         val prefix="/"+repo(applicationId,beta)+"/releases/download/"
         if(!u.path.startsWith(prefix,ignoreCase=true)) return@runCatching false
         val tag=u.path.substring(prefix.length).substringBefore('/')
-        val family=family(applicationId)
+        val family=channelFamily(applicationId)
         if(beta) tag.startsWith("$family-beta-") else tag.startsWith("$family-") && !tag.startsWith("$family-beta-")
     }.getOrDefault(false)
     fun metadataApiUrl(value:String):Boolean = runCatching {
@@ -28,7 +30,10 @@ internal object UpdatePolicy {
             u.path.lowercase(java.util.Locale.ROOT) in (listOf(
                 "/repos/$UPSTREAM/releases/tags/mobile-latest","/repos/$UPSTREAM/releases/tags/native-latest",
                 "/repos/$FORK/releases/tags/native-beta-latest","/repos/$FORK/releases/tags/mobile-beta-latest",
-                "/repos/$FORK/releases/tags/lite-beta-latest","/repos/$FORK/releases/tags/lite-latest"
+                "/repos/$FORK/releases/tags/lite-beta-latest","/repos/$FORK/releases/tags/lite-latest",
+                "/repos/$FORK/releases/tags/fork-native-latest","/repos/$FORK/releases/tags/fork-native-beta-latest",
+                "/repos/$FORK/releases/tags/fork-mobile-latest","/repos/$FORK/releases/tags/fork-mobile-beta-latest",
+                "/repos/$FORK/releases/tags/fork-lite-latest","/repos/$FORK/releases/tags/fork-lite-beta-latest"
             ).map {it.lowercase(java.util.Locale.ROOT)})
     }.getOrDefault(false)
     fun newer(candidate: String,current: String): Boolean {

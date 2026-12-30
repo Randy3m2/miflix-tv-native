@@ -47,8 +47,8 @@ internal fun TvLivePageRP287(state:AppState,section:String,contentFocus:FocusReq
 
 @Composable
 internal fun TvLiveFrameRP287(state:AppState,section:String,games:List<MobileTabletGameRP282>,contentFocus:FocusRequester,onSection:(String)->Unit,onResume:()->Unit,onSettings:()->Unit,back:()->Unit,content:@Composable (Modifier)->Unit) {
-    var broadcast by remember {mutableStateOf<String?>(null)}
-    broadcast?.let {id->LidomMultiViewPickerRP9(state,id,select={broadcast=null;state.openLivePlayer(it)},close={broadcast=null})}
+    var broadcast by remember {mutableStateOf<MobileTabletGameRP282?>(null)}
+    broadcast?.let {game->LidomMultiViewPickerRP9(state,game.home.id,select={broadcast=null;state.openLivePlayer(it)},close={broadcast=null},autoMatchRP301=game.liveMatchRP301(),normalTvRP301=true)}
     val main=games.firstOrNull()
     CompositionLocalProvider(LocalTvCinemaRP286 provides true) {
     Box(Modifier.fillMaxSize().themePageRP186()) {
@@ -75,7 +75,7 @@ internal fun TvLiveFrameRP287(state:AppState,section:String,games:List<MobileTab
                     if(section=="others") TvTextTabRP287(tr("Opciones","Options"),false,icon="tune",onClick=onSettings)
                 }
                 if(section=="tv" && main!=null) Row(Modifier.weight(1f).fillMaxWidth()) {
-                    TvGamesRP287(games,Modifier.weight(1f).fillMaxHeight().padding(start=TvLookRP286.margin,end=26.dp)) {broadcast=it.id}
+                    TvGamesRP287(games,Modifier.weight(1f).fillMaxHeight().padding(start=TvLookRP286.margin,end=26.dp)) {broadcast=it}
                     content(Modifier.width(372.dp).fillMaxHeight().padding(end=TvLookRP286.margin-14.dp))
                 } else content(Modifier.weight(1f).fillMaxWidth().padding(horizontal=TvLookRP286.margin-(if(section=="tv") 14.dp else 0.dp)))
             }
@@ -85,7 +85,7 @@ internal fun TvLiveFrameRP287(state:AppState,section:String,games:List<MobileTab
 }
 
 @Composable
-private fun TvGamesRP287(games:List<MobileTabletGameRP282>,modifier:Modifier,pick:(LidomTeam)->Unit) {
+private fun TvGamesRP287(games:List<MobileTabletGameRP282>,modifier:Modifier,pick:(MobileTabletGameRP282)->Unit) {
     val main=games.first()
     Column(modifier.verticalScroll(rememberScrollState()).padding(bottom=40.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
         Row(Modifier.fillMaxWidth().padding(top=6.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -94,14 +94,14 @@ private fun TvGamesRP287(games:List<MobileTabletGameRP282>,modifier:Modifier,pic
             TvClubRP287(main.home,112.dp,17,Modifier.weight(1f))
         }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center) {
-            if(main.live) TvPillRP286(tr("Ver el juego","Watch the game"),"play") {pick(main.home)}
-            else TvPillRP286(tr("Elegir transmisión","Choose broadcast"),"live") {pick(main.home)}
+            if(main.live) TvPillRP286(tr("Ver el juego","Watch the game"),"play") {pick(main)}
+            else TvPillRP286(tr("Elegir transmisión","Choose broadcast"),"live") {pick(main)}
         }
         val rest=games.drop(1)
         if(rest.isNotEmpty()) {
             TvHeadingRP287(if(rest.none {it.live || it.final}) tr("Más tarde hoy","Later today") else tr("Más juegos hoy","More games today"),Modifier.padding(top=8.dp))
             rest.chunked(2).forEach {line->Row(horizontalArrangement=Arrangement.spacedBy(14.dp)) {
-                line.forEach {game->TvGameCardRP287(game,Modifier.weight(1f)) {pick(game.home)}}
+                line.forEach {game->TvGameCardRP287(game,Modifier.weight(1f)) {pick(game)}}
                 if(line.size==1) Spacer(Modifier.weight(1f))
             }}
         }

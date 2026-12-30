@@ -13,7 +13,7 @@ internal object LidomYouTubeLive {
 
     private val initialPlayer = Regex("""(?:\bytInitialPlayerResponse|window\["ytInitialPlayerResponse"\])\s*=\s*(?=\{)""")
 
-    fun findChannelLive(page: String, teamName: String? = null): LidomVideo? {
+    fun findChannelLive(page: String, teamName: String? = null, accept: (LidomVideo)->Boolean = {true}): LidomVideo? {
         val player = readObject(page, initialPlayer)
         if (player == null) {
             check(readObject(page, initialData)?.has("metadata") == true) { "Missing YouTube channel page" }
@@ -27,7 +27,7 @@ internal object LidomYouTubeLive {
         val id = details["videoId"]?.asString ?: return null
         val title = details["title"]?.asString.orEmpty()
         if (!videoId.matches(id) || (teamName != null && !LidomUrlPolicy.matchesStation(title, teamName))) return null
-        return LidomVideo(id, title)
+        return LidomVideo(id, title).takeIf(accept)
     }
 
     private fun readObject(page: String, marker: Regex): JsonObject? {
@@ -35,11 +35,11 @@ internal object LidomYouTubeLive {
         return JsonParser.parseReader(JsonReader(page.substring(start).reader())).asJsonObject
     }
 
-    fun find(page: String, teamName: String? = null): LidomVideo? {
+    fun find(page: String, teamName: String? = null, accept: (LidomVideo)->Boolean = {true}): LidomVideo? {
         val data = readObject(page, initialData) ?: error("Missing YouTube channel data")
         val contents = data.get("contents") ?: error("Missing YouTube channel contents")
         return entries(contents).firstOrNull { video ->
-            teamName == null || LidomUrlPolicy.matchesStation(video.title, teamName)
+            (teamName == null || LidomUrlPolicy.matchesStation(video.title, teamName)) && accept(video)
         }
     }
 

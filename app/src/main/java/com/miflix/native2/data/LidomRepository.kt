@@ -91,6 +91,35 @@ internal class LidomRepository(private val context:Context, owner:String) {
         }
     }
 
+    /** Check only configured channels belonging to the two clubs. No generic search,
+     * stale pinned video URLs, or auto-play of other games. Race live/streams metadata
+     * requests within a bounded window; cancel the other work on a verified hit. */
+    suspend fun verifiedMatchLiveRP301(match:LidomMatchRP301):Pair<LidomSource,LidomVideo>? =
+        kotlinx.coroutines.withTimeoutOrNull(9_000L) {
+            supervisorScope {
+                val candidates=(sources(match.home.id)+sources(match.away.id))
+                    .filter {it.kind=="YOUTUBE" && youtubeChannel(it.url)}
+                    .distinctBy {youtubeChannelPath(it.url).lowercase(Locale.ROOT)}.take(4)
+                if(candidates.isEmpty()) return@supervisorScope null
+                val results=kotlinx.coroutines.channels.Channel<Pair<LidomSource,LidomVideo>?>(candidates.size*2)
+                val accept:(LidomVideo)->Boolean={LidomMatchPolicyRP301.matches(it.title,match.home,match.away)}
+                val jobs=candidates.flatMap {source ->
+                    val channel=youtubeChannelPath(source.url)
+                    listOf(async {
+                        val found=checkYoutubeLive {LidomYouTubeLive.findChannelLive(youtubePage(channel,"live"),accept=accept)}.getOrNull()
+                        results.send(found?.let {source to it})
+                    },async {
+                        val found=checkYoutubeLive {LidomYouTubeLive.find(youtubePage(channel,"streams"),accept=accept)}.getOrNull()
+                        results.send(found?.let {source to it})
+                    })
+                }
+                try {
+                    repeat(jobs.size) {results.receive()?.let {return@supervisorScope it}}
+                    null
+                } finally {jobs.forEach {it.cancel()};results.cancel()}
+            }
+        }
+
     suspend fun verifiedLive(source: LidomSource): LidomVideo? = supervisorScope {
         val channel = youtubeChannelPath(source.url)
         val club = requireNotNull(team(source.team))

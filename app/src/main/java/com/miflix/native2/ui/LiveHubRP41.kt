@@ -448,6 +448,7 @@ private fun HubLidomRP41(state:AppState,modifier:Modifier) {
     var loading by remember {mutableStateOf(true)}
     var message by remember {mutableStateOf("")};var retry by remember {mutableIntStateOf(0)}
     var team by remember(owner) {mutableStateOf<LidomTeam?>(null)}
+    var autoMatchRP301 by remember(owner) {mutableStateOf<LidomMatchRP301?>(null)}
     var configure by remember {mutableStateOf(false)}
     LaunchedEffect(date,retry) {
         loading=true;message=""
@@ -468,7 +469,7 @@ private fun HubLidomRP41(state:AppState,modifier:Modifier) {
         LazyVerticalGrid(GridCells.Adaptive(260.dp),Modifier.weight(1f),horizontalArrangement=Arrangement.spacedBy(14.dp),verticalArrangement=Arrangement.spacedBy(14.dp),contentPadding=PaddingValues(4.dp,4.dp,4.dp,30.dp)) {
             items(games,key={"game:${it.id}"}) {game ->
                 var focused by remember {mutableStateOf(false)}
-                val choose={team=game.home;state.lidomTeamId=game.home.id}
+                val choose={autoMatchRP301=if(scoresRP287.any {it.id==game.id.toString() && it.state=="live"}) LidomMatchRP301(game.id.toString(),game.home,game.away) else game.liveMatchRP301();team=game.home;state.lidomTeamId=game.home.id}
                 if(TvSkinRP287.on) TvGameCardRP287(MobileTabletGamesRP282.fromSchedule(listOf(game),scoresRP287).first(),Modifier.fillMaxWidth(),choose) else
                 Column(Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(14.dp))
                     .background(Brush.verticalGradient(listOf(Color(0xFF202020),Color(0xFF0D0D0D))))
@@ -490,7 +491,7 @@ private fun HubLidomRP41(state:AppState,modifier:Modifier) {
             item(span={GridItemSpan(maxLineSpan)}) {Text(tr("EQUIPOS Y CANALES","TEAMS & CHANNELS"),color=Muted,fontSize=12.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=12.dp,bottom=4.dp))}
             items(repo.teams,key={"team:${it.id}"}) {club ->
                 var focused by remember {mutableStateOf(false)}
-                val choose={team=club;state.lidomTeamId=club.id}
+                val choose={autoMatchRP301=null;team=club;state.lidomTeamId=club.id}
                 if(TvSkinRP287.on) TvRowRP287(club.short,Modifier.background(Color.White.copy(alpha=.06f),RoundedCornerShape(16.dp)),detail=tr("Ver canales","View channels"),radius=16.dp,lead={_,_->MobileTeamLogoRP277(club.logo,club.name,48.dp)},end={ink,_->TvArrowRP287(ink)},onClick=choose) else
                 Row(Modifier.fillMaxWidth().height(100.dp).clip(RoundedCornerShape(14.dp))
                     .background(GlassActionBrushRP108(focused))
@@ -504,7 +505,7 @@ private fun HubLidomRP41(state:AppState,modifier:Modifier) {
             }
         }
     }
-    team?.let {club ->LidomSourcesSheet(state,repo,club,{team=null},{team=null;configure=true})}
+    team?.let {club ->LidomSourcesSheet(state,repo,club,{team=null;autoMatchRP301=null},{team=null;autoMatchRP301=null;configure=true},autoMatchRP301=autoMatchRP301)}
     if(configure) LidomSourcesSettings(repo,state.lidomTeamId,{configure=false})
 }
 

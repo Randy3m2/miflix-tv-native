@@ -28,7 +28,8 @@ import java.util.Locale
 
 /** A LIDOM game as the tablet shows it, whether it came from the scoreboard or from the schedule. */
 internal data class MobileTabletGameRP282(val id:String,val away:LidomTeam,val home:LidomTeam,val score:LiveScoreRP11?,val status:String,val time:String) {
-    val live get()=score?.state=="live"
+    val live get()=score?.state=="live" || (score==null && com.miflix.native2.data.LidomMatchPolicyRP301.liveStatus(status))
+    fun liveMatchRP301()=if(live) com.miflix.native2.data.LidomMatchRP301(id,home,away) else null
     val final get()=score?.state=="final"
 }
 
@@ -51,7 +52,7 @@ internal object MobileTabletGamesRP282 {
 
 /** Left column of En vivo: the main game lit by both clubs, the others below it. */
 @Composable
-internal fun MobileTabletGamesRP282(games:List<MobileTabletGameRP282>,heading:String,bottom:Dp,pick:(LidomTeam)->Unit,top:(@Composable ()->Unit)?=null) {
+internal fun MobileTabletGamesRP282(games:List<MobileTabletGameRP282>,heading:String,bottom:Dp,pick:(LidomTeam)->Unit,watchGameRP301:((MobileTabletGameRP282)->Unit)?=null,top:(@Composable ()->Unit)?=null) {
     val margin=mobileMarginRP280()
     val scroll=rememberScrollState()
     // Where the main game sits and how tall it is. The light is drawn outside the scrolling area, which would cut it.
@@ -80,8 +81,8 @@ internal fun MobileTabletGamesRP282(games:List<MobileTabletGameRP282>,heading:St
                             Column(Modifier.widthIn(max=width*.42f),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(2.dp)) {MobileTabletScoreRP282(first,true,width.value<560f)}
                             MobileTabletClubRP282(first.home,logo,20.sp,Modifier.weight(1f),pick)
                         }
-                        if(first.live) MobilePillRP274(tr("Ver el juego","Watch the game"),Modifier.heightIn(min=54.dp).widthIn(min=260.dp),"play") {pick(first.home)}
-                        else MobilePillRP274(tr("Elegir transmisión","Choose broadcast"),Modifier.heightIn(min=54.dp),primary=false) {pick(first.home)}
+                        if(first.live) MobilePillRP274(tr("Ver el juego","Watch the game"),Modifier.heightIn(min=54.dp).widthIn(min=260.dp),"play") {if(watchGameRP301!=null) watchGameRP301(first) else pick(first.home)}
+                        else MobilePillRP274(tr("Elegir transmisión","Choose broadcast"),Modifier.heightIn(min=54.dp),primary=false) {if(watchGameRP301!=null) watchGameRP301(first) else pick(first.home)}
                     }
                 }
                 val rest=games.drop(1)
@@ -89,7 +90,7 @@ internal fun MobileTabletGamesRP282(games:List<MobileTabletGameRP282>,heading:St
                     MobileHeadingRP274(heading,0.dp)
                     val across=if(width/LocalConfiguration.current.fontScale.coerceAtLeast(1f)>=620.dp) 2 else 1
                     rest.chunked(across).forEach {line->Row(horizontalArrangement=Arrangement.spacedBy(14.dp)) {
-                        line.forEach {game->MobileTabletGameCardRP282(game,Modifier.weight(1f)) {pick(game.home)}}
+                        line.forEach {game->MobileTabletGameCardRP282(game,Modifier.weight(1f)) {if(watchGameRP301!=null) watchGameRP301(game) else pick(game.home)}}
                         repeat(across-line.size) {Spacer(Modifier.weight(1f))}
                     }}
                 }

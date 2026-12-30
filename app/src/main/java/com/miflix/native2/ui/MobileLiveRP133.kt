@@ -85,7 +85,8 @@ private fun MobileChannelsRP133(state:AppState,select:((PlayerRequest)->Unit)?,p
     val across=if(wide && !panes) 2 else 1
     val live=if(panes) null else MobileLiveFormatRP277.featured(scores,teams)
     var broadcast by remember {mutableStateOf<String?>(null)}
-    broadcast?.let {id->LidomMultiViewPickerRP9(state,id,select={req->broadcast=null;if(select!=null) select(req) else state.openLivePlayer(req)},close={broadcast=null})}
+    var autoMatchRP301 by remember {mutableStateOf<LidomMatchRP301?>(null)}
+    broadcast?.let {id->LidomMultiViewPickerRP9(state,id,select={req->broadcast=null;if(select!=null) select(req) else state.openLivePlayer(req)},close={broadcast=null;autoMatchRP301=null},autoMatchRP301=autoMatchRP301)}
     var options by remember {mutableStateOf<CustomChannelRP45?>(null)}
     var rokuRequest by remember {mutableStateOf<PlayerRequest?>(null)}
     rokuRequest?.let {request->RokuCastSheetRP182(request) {rokuRequest=null}}
@@ -129,8 +130,8 @@ private fun MobileChannelsRP133(state:AppState,select:((PlayerRequest)->Unit)?,p
         item("featured") {
             Column(Modifier.fillMaxWidth().heightIn(min=1.dp)) {
                 if(live!=null) {
-                    MobileGameFaceRP277(live.second,live.third,if(pageSide>20.dp) 132.dp else 96.dp,.62f,Modifier.padding(top=6.dp),pick={broadcast=it.id}) {MobileGameMiddleRP277(live.first,"","",true)}
-                    MobilePillRP274(tr("Ver el juego","Watch the game"),Modifier.align(Alignment.CenterHorizontally).widthIn(max=560.dp).fillMaxWidth().padding(horizontal=side).padding(bottom=14.dp),"play") {broadcast=live.third.id}
+                    MobileGameFaceRP277(live.second,live.third,if(pageSide>20.dp) 132.dp else 96.dp,.62f,Modifier.padding(top=6.dp),pick={autoMatchRP301=null;broadcast=it.id}) {MobileGameMiddleRP277(live.first,"","",true)}
+                    MobilePillRP274(tr("Ver el juego","Watch the game"),Modifier.align(Alignment.CenterHorizontally).widthIn(max=560.dp).fillMaxWidth().padding(horizontal=side).padding(bottom=14.dp),"play") {autoMatchRP301=LidomMatchRP301(live.first.id,live.third,live.second);broadcast=live.third.id}
                 }
             }
         }
@@ -160,7 +161,7 @@ private fun MobileChannelsRP133(state:AppState,select:((PlayerRequest)->Unit)?,p
         if(count<visible.size) item("more") {MobilePillRP274(tr("Cargar 10 más","Load 10 more"),Modifier.padding(horizontal=side,vertical=16.dp).fillMaxWidth(),"plus",primary=false) {count+=10}}
     }}
     if(!panes) list(Modifier)
-    else MobileTabletPanesRP282({MobileTabletGamesRP282(games,if(games.drop(1).none {it.live || it.final}) tr("Más tarde hoy","Later today") else tr("Más juegos hoy","More games today"),bottom,{broadcast=it.id})}) {
+    else MobileTabletPanesRP282({MobileTabletGamesRP282(games,if(games.drop(1).none {it.live || it.final}) tr("Más tarde hoy","Later today") else tr("Más juegos hoy","More games today"),bottom,{autoMatchRP301=null;broadcast=it.id},watchGameRP301={game->autoMatchRP301=game.liveMatchRP301();broadcast=game.home.id})}) {
         Column(Modifier.fillMaxSize()) {
             filters(Modifier.padding(bottom=4.dp))
             list(Modifier.weight(1f))
@@ -276,16 +277,17 @@ private fun MobileLidomRP133(state:AppState,select:((PlayerRequest)->Unit)?,side
     var busy by remember(day) {mutableStateOf(true)}
     var failed by remember(day) {mutableStateOf(false)}
     var team by remember {mutableStateOf<String?>(null)}
+    var autoMatchRP301 by remember {mutableStateOf<LidomMatchRP301?>(null)}
     LaunchedEffect(day) {try {games=repo.games(day)} catch(e:CancellationException) {throw e} catch(e:Exception) {failed=true;state.error=e.message} finally {busy=false}}
     val scores=rememberLidomScoresRP277(day)
-    team?.let {id->LidomMultiViewPickerRP9(state,id,select={req->team=null;if(select!=null) select(req) else state.openLivePlayer(req)},close={team=null})}
-    MobileLidomDayRP277(LocalDate.parse(day),state.interfaceLanguage=="es",games,scores,repo.teams,busy,failed,side,bottom,{day=it.toString()}) {team=it.id}
+    team?.let {id->LidomMultiViewPickerRP9(state,id,select={req->team=null;if(select!=null) select(req) else state.openLivePlayer(req)},close={team=null;autoMatchRP301=null},autoMatchRP301=autoMatchRP301)}
+    MobileLidomDayRP277(LocalDate.parse(day),state.interfaceLanguage=="es",games,scores,repo.teams,busy,failed,side,bottom,{day=it.toString()},watchGameRP301={game->autoMatchRP301=game.liveMatchRP301();team=game.home.id}) {autoMatchRP301=null;team=it.id}
 }
 
 @Composable
-internal fun MobileLidomDayRP277(day:LocalDate,spanish:Boolean,games:List<LidomGame>,scores:List<LiveScoreRP11>,teams:List<LidomTeam>,busy:Boolean,failed:Boolean,side:Dp,bottom:Dp,choose:(LocalDate)->Unit,watch:(LidomTeam)->Unit) {
+internal fun MobileLidomDayRP277(day:LocalDate,spanish:Boolean,games:List<LidomGame>,scores:List<LiveScoreRP11>,teams:List<LidomTeam>,busy:Boolean,failed:Boolean,side:Dp,bottom:Dp,choose:(LocalDate)->Unit,watchGameRP301:((MobileTabletGameRP282)->Unit)?=null,watch:(LidomTeam)->Unit) {
     if(side>20.dp && mobileSplitRP281()) {
-        MobileTabletPanesRP282({MobileTabletGamesRP282(if(busy) emptyList() else MobileTabletGamesRP282.fromSchedule(games,scores),tr("Más juegos","More games"),bottom,watch) {
+        MobileTabletPanesRP282({MobileTabletGamesRP282(if(busy) emptyList() else MobileTabletGamesRP282.fromSchedule(games,scores),tr("Más juegos","More games"),bottom,watch,watchGameRP301=watchGameRP301) {
             Column {
                 MobileDayStripRP277(day,spanish,20.dp,choose)
                 if(busy) MobileNoteRP276(tr("Cargando juegos…","Loading games…"),Modifier.padding(horizontal=20.dp,vertical=12.dp))
@@ -300,14 +302,14 @@ internal fun MobileLidomDayRP277(day:LocalDate,spanish:Boolean,games:List<LidomG
         if(busy) item("busy") {MobileNoteRP276(tr("Cargando juegos…","Loading games…"),Modifier.padding(horizontal=side,vertical=12.dp))}
         else if(games.isEmpty()) item("empty") {MobileNoteRP276(if(failed) tr("No se pudieron cargar los juegos. Prueba otra vez en un momento.","Games could not load. Try again in a moment.") else tr("No hay juegos este día.","No games this day."),Modifier.padding(horizontal=side,vertical=12.dp))}
         items(games.sortedBy {when(byId[it.id.toString()]?.state) {"live"->0;"final"->2;else->1}},key={it.id}) {game->
-            val score=byId[game.id.toString()];val live=score?.state=="live"
+            val score=byId[game.id.toString()];val card=MobileTabletGameRP282(game.id.toString(),game.away,game.home,score,game.status,game.time);val live=card.live
             Column {
                 MobileGameFaceRP277(game.away,game.home,if(live) 88.dp else 70.dp,if(live) .62f else .42f,Modifier.padding(top=if(live) 10.dp else 4.dp),pick=watch) {
                     MobileGameMiddleRP277(score,game.status,game.time,live)
                 }
                 Box(Modifier.fillMaxWidth().padding(start=side,end=side,bottom=18.dp),contentAlignment=Alignment.Center) {
-                    if(live) MobilePillRP274(tr("Ver el juego","Watch the game"),Modifier.widthIn(max=560.dp).fillMaxWidth(),"play") {watch(game.home)}
-                    else MobilePillRP274(tr("Elegir transmisión","Choose broadcast"),primary=false) {watch(game.home)}
+                    if(live) MobilePillRP274(tr("Ver el juego","Watch the game"),Modifier.widthIn(max=560.dp).fillMaxWidth(),"play") {if(watchGameRP301!=null) watchGameRP301(card) else watch(game.home)}
+                    else MobilePillRP274(tr("Elegir transmisión","Choose broadcast"),primary=false) {if(watchGameRP301!=null) watchGameRP301(card) else watch(game.home)}
                 }
                 MobileLineRP277(Modifier.padding(horizontal=side))
             }

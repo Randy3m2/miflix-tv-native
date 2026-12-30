@@ -51,6 +51,7 @@ internal fun LidomScreen(state:AppState) {
     val grid=androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     var configure by remember(owner) {mutableStateOf(state.lidomConfigure)}
     var team by remember(owner) {mutableStateOf(repo.team(state.lidomTeamId).takeIf {state.lidomShowSources})}
+    var autoMatchRP301 by remember(owner) {mutableStateOf<LidomMatchRP301?>(null)}
     LaunchedEffect(Unit) {state.lidomShowSources=false;state.lidomConfigure=false}
     LaunchedEffect(date,refresh) {
         loading=true;message=""
@@ -89,10 +90,10 @@ internal fun LidomScreen(state:AppState) {
                 if(loading) Text(tr("Cargando calendario…","Loading schedule…"),color=Muted)
                 if(message.isNotBlank()) Text(noticeRP264(message),color=Muted)
                 if(!loading && message.isBlank() && games.isEmpty()) Text(tr("No hay partidos publicados para esta fecha.","No published games for this date."),color=Muted)
-                Text(tr("El estado del partido no confirma qué canal lo transmite. Las fuentes iniciales corresponden al equipo local.","Game status does not confirm a broadcast. Game selection opens the home team's sources."),color=Muted,fontSize=12.sp)
+                Text(tr("Los juegos en vivo buscan primero una transmisión de YouTube de ambos equipos.","Live games look for a YouTube broadcast from both teams first."),color=Muted,fontSize=12.sp)
             }}
             gridItems(games,key={"game:${it.id}"},span={GridItemSpan(maxLineSpan)}) {game ->
-                LidomGameCard(game) {team=game.home;state.lidomTeamId=game.home.id}
+                LidomGameCard(game) {autoMatchRP301=game.liveMatchRP301();team=game.home;state.lidomTeamId=game.home.id}
             }
             val visible=revision.let {repo.teams.filter {!onlyFavorites || repo.favorite(it.id)}}
             if(visible.isEmpty()) item(span={GridItemSpan(maxLineSpan)}) {Text(tr("Agrega equipos a favoritos.","Add teams to favorites."),color=Muted)}
@@ -101,14 +102,14 @@ internal fun LidomScreen(state:AppState) {
                     val drawable=context.resources.getIdentifier(club.logo,"drawable",context.packageName)
                     if(drawable!=0) Image(painterResource(drawable),club.name,Modifier.size(82.dp))
                     Text(club.short,color=Color.White,fontSize=23.sp,fontWeight=FontWeight.Bold)
-                    FocusButton(tr("Ver fuentes","Choose source"),modifier=Modifier.fillMaxWidth(),primary=true,onLongClick={repo.toggleFavorite(club.id);revision++}) {team=club;state.lidomTeamId=club.id}
+                    FocusButton(tr("Ver fuentes","Choose source"),modifier=Modifier.fillMaxWidth(),primary=true,onLongClick={repo.toggleFavorite(club.id);revision++}) {autoMatchRP301=null;team=club;state.lidomTeamId=club.id}
                     FocusButton(if(repo.favorite(club.id)) tr("★ Quitar favorito","★ Remove favorite") else tr("☆ Agregar favorito","☆ Add to favorites"),modifier=Modifier.fillMaxWidth()) {repo.toggleFavorite(club.id);revision++}
                 }
             }
         }
     }
     key(owner) {
-    team?.let {club -> LidomSourcesSheet(state,repo,club,{team=null},{team=null;configure=true})}
+    team?.let {club -> LidomSourcesSheet(state,repo,club,{team=null;autoMatchRP301=null},{team=null;autoMatchRP301=null;configure=true},autoMatchRP301=autoMatchRP301)}
     if(configure) LidomSourcesSettings(repo,state.lidomTeamId,{configure=false;revision++})
     }
 }
@@ -154,17 +155,17 @@ private fun lidomMoveDate(value:String,days:Int):String {
 }
 
 @Composable
-internal fun LidomSourcesSheet(state:AppState,repo:LidomRepository,team:LidomTeam,close:()->Unit,settings:()->Unit,onSplitSelect:((PlayerRequest)->Unit)?=null) {
+internal fun LidomSourcesSheet(state:AppState,repo:LidomRepository,team:LidomTeam,close:()->Unit,settings:()->Unit,onSplitSelect:((PlayerRequest)->Unit)?=null,autoMatchRP301:LidomMatchRP301?=null) {
     var splitMode by remember {mutableStateOf(false)}
     var showYoutubeQRRP61 by remember(team.id) {mutableStateOf(false)}
     var sourceRevisionRP61 by remember(team.id) {mutableIntStateOf(0)}
-    val savedSourcesRP61=remember(team.id,repo,sourceRevisionRP61) {repo.sources(team.id)}
-    val scope=rememberCoroutineScope();var busy by remember {mutableStateOf(false)};var error by remember {mutableStateOf("")}
+    val savedSourcesRP61=remember(team.id,repo,sourceRevisionRP61,autoMatchRP301?.id) {(repo.sources(team.id)+autoMatchRP301?.away?.takeIf {it.id!=team.id}?.let {repo.sources(it.id)}.orEmpty()).distinctBy {it.id}.sortedBy {if(it.kind=="YOUTUBE") 0 else 1}}
+    val scope=rememberCoroutineScope();var busy by remember {mutableStateOf(autoMatchRP301!=null)};var error by remember {mutableStateOf("")};var autoMissRP301 by remember {mutableStateOf(false)}
     var youtube by remember {mutableStateOf<LidomSource?>(null)}
     var video by remember {mutableStateOf<Pair<PlayerRequest, String>?>(null)}
     fun requestFor(source:LidomSource,stream:com.miflix.native2.model.StreamChoice): PlayerRequest {
-        val item=MediaSummary(team.mlb,"live",team.name+" · "+source.name,tr("Transmisión seleccionada por el usuario. La programación puede variar.","User-selected broadcast. Programming may vary."),null,null,0.0,"LIDOM")
-        return PlayerRequest(item,stream,0,0,0,true,"lidom:${team.id}:${source.id}","lidom",liveType=if(source.kind=="YOUTUBE") "youtube" else "tv",liveMime=if(source.kind=="DASH") "application/dash+xml" else if(source.kind=="HLS") "application/x-mpegURL" else "",lidomTeam=team.id,lidomSource=source.id,returnScreen=Screen.LIDOM)
+        val item=MediaSummary(team.mlb,"live",autoMatchRP301?.let {it.away.short+" vs "+it.home.short} ?: (team.name+" · "+source.name),tr("Transmisión seleccionada por el usuario. La programación puede variar.","User-selected broadcast. Programming may vary."),null,null,0.0,"LIDOM")
+        return PlayerRequest(item,stream,0,0,0,true,"lidom:${source.team}:${source.id}","lidom",liveType=if(source.kind=="YOUTUBE") "youtube" else "tv",liveMime=if(source.kind=="DASH") "application/dash+xml" else if(source.kind=="HLS") "application/x-mpegURL" else "",lidomTeam=source.team,lidomSource=source.id,returnScreen=Screen.LIDOM)
     }
     fun play(request: PlayerRequest, split: Boolean = splitMode) {
         state.lidomTeamId=team.id;state.lidomShowSources=false
@@ -180,7 +181,19 @@ internal fun LidomSourcesSheet(state:AppState,repo:LidomRepository,team:LidomTea
         if (onSplitSelect != null || splitMode) play(request)
         else video = request to id
     }
+    LaunchedEffect(autoMatchRP301?.id,repo) {
+        val match=autoMatchRP301 ?: return@LaunchedEffect
+        busy=true;autoMissRP301=false
+        try {
+            val found=repo.verifiedMatchLiveRP301(match)
+            if(found!=null) playYoutube(found.first,found.second.id) else autoMissRP301=true
+        } catch(e:CancellationException) {throw e}
+        catch(_:Exception) {autoMissRP301=true}
+        finally {busy=false}
+    }
     PlayerSideSheet(team.name+" · "+tr("Fuentes","Sources"),close) {
+        if(autoMissRP301) item {Text(tr("No encontramos un directo confirmado de este juego en YouTube. Elige otra transmisión.","No verified YouTube live stream for this game. Choose another broadcast."),color=Muted)}
+
         if(onSplitSelect==null) item {
             FocusButton(if(splitMode) tr("Pantalla dividida activada · elige una fuente","SplitScreen on · choose a source") else tr("Abrir en pantalla dividida","Open in SplitScreen"),primary=splitMode) {if(!busy) splitMode=!splitMode}
         }
@@ -190,7 +203,7 @@ internal fun LidomSourcesSheet(state:AppState,repo:LidomRepository,team:LidomTea
         val sources=savedSourcesRP61
         if(sources.isEmpty()) item {Text(tr("No hay fuentes. Agrega una en configuración.","No sources. Add one in settings."),color=Muted)}
         items(sources,key={it.id}) {source ->
-            FocusButton(source.name+(if(repo.last(team.id)==source.id) " · ✓ "+tr("Última funcional","Last working") else ""),modifier=Modifier.fillMaxWidth(),) {
+            FocusButton(source.name+(if(repo.last(source.team)==source.id) " · ✓ "+tr("Última funcional","Last working") else ""),modifier=Modifier.fillMaxWidth(),) {
                 if(!busy) {
                     error=""
                     if(source.kind=="YOUTUBE") {
@@ -230,7 +243,7 @@ internal fun LidomSourcesSheet(state:AppState,repo:LidomRepository,team:LidomTea
             }
             Text(source.note,color=Muted,fontSize=11.sp)
         }
-        if(busy) item {Text(tr("Comprobando opciones…","Checking options…"),color=Muted)}
+        if(busy) item {Text(if(autoMatchRP301!=null) tr("Buscando el juego en YouTube…","Finding the game on YouTube…") else tr("Comprobando opciones…","Checking options…"),color=Muted)}
         if(error.isNotBlank()) item {Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {Text(noticeRP264(error),color=Color(0xFFFFC6C6));FocusButton(tr("Cerrar","Dismiss")) {error=""}}}
         item {FocusButton(tr("Agregar / editar fuentes","Add / edit sources"),modifier=Modifier.fillMaxWidth(),onClick=settings)}
     }
@@ -245,7 +258,7 @@ internal fun LidomSourcesSheet(state:AppState,repo:LidomRepository,team:LidomTea
             onDispose { state.lidomYoutubePlayerOpen = false }
         }
         NativeYoutubeRP200(id, caption=team.name+" · LIVE",
-            onWorking={repo.working(team.id,request.lidomSource,id)},close={video=null},preview=false,
+            onWorking={repo.working(request.lidomTeam,request.lidomSource,id)},close={video=null},preview=false,
             onSplitView=if (state.kidsMode) null else {
                 { video=null; play(request, split=true) }
             })
@@ -290,7 +303,7 @@ private fun LidomSourceEditor(repo:LidomRepository,source:LidomSource,close:()->
 
 
 @Composable
-internal fun LidomMultiViewPickerRP9(state:AppState,initialTeam:String="",select:(PlayerRequest)->Unit,close:()->Unit) {
+internal fun LidomMultiViewPickerRP9(state:AppState,initialTeam:String="",select:(PlayerRequest)->Unit,close:()->Unit,autoMatchRP301:LidomMatchRP301?=null,normalTvRP301:Boolean=false) {
     val context=LocalContext.current
     val owner="${state.session?.userId ?: "local"}:${state.activeProfile.id}"
     val repo=remember(owner) {LidomRepository(context,owner)}
@@ -301,5 +314,5 @@ internal fun LidomMultiViewPickerRP9(state:AppState,initialTeam:String="",select
         item {Text(tr("Elige el equipo y después la transmisión que quieres añadir.","Choose a team, then the broadcast to add."),color=Muted)}
         items(repo.teams,key={it.id}) {club ->FocusButton(club.name,modifier=Modifier.fillMaxWidth()) {team=club}}
     }
-    else LidomSourcesSheet(state,repo,team!!,close,{configuring=true},onSplitSelect=select)
+    else LidomSourcesSheet(state,repo,team!!,close,{configuring=true},onSplitSelect=if(normalTvRP301) null else select,autoMatchRP301=autoMatchRP301)
 }

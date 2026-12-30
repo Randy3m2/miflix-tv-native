@@ -82,6 +82,11 @@ internal fun MobileSettingsRP133(state:AppState,remote:()->Unit) {
             };sheet=null
         }}
     }
+    if(sheet=="video-compatibility-rp302") MobileSheetRP274(tr("Compatibilidad de video","Video compatibility"),{sheet=null}) {
+        com.miflix.native2.data.VideoCompatibilityRP302.entries.forEach {mode ->
+            MobileSheetRowRP274(videoCompatibilityLabelRP302(mode),if(state.videoCompatibilityRP302==mode) "check" else null,videoCompatibilityNoteRP302(mode)) {state.saveVideoCompatibilityRP302(mode);sheet=null}
+        }
+    }
     if(sheet=="passport") MobileSheetRP274(tr("Pasaporte BruniO","BruniO Passport"),{sheet=null}) {
         Column(Modifier.padding(horizontal=20.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             MobileNoteRP276(tr("En la TV abre Ajustes → Cuenta → Pasaporte BruniO. Escanea el QR con la cámara de ${if(mobileTabletRP280()) "tu tableta" else "tu celular"} e inicia sesión con esta misma cuenta.","On the TV, open Settings → Account → BruniO Passport. Scan the QR with your ${if(mobileTabletRP280()) "tablet" else "phone"} camera and sign in with this same account."))
@@ -106,6 +111,7 @@ internal fun MobileSettingsRP133(state:AppState,remote:()->Unit) {
                 MobileSettingRP278(tr("Audio principal","Primary audio"),value=MobileProfileFormatRP278.language(state.audioLanguage)) {sheet="audio"}
                 MobileSettingRP278(tr("Audio secundario","Secondary audio"),value=if(state.secondaryAudioLanguageRP62.isBlank()) tr("Desactivado","Off") else MobileProfileFormatRP278.language(state.secondaryAudioLanguageRP62)) {sheet="secondary"}
                 MobileSettingRP278(tr("Subtítulos","Subtitles"),value=if(state.subtitleLanguage=="off") tr("Desactivados","Off") else MobileProfileFormatRP278.language(state.subtitleLanguage)) {sheet="subtitles"}
+                MobileSettingRP278(tr("Compatibilidad de video","Video compatibility"),value=videoCompatibilityLabelRP302(state.videoCompatibilityRP302)) {sheet="video-compatibility-rp302"}
                 MobileSettingRP278(if(mobileTabletRP280()) tr("Límite de reproducción de la tableta","Tablet playback size limit") else tr("Límite de reproducción del celular","Phone playback size limit"),value=MobileProfileFormatRP278.size(state.streamSizeLimitGb)) {sheet="size"}
                 MobileDividerRP278()
             }

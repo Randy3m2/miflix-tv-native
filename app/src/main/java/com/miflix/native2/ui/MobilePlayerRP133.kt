@@ -74,6 +74,7 @@ internal fun MobilePlayerControlsRP133(request:PlayerRequest,paused:Boolean,posi
                 item {MobileSheetRowRP274(tr("Mini reproductor","Mini player"),"pip") {choose(onPip)}}
             }
             if(!request.live) item {MobileSheetRowRP274(tr("Compartir contenido","Share content"),"share") {choose {shareMobileRP140(context,request.item)}}}
+            if(!easy && !request.live && request.stream.url.startsWith("http",true)) item {MobileSheetRowRP274(tr("Reparar video","Fix video"),"refresh") {choose {onMenu("fix_video")}}}
             if(!easy) item {MobileSheetRowRP274(tr("Información de reproducción","Playback information"),"info") {choose(onInfo)}}
         }
     }

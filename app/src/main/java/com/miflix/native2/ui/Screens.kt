@@ -1570,6 +1570,14 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                     if(category=="playback" && !state.nativePriorityRP295) item(key="autoplay-next-link") {
                         SettingsTileRC103(tr("Siguiente enlace automático","Autoplay next link"),tr("Si una fuente falla o se queda cargando, intenta la siguiente. Desactivado: eliges otro enlace manualmente.","If a source fails or stalls, try the next one. When off, choose another link manually."),"links",checked=state.autoplayNextLink) {state.saveAutoplayNextLink(!state.autoplayNextLink)}
                     }
+                    if(category=="playback") item(key="video-compatibility-rp302") {
+                        SettingsSectionCard {
+                            SettingsHeadingRC103(tr("Compatibilidad de video","Video compatibility"),tr("Se guarda solo en este dispositivo.","Saved on this device only."))
+                            com.miflix.native2.data.VideoCompatibilityRP302.entries.forEach {mode->
+                                SettingsTileRC103(videoCompatibilityLabelRP302(mode),videoCompatibilityNoteRP302(mode),"filters",checked=state.videoCompatibilityRP302==mode) {state.saveVideoCompatibilityRP302(mode)}
+                            }
+                        }
+                    }
                     if(category=="playback") item(key="adaptive-source") {
                         SettingsTileRC103(tr("Seleccionar la mejor fuente","Select the best source"),tr("Idioma primero. Ajusta calidad y tamaño a la velocidad estimada, sin test adicional.","Language comes first. Adjust quality and size to estimated throughput, without an extra speed test."),"filters",checked=state.adaptiveSource) {state.saveAdaptiveSource(!state.adaptiveSource)}
                     }
@@ -2246,11 +2254,15 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
     },onUnavailable={cancelAutoplay=true;momentUnavailable=true;momentNotice=true;controlsVisible=true})
     HeadphoneAudioRouting(player) { playbackError=null }
     LaunchedEffect(player) {
+        var publishedAt=0L;var lastStatus:Pair<Boolean,Boolean>?=null
         try {
             while(true) {
                 positionMs=player.currentPosition; durationMs=player.duration.coerceAtLeast(0)
                 if(durationMs-positionMs>5000 && player.bufferedPosition-positionMs<2000)state.stopNextPrebufferRP167(request.playbackId)
                 // Snapshot contains catalog metadata only, never stream URLs or headers.
+                val now=android.os.SystemClock.elapsedRealtime();val status=player.isPlaying to firstFrame
+                if(now-publishedAt>=1000L || status!=lastStatus) {
+                publishedAt=now;lastStatus=status
                 state.localNowPlaying=org.json.JSONObject().put("active",true)
                     .put("cloud",request.item.cloudId).put("title",request.item.title)
                     .put("poster",request.item.poster ?: org.json.JSONObject.NULL)
@@ -2258,6 +2270,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                     .put("position",positionMs).put("duration",durationMs)
                     .put("playing",player.isPlaying).put("loading",!firstFrame)
                     .put("updatedAt",System.currentTimeMillis()).toString()
+                }
                 delay(250)
             }
         } finally {state.localNowPlaying="{\"active\":false}"}
@@ -2390,6 +2403,19 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             try {
                 val advanced=try {state.tryNextPlaybackSource(request,position,playing)} catch(e:kotlinx.coroutines.CancellationException) {throw e} catch(_:Exception) {false}
                 if(!advanced && state.playerRequest?.playbackId==request.playbackId) {if(strictSpanishRP83) player.pause();playbackError=message}
+            } finally {advancingSource=false}
+        }
+    }
+    fun fixVideoRP302() {
+        if(advancingSource || request.live || !request.stream.url.startsWith("http",true) || state.watchParty!=null || state.playerRequest?.playbackId!=request.playbackId) return
+        playerMenu=null
+        advancingSource=true
+        val at=player.currentPosition.coerceAtLeast(request.resumeMs.takeIf {!firstFrame} ?: 0L)
+        val playing=player.playWhenReady
+        state.launch {
+            try {
+                val moved=try {state.tryNextPlaybackSource(request,at,playing,forceRP302=true)} catch(e:kotlinx.coroutines.CancellationException) {throw e} catch(_:Exception) {false}
+                if(!moved && state.playerRequest?.playbackId==request.playbackId) state.playerSources(request,at)
             } finally {advancingSource=false}
         }
     }
@@ -3175,7 +3201,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                 onInteraction={ controlInteraction++ },
                 onPlay={ userPlayback(!player.playWhenReady) },
                 onResize={ resizeMode=if(resizeMode == androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT) androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM else androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT },
-                onMenu={ if(com.miflix.native2.data.LiteEdition.enabled && it=="channels" && request.liveProvider=="sports") onClose() else playerMenu=it }, onLinks={ if(request.live && (request.liveProvider=="sports" || request.liveProvider==com.miflix.native2.data.NuvioTestConfigRP49.PROVIDER)) playerMenu="sports_links" else state.launch { state.playerSources(request,player.currentPosition) } },
+                onMenu={ if(it=="fix_video") fixVideoRP302() else if(com.miflix.native2.data.LiteEdition.enabled && it=="channels" && request.liveProvider=="sports") onClose() else playerMenu=it }, onLinks={ if(request.live && (request.liveProvider=="sports" || request.liveProvider==com.miflix.native2.data.NuvioTestConfigRP49.PROVIDER)) playerMenu="sports_links" else state.launch { state.playerSources(request,player.currentPosition) } },
                 onSeek={ if(player.isCurrentMediaItemSeekable) { if(state.partyRole==PartyRole.GUEST && state.watchParty?.hostOnlyControls==true) state.partyFollowHost=false;positionMs=it; player.seekTo(it) } }, seekable=player.isCurrentMediaItemSeekable && durationMs>0,
                 party=state.watchParty!=null,onParty={ openPlayerParty() },
                 onChat={ if(state.watchParty==null) openPlayerParty() else playerMenu="party-chat" },

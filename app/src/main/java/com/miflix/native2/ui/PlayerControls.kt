@@ -111,6 +111,7 @@ internal fun CompactPlayerControls(
         }
     }
     val more=buildList {
+        if(!request.live && !party && !personal) add(TvPlayerItemRP298("fix_video","refresh",tr("Reparar video","Fix video")) {onMenu("fix_video")})
         if(bluetoothSyncAvailableRP300 && !request.live && !party) add(TvPlayerItemRP298("bluetooth_sync","audio",tr("Sincronizar audio Bluetooth","Bluetooth audio sync")) {onMenu("bluetooth_sync")})
         if(!request.live) add(TvPlayerItemRP298("queue","library",tr("Cola","Queue")) {onQueue()})
         if(!request.live && seekable && !personal) add(TvPlayerItemRP298("moment","share",tr("Grabar momento","Mark a moment")) {onMoment()})

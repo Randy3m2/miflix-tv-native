@@ -23,9 +23,10 @@ import okio.Path.Companion.toPath
 object BrunioImageCacheRP204 {
     fun install(context:Context) {
         SingletonImageLoader.setSafe { app ->
-            val lowRam=(app.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice==true
+            val am=app.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+            val lowRam=am?.let {it.isLowRamDevice || it.memoryClass<=128}==true
             val mobile=app.packageName.startsWith("com.brunio.mobile")
-            val fraction=if(LiteEdition.enabled) 0.07 else if(mobile) MobilePerformancePolicy.memoryFraction(Runtime.getRuntime().maxMemory(),lowRam) else if(lowRam) 0.10 else 0.18
+            val fraction=if(LiteEdition.enabled) 0.07 else if(mobile) MobilePerformancePolicy.memoryFraction(Runtime.getRuntime().maxMemory(),lowRam) else MobilePerformancePolicy.memoryFraction(Runtime.getRuntime().maxMemory(),lowRam)
             ImageLoader.Builder(app)
                 .memoryCache {
                     MemoryCache.Builder()
@@ -71,8 +72,7 @@ object BrunioImageCacheRP204 {
         } finally {mobileSlot.release()}
     }
     fun trimMobile(context:Context,level:Int) {
-        if(!LiteEdition.enabled && !context.packageName.startsWith("com.brunio.mobile")) return
-        // UI_HIDDEN alone is not memory pressure. Keep the disk cache intact.
+        // Applies to regular TV too. UI_HIDDEN alone is not memory pressure. Keep the disk cache intact.
         if(level==android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
             level==android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
             level>=android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
@@ -92,8 +92,12 @@ object BrunioImageCacheRP204 {
     }
     fun prefetch(context:Context,urls:List<String>) {
         if(LiteEdition.enabled) return
-        val now=System.currentTimeMillis()
-        val loader=context.applicationContext.imageLoader
+        val app=context.applicationContext
+        val am=app.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        val memory=ActivityManager.MemoryInfo()
+        if(am!=null) {am.getMemoryInfo(memory);if(memory.lowMemory || am.isLowRamDevice || am.memoryClass<=128) return}
+        val now=android.os.SystemClock.elapsedRealtime()
+        val loader=app.imageLoader
         urls.distinct().filter {it.startsWith("https://")}.take(3).forEach {url->
             if(shouldFetch(url,now)) {
                 loader.enqueue(ImageRequest.Builder(context.applicationContext)

@@ -627,7 +627,15 @@ internal object UpdateNotes {
         "En Series y Películas, elige Cargar más al final de cada fila. Pulsa Derecha u OK para ver los siguientes títulos." to
             "Choose Load more at the end of the Series or Movies row. Press Right or OK to see the next titles."
     )
-    val changes=if(mobileReleaseRP135) listOf(
+    private val rp302Changes=listOf(
+        "RP302: Compatibilidad de video por dispositivo: evita fuentes Dolby Vision identificadas como incompatibles y permite elegir entre Automático, Máxima compatibilidad y Todos los formatos." to
+            "RP302: Device-aware video compatibility: avoids identified incompatible Dolby Vision sources and offers Automatic, Maximum compatibility and All formats.",
+        "Reparar video: intenta otra fuente y conserva la posición de reproducción. La detección depende de los metadatos disponibles." to
+            "Fix video: tries another source while preserving playback position. Detection depends on available metadata.",
+        "Optimización: caché de imágenes adaptada a la memoria del dispositivo y menos actualizaciones de estado innecesarias durante la reproducción." to
+            "Optimization: device-memory-aware image caching and fewer unnecessary playback state updates."
+    )
+    val changes=rp302Changes+(if(mobileReleaseRP135) listOf(
         "RP298: Las fuentes nativas ahora se llaman BruniO + TorBox. Con TorBox activo, BruniO prueba siempre el siguiente enlace si uno falla." to
             "RP298: Native sources are now called BruniO + TorBox. With TorBox on, BruniO always tries the next link if one fails.",
         "RP297: TorBox explica por qué no hay enlaces y permite mostrar todos los idiomas." to
@@ -679,7 +687,7 @@ internal object UpdateNotes {
             "RP292: Predictive native link preparation.",
         "RP291: Nuevo diseño de TV y mejoras de reproducción." to
             "RP291: New TV design and playback improvements."
-    )
+    ))
     private val previousRp272Changes=if(mobileReleaseRP135) emptyList() else listOf(
         "RP272: Si el episodio muestra una imagen pero no avanza al reanudar, se vuelve a abrir el mismo enlace unos segundos antes." to
             "RP272: If a resumed episode displays a frozen frame, TV reopens the same source a few seconds earlier.",

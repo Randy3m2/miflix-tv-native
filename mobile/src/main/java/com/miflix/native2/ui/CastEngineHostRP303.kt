@@ -245,7 +245,7 @@ private class ActiveCastRP303(private val context:Context,private val state:AppS
                     while(dlna.status303().state !in setOf("PLAYING","TRANSITIONING","PAUSED_PLAYBACK")) delay(700)
                 } else error("Receiver unavailable")
             }
-            ensureActive()
+            currentCoroutineContext().ensureActive()
             if(state.playerRequest?.playbackId!=req.playbackId || ready?.id!=device.id || !allowed()) return
             active=req;loadedId=req.playbackId;localOfferId=null;localPosition=null;blocked=null
             val detail=state.details?.takeIf {it.summary.cloudId==req.item.cloudId}

@@ -4681,8 +4681,7 @@ class AppState(context: Context) {
                     } ?: throw java.io.IOException("Source preparation timed out")
                 } catch(e: CancellationException) {throw e} catch(_: Exception) {continue}
                 if(!valid()) return false
-                val subs=withTimeoutOrNull(50) {playbackSubtitleJobs[subtitleKey(req.item,req.season,req.episode)]?.await()}.orEmpty()
-                val next=req.copy(stream=resolved.copy(subtitles=(resolved.subtitles+subs).distinctBy {it.url}),
+                val next=req.copy(stream=resolved,
                     resumeMs=position.coerceAtLeast(0),playbackId=UUID.randomUUID().toString(),sourceFallbackPlaying=playing)
                 plan.playbackId=next.playbackId
                 // Same title/episode: changing source must not publish an off/on presence pair.
@@ -4703,11 +4702,15 @@ class AppState(context: Context) {
     }==true
     private val playbackSubtitleJobs = mutableMapOf<String, Deferred<List<SubtitleChoice>>>()
     private fun subtitleKey(item: MediaSummary, season: Int, episode: Int) = "${localExtrasScope()}:$subtitleLanguage:${item.cloudId}:$season:$episode"
-    suspend fun playbackSubtitles(req: PlayerRequest): List<SubtitleChoice> {
-        val rows=playbackSubtitleJobs[subtitleKey(req.item,req.season,req.episode)]?.await().orEmpty()
-        if(rows.isNotEmpty()) return rows
-        val imdb=details?.takeIf { selected?.cloudId==req.item.cloudId }?.imdbId ?: tmdb.details(req.item).imdbId ?: return emptyList()
-        return lookupEpisodeSubtitles(req.item,imdb,req.season,req.episode,req.stream,subtitleLanguage)
+    suspend fun playbackSubtitles(req: PlayerRequest,includeHash:Boolean=true): List<SubtitleChoice> {
+        if(OfflineModeRP291.active(this) || req.live) return req.stream.subtitles
+        val generic=playbackSubtitleJobs[subtitleKey(req.item,req.season,req.episode)]
+        val imdb=details?.takeIf { selected?.cloudId==req.item.cloudId }?.imdbId ?: tmdb.details(req.item).imdbId ?: return req.stream.subtitles
+        val stream=if(includeHash) com.miflix.native2.data.SubtitleFileHashRP304.resolve(req.stream) else req.stream
+        // Never treat a cached episode-only search as the result for a different video release.
+        val targeted=lookupEpisodeSubtitles(req.item,imdb,req.season,req.episode,stream,subtitleLanguage)
+        val fallback=if(generic?.isCompleted==true) generic.await() else emptyList()
+        return (req.stream.subtitles+targeted+fallback).distinctBy {it.url}
     }
     private suspend fun lookupEpisodeSubtitles(item: MediaSummary, imdb: String, season: Int, episode: Int,
         stream: StreamChoice?, preferredLanguage: String): List<SubtitleChoice> {
@@ -4788,7 +4791,7 @@ class AppState(context: Context) {
             val oldest=playbackSubtitleJobs.keys.first(); playbackSubtitleJobs.remove(oldest)?.cancel()
         }
         // Subtitle services must not gate opening the video. Keep late results for the CC menu.
-        val subsJob = playbackSubtitleJobs.getOrPut(subtitleKey) { appScope.async {
+        playbackSubtitleJobs.getOrPut(subtitleKey) { appScope.async {
             if(easyModeRP79) emptyList() else runCatching {
                 lookupEpisodeSubtitles(item,imdb,season,episode,null,preferredSubtitleRP78)
             }.getOrDefault(emptyList())
@@ -4838,14 +4841,10 @@ class AppState(context: Context) {
                 materializeAutomaticSource(retryRows,budget,playbackOwner,::valid,trace)
             }
             trace?.linkReady(android.os.SystemClock.elapsedRealtime(),preparedRP91!=null)
-            val externalSubs = if(subsJob.isCompleted) subsJob.await() else emptyList()
-            val mergedSubs = (best.subtitles + externalSubs)
-                .distinctBy { it.url }
-                .sortedWith(compareBy<SubtitleChoice> {
-                    when {com.miflix.native2.data.StreamLanguagePriority.languageMatches(it.lang,subtitleLanguage) ->0;it.lang.lowercase(Locale.US) in setOf("es","spa") ->1;it.lang.lowercase(Locale.US) in setOf("en","eng") ->2;else ->3}
-                }.thenBy { it.label })
+            // Provider-supplied and embedded tracks are safe for startup. Episode-only search
+            // remains an alternative in the subtitle menu instead of being silently attached.
             if(!valid()) return@run
-            val enriched = best.copy(subtitles = mergedSubs)
+            val enriched = best
             playerRequest = PlayerRequest(item, enriched, season, episode, requestedPosition,sourceMemoryKeyRP16=memoryKeyRP16,instantPlayTrace=trace)
             if((rememberedRP16!=null && rememberedRP16.url !in rejectedWarmRP92) || (preparedRP91!=null && retryRows.size==1 && lateLookup==null)) playerRequest?.let {rememberedStartRP16=RememberedStartRP16(it.playbackId,imdb,playbackOwner,playbackProfile,ticket.generation)}
             playbackLoading=playbackLoading?.copy(playbackId=playerRequest?.playbackId)

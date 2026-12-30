@@ -38,10 +38,12 @@ fun SubtitleTimingDialog(value: Long, apply: (Long) -> Unit, close: () -> Unit) 
             Text(String.format(Locale.US,"%+.2f s",draft/1000.0),color=Color.White,fontSize=32.sp,fontWeight=tvHeadRP287)
             Text(tr("Negativo: aparecen antes. Positivo: aparecen después. Se aplica a este contenido.","Negative: show earlier. Positive: show later. Applies to this playback."),color=Muted)
             FlowRow(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                FocusButton("−1 s",modifier=Modifier.focusRequester(first)) { draft=(draft-1000).coerceAtLeast(-30000) }
-                FocusButton("−0.25 s") { draft=(draft-250).coerceAtLeast(-30000) }
-                FocusButton("+0.25 s") { draft=(draft+250).coerceAtMost(30000) }
-                FocusButton("+1 s") { draft=(draft+1000).coerceAtMost(30000) }
+                FocusButton("−5 s",modifier=Modifier.focusRequester(first)) { draft=(draft-5000).coerceAtLeast(-120000) }
+                FocusButton("−1 s") { draft=(draft-1000).coerceAtLeast(-120000) }
+                FocusButton("−0.10 s") { draft=(draft-100).coerceAtLeast(-120000) }
+                FocusButton("+0.10 s") { draft=(draft+100).coerceAtMost(120000) }
+                FocusButton("+1 s") { draft=(draft+1000).coerceAtMost(120000) }
+                FocusButton("+5 s") { draft=(draft+5000).coerceAtMost(120000) }
             }
             FlowRow(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 FocusButton(tr("Restablecer","Reset")) { draft=0 }

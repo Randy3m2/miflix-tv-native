@@ -16,6 +16,17 @@ public final class NativeSearchPlan {
         korean.addAll(ordinary);
         return new ArrayList<>(korean);
     }
+    /** Exact episode queries complement season packs; no additional provider or broad title-only search. */
+    public static List<String> episodeQueries(List<String> titles, int season, int episode) {
+        LinkedHashSet<String> result=new LinkedHashSet<>();
+        if(season<1 || episode<1) return new ArrayList<>(result);
+        for(String title:titles) {
+            if(title==null || title.trim().isEmpty()) continue;
+            result.add(title.trim()+String.format(Locale.ROOT," S%02dE%02d",season,episode));
+            if(result.size()==2) break;
+        }
+        return new ArrayList<>(result);
+    }
     public static List<String> queries(List<String> titles, String type, String year, int season, boolean spanish) {
         LinkedHashSet<String> queries = new LinkedHashSet<>();
         List<String> clean = new ArrayList<>();

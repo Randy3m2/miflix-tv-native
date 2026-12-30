@@ -12,7 +12,7 @@ class SubtitleTiming {
     internal val autoSyncRP206=SubtitleAutoSyncRP206()
     @Volatile var delayMs: Long = 0
     @Volatile internal var bluetoothDelayMsRP300: Long = 0
-    fun positionUs(position: Long): Long = position - delayMs.coerceIn(-30000L,30000L)*1000L
+    fun positionUs(position: Long): Long = position - delayMs.coerceIn(-120_000L,120_000L)*1000L
 }
 
 @UnstableApi

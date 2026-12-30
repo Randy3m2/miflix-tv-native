@@ -74,9 +74,9 @@ class NativeSourceRepositoryTest {
         var indexCalls=0
         val repo=NativeSourceRepository { _,service,_,_,_ -> if(service=="Knaben") { indexCalls++;hits() } else cached() }
         suspend fun search(owner: String,key: String) { repo.search(owner,key,listOf("Example Show"),"series","2020",1,2,0) }
-        search("a","key-a");search("a","key-a");assertEquals(1,indexCalls)
-        search("b","key-b");assertEquals(2,indexCalls)
-        search("b","replacement-key");assertEquals(3,indexCalls)
+        search("a","key-a");search("a","key-a");assertEquals(2,indexCalls)
+        search("b","key-b");assertEquals(4,indexCalls)
+        search("b","replacement-key");assertEquals(6,indexCalls)
     }
     @Test fun stalePlaybackNeverRegistersATorrent() = runBlocking {
         var mutations=0
@@ -115,14 +115,14 @@ class NativeSourceRepositoryTest {
             if(service=="Knaben") { started++;if(started==2) barrier.complete(Unit);kotlinx.coroutines.withTimeout(1000) { barrier.await() };hits() } else cached()
         }
         assertEquals(1,repo.search("a","key",listOf("Example Show","Ejemplo"),"series","2020",1,1,0).size)
-        assertEquals(2,started)
+        assertEquals(4,started)
     }
     @Test fun nextEpisodeReusesIndexButRechecksAvailability() = runBlocking {
         var indexCalls=0;var cacheChecks=0
         val repo=NativeSourceRepository { _,service,_,_,_ -> if(service=="Knaben") { indexCalls++;hits() } else { cacheChecks++;cached() } }
         repo.search("a","key",listOf("Example Show"),"series","2020",1,1,0)
         val next=repo.search("a","key",listOf("Example Show"),"series","2020",1,2,0)
-        assertEquals(1,indexCalls);assertEquals(2,cacheChecks);assertEquals("Example.Show.S01E02.mkv",next.single().filename)
+        assertEquals(3,indexCalls);assertEquals(2,cacheChecks);assertEquals("Example.Show.S01E02.mkv",next.single().filename)
     }
     @Test fun failedAlternateTitleDoesNotDiscardGoodResults() = runBlocking {
         val repo=NativeSourceRepository { _,service,_,body,_ -> if(service=="Knaben") {

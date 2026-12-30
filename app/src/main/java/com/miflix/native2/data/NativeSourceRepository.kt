@@ -63,36 +63,38 @@ class NativeSourceRepository(private val cacheResolvedLinks:Boolean=false,privat
         val fingerprint=java.security.MessageDigest.getInstance("SHA-256").digest(token.toByteArray()).joinToString("") { "%02x".format(it) }
         val cacheKey=listOf(fingerprint,names.joinToString("|"),type,year,season,episode,maxBytes,preferredAudio,spanishOnly,sizeAscending).joinToString(":")
         if(lastOwner==owner && lastQuery==cacheKey && System.currentTimeMillis()-lastAt<120_000) return@withLock lastResults
-        // Cache index results by season, but verify TorBox availability for every new episode.
+        // Reuse season queries across episodes; cache exact-episode queries independently.
         val indexKey=listOf(owner,fingerprint,names.joinToString("|"),type,year,season,preferredAudio).joinToString(":")
-        val page=pages[indexKey]?.takeIf { System.currentTimeMillis()-it.at<120_000 }
-        val hits=page?.hits ?: supervisorScope {
-            val queries=NativeSearchPlan.queries(names,type,year,season,preferredAudio)
-            val outcomes=queries.map { query -> async {
+        val queries=(NativeSearchPlan.queries(names,type,year,season,preferredAudio)+
+            if(type=="series") NativeSearchPlan.episodeQueries(names,season,episode) else emptyList()).distinct()
+        val outcomes=supervisorScope {
+            queries.map {query -> async {
+                val key="$indexKey|$query"
+                pages[key]?.takeIf {System.currentTimeMillis()-it.at<120_000}?.let {return@async Result.success(it.hits)}
                 try {
                     currentCoroutineContext().ensureActive()
                     val request=JSONObject().put("search_type","100%").put("search_field","title").put("query",query)
                         .put("size",60).put("order_by","seeders").put("order_direction","desc").put("hide_unsafe",true).put("hide_xxx",true)
-                    // One slow query must not use up the time of the ones that already answered.
                     val reply=withTimeoutOrNull(QUERY_MS) {transport("https://api.knaben.org/v1","Knaben",emptyMap(),request.toString(),"application/json")}
                         ?: error("Knaben · connection unavailable")
-                    val a=JSONObject(reply).optJSONArray("hits") ?: JSONArray()
-                    Result.success((0 until a.length()).mapNotNull { a.optJSONObject(it) })
-                } catch(e: CancellationException) { throw e } catch(e: Exception) { Result.failure<List<JSONObject>>(e) }
+                    val rows=JSONObject(reply).optJSONArray("hits") ?: throw org.json.JSONException("Invalid index response")
+                    val hits=(0 until rows.length()).mapNotNull {rows.optJSONObject(it)}
+                    if(pages.size>=32) pages.minByOrNull {it.value.at}?.key?.let {pages.remove(it)}
+                    pages[key]=SearchPage(System.currentTimeMillis(),hits)
+                    Result.success(hits)
+                } catch(e: CancellationException) {throw e} catch(e:Exception) {Result.failure<List<JSONObject>>(e)}
             } }.awaitAll()
-            if(outcomes.isNotEmpty() && outcomes.all { it.isFailure }) throw outcomes.first().exceptionOrNull()!!
-            outcomes.flatMap { it.getOrNull().orEmpty() }.also {
-                if(pages.size>=8) pages.minByOrNull { it.value.at }?.key?.let { key -> pages.remove(key) }
-                pages[indexKey]=SearchPage(System.currentTimeMillis(),it)
-            }
         }
+        if(outcomes.isNotEmpty() && outcomes.all {it.isFailure}) throw outcomes.first().exceptionOrNull()!!
+        val hits=outcomes.flatMap {it.getOrNull().orEmpty()}
         val candidates=hits.filter { h ->
             val name=h.optString("title")
             h.optString("hash").matches(Regex("(?i)[a-f0-9]{40}")) && identity.releaseMatches(name)
         }.distinctBy { it.optString("hash").lowercase(Locale.ROOT) }
             .sortedWith(compareBy<JSONObject> {if(StreamLanguagePriority.prefersSpanish(preferredAudio)) StreamLanguagePriority.rank("",it.optString("title"))
                 else if(StreamLanguagePriority.prefersKorean(preferredAudio)) {if(StreamLanguagePriority.hasAudio("",it.optString("title"),"ko")) 0 else if(StreamLanguagePriority.rank("",it.optString("title"))==2) 1 else 2} else 0}
-                .thenBy {if(StreamLanguagePriority.prefersSpanish(preferredAudio)) StreamLanguagePriority.spanishVariantRank("",it.optString("title")) else 0}).take(80)
+                .thenBy {if(StreamLanguagePriority.prefersSpanish(preferredAudio)) StreamLanguagePriority.spanishVariantRank("",it.optString("title")) else 0}
+                .thenBy {if(type=="series" && NativeSourceMatching.episodeMatches(it.optString("title"),season,episode)) 0 else 1}).take(80)
         if(candidates.isEmpty()) return@withLock NativeSearchResult(emptyList(),NativeSearchCounts())
         // File lists of large packs are heavy. Small groups keep each answer short, and one failed group keeps the rest.
         val groups=supervisorScope {
@@ -122,7 +124,7 @@ class NativeSourceRepository(private val cacheResolvedLinks:Boolean=false,privat
         lastOwner=owner;lastQuery=cacheKey;lastAt=System.currentTimeMillis()
         lastResults=NativeSearchResult(sorted,NativeSearchCounts(candidates.size,available,otherLanguage,tooLarge))
         // An incomplete check is shown, but never kept as the answer for the next two minutes.
-        if(groups.any { it.isFailure }) lastQuery=""
+        if(groups.any { it.isFailure } || outcomes.any {it.isFailure}) lastQuery=""
         lastResults
     }
     /** Inspect only the in-memory, exact-file cache; never contact the provider. */

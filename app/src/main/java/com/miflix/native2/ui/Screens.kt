@@ -1814,7 +1814,7 @@ internal fun playbackSetupRP92(context:android.content.Context,prefs:PlaybackPre
     val strictSpanish=prefs.strictSpanish
     val mandanguita=MandanguitaTracks.trusted(request.stream) && !request.live
     val saved=prefs.rawTracks.takeIf {it.isNotBlank()}?.let {raw ->runCatching {org.json.JSONObject(raw).optJSONObject("tracks:${request.item.cloudId}")}.getOrNull()}
-    timing.delayMs=if(prefs.easy) 0L else saved?.optLong("delay",0L) ?: 0L
+    timing.delayMs=0L
     val text=com.miflix.native2.data.EasySubtitleRP87.seriesLanguage(prefs.easy,prefs.subtitle,saved?.optString("text"),saved?.optBoolean("textOff") ?: (prefs.subtitle=="off"))
     val renderers=if(request.live) androidx.media3.exoplayer.DefaultRenderersFactory(context).setEnableDecoderFallback(true)
         else com.miflix.native2.player.TimedTextRenderers(context,timing).setEnableDecoderFallback(true)
@@ -1899,9 +1899,10 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
     val silentFamilyPlayback=com.miflix.native2.data.LiteEdition.enabled || (state.easyModeRP79 && trustedMandanguita)
     val playerTrackScopeRP89=state.localExtrasScope()+if(state.easyModeRP79) ":easy" else ""
     val savedSeriesTracks=remember(request.playbackId,playerTrackScopeRP89) {state.localExtras.trackChoice(playerTrackScopeRP89,request.item)}
-    val initialSubtitleDelayRP89=if(state.easyModeRP79) 0L else savedSeriesTracks?.optLong("delay",0L) ?: 0L
+    val initialSubtitleDelayRP89=0L
     val timing=remember(request.playbackId) { state.preparedTimingRP91(request) ?: com.miflix.native2.player.SubtitleTiming().also {it.delayMs=initialSubtitleDelayRP89} }
     var timingMs by remember(request.playbackId) { mutableStateOf(initialSubtitleDelayRP89) }
+    var timingTrackKeyRP304 by remember(request.playbackId) {mutableStateOf("")}
     var autoSyncBusyRP206 by remember(request.playbackId) {mutableStateOf(false)}
     var autoSyncStatusRP206 by remember(request.playbackId) {mutableStateOf("")}
 
@@ -2038,6 +2039,22 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         return
     }
 
+    // Delay keys are hashed so signed links and filenames never become stored preference keys.
+    LaunchedEffect(tracks,request.playbackId,player) {
+        val format=tracks.groups.filter {it.type==C.TRACK_TYPE_TEXT}.firstNotNullOfOrNull {g->
+            (0 until g.length).firstOrNull {g.isTrackSelected(it)}?.let {g.getTrackFormat(it)}
+        }
+        val external=player.currentMediaItem?.localConfiguration?.subtitleConfigurations.orEmpty()
+            .firstOrNull {it.label!=null && it.label==format?.label}?.uri?.toString().orEmpty()
+        val key=if(format==null) "" else com.miflix.native2.player.SubtitleTimingIdentityRP304.key(
+            request.item.cloudId,request.season,request.episode,request.stream.sourceUrl.ifBlank {request.stream.url},
+            request.stream.filename,request.stream.videoSize,format.id.orEmpty(),format.label.orEmpty(),format.language.orEmpty(),external)
+        if(key!=timingTrackKeyRP304) {
+            timingTrackKeyRP304=key
+            timingMs=if(key.isBlank() || state.easyModeRP79) 0L else state.localExtras.subtitleTimingRP304(playerTrackScopeRP89,key)
+            timing.delayMs=timingMs
+        }
+    }
     val bluetoothSyncRP300=rememberBluetoothCalibrationRP300(timing,!mobileRP133 && !state.easyModeRP79 && !request.live && !mini && state.appForeground && state.watchParty==null)
     val attachedView=remember(player) { java.util.concurrent.atomic.AtomicReference<PlayerView?>() }
     val tvPartyRoom=state.watchParty?.roomCode?.takeIf {!mobileRP133 && !request.live && state.partyRole!=null}
@@ -2095,7 +2112,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             }
         val configs=player.currentMediaItem?.localConfiguration?.subtitleConfigurations.orEmpty()
         val selected=configs.firstOrNull {it.label!=null && it.label==activeText?.label}
-            ?: configs.singleOrNull()
+
         val uri=selected?.uri?.toString()
         if(activeText==null || uri.isNullOrBlank()) {
             autoSyncStatusRP206=tr("Sincronización automática necesita un subtítulo externo SRT o VTT seleccionado. El subtítulo integrado conserva el ajuste manual.",
@@ -2115,20 +2132,24 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                     return@launch
                 }
                 val capture=timing.autoSyncRP206
-                capture.start(player.currentPosition.coerceAtLeast(0))
+                val startPosition=player.currentPosition.coerceAtLeast(0)
+                val syncKey=timingTrackKeyRP304
+                val originalDelay=timingMs
+                capture.start(startPosition)
                 autoSyncStatusRP206=tr("Escuchando la actividad de voz local durante unos segundos…",
                     "Measuring local dialogue activity…")
                 // Only runs after the user presses Autosync. No microphone or Supabase.
                 delay(24_000)
                 val measured=capture.stop()
-                val estimate=com.miflix.native2.player.SubtitleAutoSyncMathRP206.estimate(cues,measured,timingMs)
+                val stable=player.isPlaying && player.playbackParameters.speed==1f && timingTrackKeyRP304==syncKey && timingMs==originalDelay && kotlin.math.abs(player.currentPosition-startPosition-24_000L)<2500L
+                val estimate=if(stable) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {com.miflix.native2.player.SubtitleAutoSyncMathRP206.estimate(cues,measured,originalDelay)} else null
                 if(estimate==null) {
                     autoSyncStatusRP206=tr("No encontré una coincidencia suficientemente fiable. No cambié tus subtítulos; puedes usar ajuste manual.",
                         "No sufficiently reliable match found. Subtitles were unchanged; manual timing is available.")
                 } else {
-                    timingMs=estimate.delayMs.coerceIn(-30_000L,30_000L)
+                    timingMs=estimate.delayMs.coerceIn(-120_000L,120_000L)
                     timing.delayMs=timingMs
-                    state.localExtras.rememberTracks(playerTrackScopeRP89,request.item,player,timingMs)
+                    state.localExtras.saveSubtitleTimingRP304(playerTrackScopeRP89,timingTrackKeyRP304,timingMs)
                     if(player.isCurrentMediaItemSeekable) player.seekTo(player.currentPosition)
                     autoSyncStatusRP206=tr("Sincronización automática aplicada: ","Autosync applied: ")+
                         (if(timingMs>=0) "+" else "")+String.format(java.util.Locale.US,"%.2f",timingMs/1000.0)+" s"
@@ -2416,10 +2437,31 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         player.prepare()
         player.playWhenReady=playing
     }
+    LaunchedEffect(firstFrame,request.playbackId) {
+        if(!firstFrame || request.live || state.easyModeRP79 || com.miflix.native2.data.LiteEdition.enabled ||
+            state.watchParty!=null || OfflineModeRP291.active(state) || state.subtitleLanguage=="off" || state.subtitleLanguage.isBlank()) return@LaunchedEffect
+        val language=state.subtitleLanguage
+        fun hasPreferred()=player.currentTracks.groups.any {g->g.type==C.TRACK_TYPE_TEXT &&
+            (0 until g.length).any {i->g.isTrackSupported(i) && com.miflix.native2.data.StreamLanguagePriority.languageMatches(g.getTrackFormat(i).language.orEmpty(),language)}}
+        if(hasPreferred() || player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)) return@LaunchedEffect
+        val choices=try {state.playbackSubtitles(request,includeHash=false)} catch(e:kotlinx.coroutines.CancellationException) {throw e} catch(_:Exception) {emptyList()}
+        if(state.playerRequest?.playbackId!=request.playbackId || state.subtitleLanguage!=language || hasPreferred() ||
+            playerMenu!=null || player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)) return@LaunchedEffect
+        val match=choices.firstOrNull {com.miflix.native2.data.StreamLanguagePriority.languageMatches(it.lang,language) &&
+            (it.source.endsWith("hash match") || it.source.endsWith("file match"))} ?: return@LaunchedEffect
+        val media=player.currentMediaItem ?: return@LaunchedEffect
+        val label="BruniO · ${match.label}"
+        pendingSubtitleLabel=label
+        val sidecar=MediaItem.SubtitleConfiguration.Builder(Uri.parse(match.url)).setLabel(label)
+            .setLanguage(normalizeMediaLanguage(match.lang)).setMimeType(subtitleMime(match.url)).setSelectionFlags(C.SELECTION_FLAG_DEFAULT).build()
+        val at=player.currentPosition;val playing=player.playWhenReady
+        player.setMediaItem(media.buildUpon().setSubtitleConfigurations(listOf(sidecar)).build(),at)
+        player.prepare();player.playWhenReady=playing
+    }
     LaunchedEffect(playerMenu,request.playbackId) {
-        if(playerMenu=="subtitles" && externalSubtitles.isEmpty()) {
+        if(playerMenu in listOf("subtitles","audio") && externalSubtitles.isEmpty() && !request.live && !state.easyModeRP79) {
             subtitleLoading=true
-            try { externalSubtitles=runCatching { state.playbackSubtitles(request) }.getOrDefault(emptyList()) } finally { subtitleLoading=false }
+            try { externalSubtitles=state.playbackSubtitles(request) } catch(e:kotlinx.coroutines.CancellationException) {throw e} catch(_:Exception) {externalSubtitles=emptyList()} finally { subtitleLoading=false }
         }
     }
 
@@ -3157,6 +3199,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                 player.currentMediaItem?.let { media ->
                     val label="BruniO · ${selected.label}"
                     pendingSubtitleLabel=label
+                    timing.delayMs=0L;timingMs=0L;timingTrackKeyRP304=""
                     val subtitle=MediaItem.SubtitleConfiguration.Builder(Uri.parse(selected.url)).setLabel(label)
                         .setLanguage(normalizeMediaLanguage(selected.lang)).setMimeType(subtitleMime(selected.url)).setSelectionFlags(C.SELECTION_FLAG_DEFAULT).build()
                     player.trackSelectionParameters=player.trackSelectionParameters.buildUpon().clearOverridesOfType(C.TRACK_TYPE_TEXT).setTrackTypeDisabled(C.TRACK_TYPE_TEXT,false).build()
@@ -3174,7 +3217,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             onClose={ state.localExtras.rememberTracks(playerTrackScopeRP89,request.item,player,timingMs);playerMenu=null; controlInteraction++ })
         if(playerMenu=="timing") SubtitleTimingDialog(timingMs,apply={ value ->
             timingMs=value;timing.delayMs=value
-            state.localExtras.rememberTracks(playerTrackScopeRP89,request.item,player,value)
+            state.localExtras.saveSubtitleTimingRP304(playerTrackScopeRP89,timingTrackKeyRP304,value)
             // Explicit user adjustment, not a recovery loop. Re-read subtitle cues at this position.
             if(player.isCurrentMediaItemSeekable) player.seekTo(player.currentPosition)
         },close={ playerMenu=null;controlInteraction++ })

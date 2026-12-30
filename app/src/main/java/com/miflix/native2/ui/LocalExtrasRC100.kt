@@ -121,6 +121,21 @@ internal class LocalExtrasRC100(private val prefs:SharedPreferences) {
             .put("text",t?.language ?: player.trackSelectionParameters.preferredTextLanguages.firstOrNull().orEmpty())
         savePreference(scope,"tracks:${item.cloudId}",choice)
     }
+    // Timing belongs to an exact video, episode and selected track, not the whole series.
+    fun subtitleTimingRP304(scope:String,key:String):Long =
+        data(scope).optJSONObject("tracks:timing:$key")?.optLong("delay",0L)?.coerceIn(-120_000L,120_000L) ?: 0L
+    fun saveSubtitleTimingRP304(scope:String,key:String,delay:Long) {
+        if(key.isBlank()) return
+        mutate(scope) {body->
+            val pref="tracks:timing:$key"
+            if(delay==0L) body.remove(pref)
+            else {
+                body.put(pref,JSONObject().put("delay",delay.coerceIn(-120_000L,120_000L)).put("at",System.currentTimeMillis()))
+                val entries=body.keys().asSequence().filter {it.startsWith("tracks:timing:")}.toList()
+                if(entries.size>160) entries.sortedBy {body.optJSONObject(it)?.optLong("at") ?: 0L}.take(entries.size-160).forEach {body.remove(it)}
+            }
+        }
+    }
     fun clearTracks(scope:String) {mutate(scope) {body ->body.keys().asSequence().toList().filter {it.startsWith("tracks:")}.forEach {body.remove(it)}}}
     fun export(scope:String):JSONObject=JSONObject().put("schema",1).put("scope",scope).put("profile",data(scope)).put("stillLimit",stillLimit).put("flags",JSONObject().also {o -> flags.forEach {o.put(it,enabled(it))}})
     fun validateImport(scope:String,body:JSONObject) {

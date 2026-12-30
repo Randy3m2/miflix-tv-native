@@ -292,8 +292,8 @@ internal fun MobileTimingRP279(draft:Long,change:(Long)->Unit,apply:()->Unit,clo
             Text(MobilePlayerFormatRP279.delay(draft),color=Color.White,fontSize=40.sp,lineHeight=48.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.03).em)
             val large=LocalDensity.current.fontScale>1.25f
             FlowRow(Modifier.fillMaxWidth(),maxItemsInEachRow=if(large) 2 else 4,horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                listOf("−1" to -1000L,"−0.25" to -250L,"+0.25" to 250L,"+1" to 1000L).forEach {(label,step)->
-                    Box(Modifier.weight(1f).heightIn(min=50.dp).clip(CircleShape).background(MobileLookRP274.glass).clickable(role=Role.Button) {change((draft+step).coerceIn(-30000,30000))}.semantics {contentDescription="$label s"},contentAlignment=Alignment.Center) {
+                listOf("−5" to -5000L,"−1" to -1000L,"−0.10" to -100L,"+0.10" to 100L,"+1" to 1000L,"+5" to 5000L).forEach {(label,step)->
+                    Box(Modifier.weight(1f).heightIn(min=50.dp).clip(CircleShape).background(MobileLookRP274.glass).clickable(role=Role.Button) {change((draft+step).coerceIn(-120000,120000))}.semantics {contentDescription="$label s"},contentAlignment=Alignment.Center) {
                         Text(label,color=Color.White,fontSize=15.sp,fontWeight=FontWeight.SemiBold,maxLines=1)
                     }
                 }

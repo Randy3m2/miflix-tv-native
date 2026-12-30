@@ -93,7 +93,9 @@ private fun MiFlixNativeAppImplRP150(initialPartyCode: String? = null,initialCon
             return@TvThemeRP287
         }
         if(guestRP150) androidx.activity.compose.BackHandler(enabled=state.screen==Screen.HOME) {exitGuestRP150()}
-        MobilePlayerEnvironmentRP133(mobileRP133 && state.screen in listOf(Screen.PLAYER,Screen.MULTIVIEW))
+        if(mobileRP133 && !guestRP150) CastEngineHostRP303(state)
+        val castingRequestRP303=mobileRP133 && state.playerRequest?.let {CastBridgeRP291.engine?.intercept(it)}==true
+        MobilePlayerEnvironmentRP133(mobileRP133 && !castingRequestRP303 && state.screen in listOf(Screen.PLAYER,Screen.MULTIVIEW))
         val calendarRevisionRP134 by com.miflix.native2.data.CalendarStoreRP120.revision.collectAsState()
         val calendarOwnerRP134="${state.session?.userId ?: "local"}:${state.activeProfile.id}"
         val calendarSubscriptionsRP134=remember(calendarOwnerRP134,calendarRevisionRP134) {com.miflix.native2.data.CalendarStoreRP120.subscriptions(context,calendarOwnerRP134)}
@@ -265,7 +267,7 @@ private fun MiFlixNativeAppImplRP150(initialPartyCode: String? = null,initialCon
 
         }
         }
-        state.playerRequest?.takeIf { state.screen==Screen.PLAYER || state.miniPlayer }?.let { req ->
+        state.playerRequest?.takeIf { (state.screen==Screen.PLAYER || state.miniPlayer) && !castingRequestRP303 }?.let { req ->
             key(req.playbackId) {
                 Box(if(state.miniPlayer && state.screen!=Screen.PLAYER) Modifier.align(Alignment.BottomEnd).padding(20.dp).width(320.dp).height(220.dp) else Modifier.fillMaxSize()) {
                     CompositionLocalProvider(LocalPlayerMenuSide provides true,androidx.tv.material3.LocalTextStyle provides (if(mobileRP133) androidx.tv.material3.LocalTextStyle.current.copy(fontFamily=rememberMobileFontRP274()) else androidx.tv.material3.LocalTextStyle.current)) {
@@ -279,6 +281,7 @@ private fun MiFlixNativeAppImplRP150(initialPartyCode: String? = null,initialCon
                 }
             }
         }
+        if(mobileRP133 && !guestRP150) MobileCastHostRP291(CastBridgeRP291.sheetOpen,{CastBridgeRP291.sheetOpen=true}) {CastBridgeRP291.sheetOpen=false}
         if(!state.easyModeRP79) LiveScoreOverlayRP11(state)
         }
         LaunchedEffect(bootstrapped,state.session?.userId,state.activeProfile.id,state.easyModeRP79,state.appForeground,state.screen==Screen.DETAILS) {

@@ -2150,11 +2150,28 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         if(state.watchParty!=null || state.kidsMode || state.playerRequest?.playbackId!=request.playbackId) return@LaunchedEffect
         when(command.second) {
             "play_pause" -> if(player.isPlaying) player.pause() else player.play()
+            "cast_play" -> player.play()
+            "cast_pause" -> player.pause()
             "seek_back" -> player.seekTo((player.currentPosition-10_000).coerceAtLeast(0))
             "seek_forward" -> player.seekTo((player.currentPosition+10_000).coerceAtMost(player.duration.takeIf {it>0} ?: Long.MAX_VALUE))
             "subtitles" -> {controlsVisible=true;playerMenu="subtitles"}
             "subtitles_toggle" -> player.trackSelectionParameters=player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT,!player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)).build()
             "sources" -> if(request.liveProvider=="lidom") state.showLidomSources(request) else if(request.live) {controlsVisible=true;playerMenu=if(request.liveProvider=="sports") "sports_links" else "channels"} else state.playerSources(request,player.currentPosition)
+            else -> {
+                val action=command.second.substringBefore('|')
+                val value=command.second.substringAfter('|',"")
+                if(action=="seek_to" && !request.live && player.isCurrentMediaItemSeekable) value.toLongOrNull()?.let {player.seekTo(it.coerceIn(0L,player.duration.coerceAtLeast(0)))}
+                if(action=="cast_audio" || action=="cast_subtitle") {
+                    val type=if(action=="cast_audio") C.TRACK_TYPE_AUDIO else C.TRACK_TYPE_TEXT
+                    if(type==C.TRACK_TYPE_TEXT && value=="off") player.trackSelectionParameters=player.trackSelectionParameters.buildUpon().clearOverridesOfType(type).setTrackTypeDisabled(type,true).build()
+                    else {
+                        val group=player.currentTracks.groups.getOrNull(value.substringBefore(':').toIntOrNull() ?: -1)
+                        val index=value.substringAfter(':',"").toIntOrNull() ?: -1
+                        if(group!=null && group.type==type && index in 0 until group.length && group.isTrackSupported(index))
+                            player.trackSelectionParameters=player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(type,false).setOverrideForType(androidx.media3.common.TrackSelectionOverride(group.mediaTrackGroup,index)).build()
+                    }
+                }
+            }
         }
     }
 
@@ -2263,13 +2280,25 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                 val now=android.os.SystemClock.elapsedRealtime();val status=player.isPlaying to firstFrame
                 if(now-publishedAt>=1000L || status!=lastStatus) {
                 publishedAt=now;lastStatus=status
-                state.localNowPlaying=org.json.JSONObject().put("active",true)
+                val snapshot=org.json.JSONObject().put("active",true)
                     .put("cloud",request.item.cloudId).put("title",request.item.title)
                     .put("poster",request.item.poster ?: org.json.JSONObject.NULL)
                     .put("season",request.season).put("episode",request.episode)
                     .put("position",positionMs).put("duration",durationMs)
                     .put("playing",player.isPlaying).put("loading",!firstFrame)
-                    .put("updatedAt",System.currentTimeMillis()).toString()
+                    .put("updatedAt",System.currentTimeMillis())
+                    if(state.localCastReceiverActiveRP303) {
+                        val audio=org.json.JSONArray();val text=org.json.JSONArray()
+                        player.currentTracks.groups.take(100).forEachIndexed {g,group ->
+                            val target=when(group.type) {C.TRACK_TYPE_AUDIO->audio;C.TRACK_TYPE_TEXT->text;else->null}
+                            if(target!=null) for(i in 0 until minOf(group.length,100)) if(target.length()<64 && group.isTrackSupported(i)) {
+                                val format=group.getTrackFormat(i)
+                                target.put(org.json.JSONObject().put("id","$g:$i").put("label",format.label?.take(100) ?: format.language.orEmpty()).put("detail",format.language.orEmpty()).put("selected",group.isTrackSelected(i)))
+                            }
+                        }
+                        snapshot.put("audio",audio).put("subtitles",text).put("seekable",player.isCurrentMediaItemSeekable)
+                    }
+                    state.localNowPlaying=snapshot.toString()
                 }
                 delay(250)
             }

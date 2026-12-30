@@ -48,7 +48,7 @@ internal enum class CastLinkRP291 {IDLE,SCANNING,CONNECTING,CONNECTED,UNAVAILABL
 
 @Immutable internal data class CastDeviceRP291(val id:String,val name:String,val kind:CastKindRP291,val available:Boolean=true)
 /** [device]: the one being connected, connected, or just lost. [message]: extra words from the engine, already translated. */
-@Immutable internal data class CastUiRP291(val link:CastLinkRP291=CastLinkRP291.IDLE,val devices:List<CastDeviceRP291> = emptyList(),val device:CastDeviceRP291?=null,val message:String="")
+@Immutable internal data class CastUiRP291(val link:CastLinkRP291=CastLinkRP291.IDLE,val devices:List<CastDeviceRP291> = emptyList(),val device:CastDeviceRP291?=null,val message:String="",val pairing:Boolean=false)
 @Immutable internal data class CastTrackRP291(val id:String,val label:String,val detail:String="",val selected:Boolean=false)
 /** What the receiver reports. Anything it does not report stays empty or null and is not drawn. */
 @Immutable internal data class CastMediaRP291(
@@ -61,6 +61,7 @@ internal interface CastActionsRP291 {
     fun scan()
     fun stopScan()
     fun connect(device:CastDeviceRP291)
+    fun pair(code:String) {}
     fun disconnect()
     fun playPause()
     fun seek(positionMs:Long)
@@ -78,11 +79,14 @@ internal interface CastEngineRP291:CastActionsRP291 {
     val ui:StateFlow<CastUiRP291>
     /** Null while nothing is loaded on the receiver. */
     val media:StateFlow<CastMediaRP291?>
+    fun intercept(request:PlayerRequest):Boolean = false
+    fun offerLocal(request:PlayerRequest,position:()->Long) {}
 }
 
 /** Empty until the casting engine exists: `CastBridgeRP291.engine = …` is the only connection these screens need. */
 internal object CastBridgeRP291 {
     var engine by mutableStateOf<CastEngineRP291?>(null)
+    var sheetOpen by mutableStateOf(false)
 }
 
 internal object CastFormatRP291 {
@@ -193,6 +197,17 @@ internal fun MobileCastSheetRP291(ui:CastUiRP291?,actions:CastActionsRP291?,load
                 MobilePillRP274(if(ui.link==CastLinkRP291.CONNECTED) tr("Desconectar","Disconnect") else tr("Cancelar","Cancel"),primary=false) {actions.disconnect()}
             }}
         }
+        if(ui.pairing && device!=null) {
+            var code by remember(device.id) {mutableStateOf("")}
+            Column(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                Text(tr("Abre Conectar teléfono / PC en BruniO TV e introduce el código de seis dígitos.","Open Connect phone / PC on BruniO TV and enter its six-digit code."),color=MobileLookRP274.soft,fontSize=14.sp)
+                androidx.compose.foundation.text.BasicTextField(value=code,onValueChange={code=it.filter {ch->ch in '0'..'9'}.take(6)},
+                    singleLine=true,keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=androidx.compose.ui.text.input.KeyboardType.NumberPassword),
+                    textStyle=androidx.compose.ui.text.TextStyle(color=Color.White,fontSize=24.sp),cursorBrush=androidx.compose.ui.graphics.SolidColor(Color.White),
+                    modifier=Modifier.fillMaxWidth().background(Color.White.copy(alpha=.08f),RoundedCornerShape(12.dp)).padding(14.dp))
+                MobilePillRP274(tr("Conectar","Connect"),enabled=code.length==6) {actions.pair(code);code=""}
+            }
+        }
         val others=CastFormatRP291.ordered(ui.devices).filter {it.id!=current?.id}
         if(others.isNotEmpty()) {
             if(current!=null) {MobileDividerRP278();Text(tr("Otros dispositivos","Other devices"),color=MobileLookRP274.soft,fontSize=13.sp,modifier=Modifier.padding(horizontal=20.dp,vertical=4.dp))}
@@ -202,6 +217,8 @@ internal fun MobileCastSheetRP291(ui:CastUiRP291?,actions:CastActionsRP291?,load
             }
         }
         if(ui.link!=CastLinkRP291.SCANNING && ui.link!=CastLinkRP291.CONNECTING) MobileSheetRowRP274(tr("Buscar de nuevo","Scan again"),"refresh") {actions.scan()}
+        MobileDividerRP278()
+        MobileSheetRowRP274(tr("Duplicar la pantalla","Mirror the screen"),"tv",tr("Android","Android")) {close();openMobileCastRP140(context)}
     }
 }
 

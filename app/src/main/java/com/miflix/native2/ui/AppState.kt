@@ -410,6 +410,7 @@ class AppState(context: Context) {
     }
     var changelogOpen by mutableStateOf(false)
     internal var mobileHomeEntryRP162 by mutableIntStateOf(0)
+    @Volatile internal var localCastReceiverActiveRP303:Boolean=false
     @Volatile internal var localNowPlaying: String = "{\"active\":false}"
     var remoteSearchRP167 by mutableStateOf<Pair<String,String>?>(null)
     var remotePlayerActionRP167 by mutableStateOf<Pair<String,String>?>(null)

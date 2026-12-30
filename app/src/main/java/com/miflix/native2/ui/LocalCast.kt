@@ -106,7 +106,7 @@ internal fun LocalCastHost(state: AppState) {
                                     RemoteWindowsRP167.dispatch(activityRP167,android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN,code))
                                     RemoteWindowsRP167.dispatch(activityRP167,android.view.KeyEvent(android.view.KeyEvent.ACTION_UP,code))
                                 }
-                                else -> if(state.screen==Screen.PLAYER) state.remotePlayerActionRP167=java.util.UUID.randomUUID().toString() to action
+                                else -> if(state.screen==Screen.PLAYER) state.remotePlayerActionRP167=java.util.UUID.randomUUID().toString() to (if(action in setOf("seek_to","cast_audio","cast_subtitle")) "$action|$value" else action)
                             }
                         }
                     }}
@@ -114,8 +114,26 @@ internal fun LocalCastHost(state: AppState) {
                 }
             } catch(e: Exception) {message=e.message ?: tr("No se pudo iniciar el receptor local","Unable to start local receiver")}
         }
-        receiver=server
-        onDispose {server?.close();receiver=null;command?.cancel()}
+        receiver=server;state.localCastReceiverActiveRP303=server!=null
+        onDispose {server?.close();receiver=null;state.localCastReceiverActiveRP303=false;command?.cancel()}
+    }
+    // Advertise only while the owner explicitly opened the authenticated LAN receiver.
+    DisposableEffect(receiver) {
+        val local=receiver
+        val nsd=context.getSystemService(android.net.nsd.NsdManager::class.java)
+        var registered=false
+        val listener=object:android.net.nsd.NsdManager.RegistrationListener {
+            override fun onServiceRegistered(info:android.net.nsd.NsdServiceInfo) {}
+            override fun onRegistrationFailed(info:android.net.nsd.NsdServiceInfo,code:Int) {}
+            override fun onServiceUnregistered(info:android.net.nsd.NsdServiceInfo) {}
+            override fun onUnregistrationFailed(info:android.net.nsd.NsdServiceInfo,code:Int) {}
+        }
+        if(local!=null && nsd!=null) runCatching {
+            val info=android.net.nsd.NsdServiceInfo().apply {serviceName="BruniO TV";serviceType="_brunio-cast._tcp.";port=8765}
+            nsd.registerService(info,android.net.nsd.NsdManager.PROTOCOL_DNS_SD,listener)
+            registered=true
+        }
+        onDispose {if(registered) runCatching {nsd?.unregisterService(listener)}}
     }
     LaunchedEffect(receiver) {
         val server=receiver ?: return@LaunchedEffect

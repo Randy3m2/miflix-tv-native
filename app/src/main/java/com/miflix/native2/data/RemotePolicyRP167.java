@@ -4,8 +4,8 @@ import java.util.Set;
 /** Shared allowlist for the authenticated local remote. */
 public final class RemotePolicyRP167 {
  private RemotePolicyRP167() {}
- private static final Set<String> ACTIONS=Set.of("up","down","left","right","ok","back","home","play_pause","volume_up","volume_down","mute","sources","subtitles","subtitles_toggle","text","type","seek_back","seek_forward");
- public static boolean valid(String action,String value) {return action!=null && ACTIONS.contains(action) && value!=null && value.length()<=512 && (!(action.equals("text") || action.equals("type")) || !value.isBlank());}
+ private static final Set<String> ACTIONS=Set.of("up","down","left","right","ok","back","home","play_pause","volume_up","volume_down","mute","sources","subtitles","subtitles_toggle","text","type","seek_back","seek_forward","seek_to","cast_audio","cast_subtitle","cast_play","cast_pause");
+ public static boolean valid(String action,String value) {if(action==null || value==null || !ACTIONS.contains(action) || value.length()>512) return false; if(action.equals("seek_to")) return value.matches("[0-9]{1,10}"); if(action.equals("cast_audio")) return value.matches("[0-9]{1,3}:[0-9]{1,3}"); if(action.equals("cast_subtitle")) return value.equals("off") || value.matches("[0-9]{1,3}:[0-9]{1,3}"); return (!(action.equals("text") || action.equals("type")) || !value.isBlank());}
  public static String endpoint(String raw) {
   String value=raw.trim();if(!value.startsWith("http://"))value="http://"+value;
   try {URI u=new URI(value);String h=u.getHost();if(h==null || !h.matches("[0-9]{1,3}(\\.[0-9]{1,3}){3}") || u.getUserInfo()!=null || u.getFragment()!=null || u.getQuery()!=null || !"http".equals(u.getScheme()) || (u.getPort()!=-1 && u.getPort()!=8765) || !(u.getPath().isEmpty() || u.getPath().equals("/")))throw new IllegalArgumentException();

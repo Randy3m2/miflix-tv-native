@@ -30,8 +30,7 @@ internal fun MobileAppRP133(state:AppState,destination:Screen) {
         }
     }
     var collectionsRP276 by rememberSaveable {mutableStateOf(false)}
-    var castRP291 by remember {mutableStateOf(false)}
-    val openCastRP291={castRP291=true}
+    val openCastRP291={CastBridgeRP291.sheetOpen=true}
     val contextRP291=androidx.compose.ui.platform.LocalContext.current.applicationContext
     val ownerRP291=state.localExtrasScope()
     remember(ownerRP291) {OfflineModeRP291.load(contextRP291,ownerRP291);ownerRP291}
@@ -92,7 +91,6 @@ internal fun MobileAppRP133(state:AppState,destination:Screen) {
                 state.screen=screen
             }
         }
-        MobileCastHostRP291(castRP291,openCastRP291) {castRP291=false}
     }
     }
 }

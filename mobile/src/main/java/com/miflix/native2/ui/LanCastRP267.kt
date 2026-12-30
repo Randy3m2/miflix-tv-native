@@ -35,6 +35,47 @@ internal data class Receiver267(val kind:String,val name:String,val endpoint:URL
         }
         Unit
     }
+    // DLNA controls are sent only to a vetted, already-discovered AVTransport endpoint.
+    private suspend fun transport(action:String,args:String=""):Map<String,String> = withContext(Dispatchers.IO) {
+        require(kind=="DLNA" && service.matches(Regex("urn:schemas-upnp-org:service:AVTransport:[0-9]+")))
+        val xml="""<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><u:$action xmlns:u="$service"><InstanceID>0</InstanceID>$args</u:$action></s:Body></s:Envelope>"""
+        val c=endpoint.openConnection(Proxy.NO_PROXY) as HttpURLConnection
+        try {
+            c.instanceFollowRedirects=false;c.connectTimeout=2500;c.readTimeout=3500;c.requestMethod="POST";c.doOutput=true
+            c.setRequestProperty("Content-Type","text/xml; charset=utf-8");c.setRequestProperty("SOAPACTION","\"$service#$action\"")
+            c.outputStream.use {it.write(xml.toByteArray(Charsets.UTF_8))}
+            check(c.responseCode in 200..299)
+            val response=c.inputStream.use {input->
+                val bytes=ByteArray(65536);var offset=0
+                while(offset<bytes.size) {val count=input.read(bytes,offset,bytes.size-offset);if(count<0) break;offset+=count}
+                check(offset<bytes.size);String(bytes,0,offset,Charsets.UTF_8)
+            }
+            check(!response.contains("<!DOCTYPE",true))
+            val parsed=mutableMapOf<String,String>()
+            val known=setOf("CurrentTransportState","TrackDuration","RelTime","TrackURI")
+            val parser=Xml.newPullParser();parser.setInput(response.reader())
+            while(parser.eventType!=XmlPullParser.END_DOCUMENT) {
+                if(parser.eventType==XmlPullParser.START_TAG && parser.name.substringAfter(':') in known) {
+                    val field=parser.name.substringAfter(':');parsed[field]=parser.nextText()
+                }
+                parser.next()
+            }
+            parsed
+        } finally {c.disconnect()}
+    }
+    suspend fun pause303() {transport("Pause")}
+    suspend fun resume303() {transport("Play","<Speed>1</Speed>")}
+    suspend fun stop303() {transport("Stop")}
+    suspend fun seek303(at:Long) {
+        val time=String.format(Locale.US,"%02d:%02d:%02d",at/3600000,at/60000%60,at/1000%60)
+        transport("Seek","<Unit>REL_TIME</Unit><Target>$time</Target>")
+    }
+    suspend fun status303():DlnaStatusRP303 {
+        val status=transport("GetTransportInfo")["CurrentTransportState"].orEmpty()
+        val position=try {transport("GetPositionInfo")} catch(e:CancellationException) {throw e} catch(_:Exception) {emptyMap()}
+        return DlnaStatusRP303(status,dlnaMillis303(position["RelTime"]),dlnaMillis303(position["TrackDuration"]),position["TrackURI"])
+    }
+
 }
 
 private fun URL.post(type:String,body:String,soap:String?=null) {
@@ -172,4 +213,10 @@ internal suspend fun discover267(context:Context,found:(Receiver267)->Unit):Unit
         services.close()
         runCatching {lock?.release()}
     }
+}
+
+internal data class DlnaStatusRP303(val state:String,val position:Long?,val duration:Long?,val uri:String?)
+internal fun dlnaMillis303(value:String?):Long? {
+    val match=Regex("""(\d{1,4}):([0-5]\d):([0-5]\d)(?:\.(\d{1,3}))?""").matchEntire(value.orEmpty()) ?: return null
+    return match.groupValues[1].toLong()*3600000+match.groupValues[2].toLong()*60000+match.groupValues[3].toLong()*1000+match.groupValues[4].padEnd(3,'0').toLong()
 }

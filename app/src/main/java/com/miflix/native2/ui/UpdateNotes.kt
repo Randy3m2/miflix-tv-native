@@ -635,7 +635,11 @@ internal object UpdateNotes {
         "Optimización: caché de imágenes adaptada a la memoria del dispositivo y menos actualizaciones de estado innecesarias durante la reproducción." to
             "Optimization: device-memory-aware image caching and fewer unnecessary playback state updates."
     )
-    val changes=rp302Changes+(if(mobileReleaseRP135) listOf(
+    private val rp303Changes=listOf(
+        "RP303: Cast desde Inicio y el reproductor, con descubrimiento de Chromecast, DLNA y receptor BruniO TV emparejado." to "RP303: Cast from Home and the player with Chromecast, DLNA and paired BruniO TV receiver discovery.",
+        "RP303: Control de reproducción remota en vertical, progreso y pistas cuando el receptor las admite." to "RP303: Portrait remote playback controls, progress and tracks when supported by the receiver."
+    )
+    val changes=rp303Changes+rp302Changes+(if(mobileReleaseRP135) listOf(
         "RP298: Las fuentes nativas ahora se llaman BruniO + TorBox. Con TorBox activo, BruniO prueba siempre el siguiente enlace si uno falla." to
             "RP298: Native sources are now called BruniO + TorBox. With TorBox on, BruniO always tries the next link if one fails.",
         "RP297: TorBox explica por qué no hay enlaces y permite mostrar todos los idiomas." to

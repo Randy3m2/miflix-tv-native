@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install the same Streaming GIFs and Sports default already shipped in BruniO TV.
+"""Install the same Streaming GIFs and bundled defaults already shipped in BruniO TV.
 
 This reads the constant from TV code at build-time, so Desktop and TV never
 silently drift. No keys or personalized URLs are emitted in CI logs.
@@ -29,4 +29,9 @@ def install(destination: Path) -> int:
     if not match or not match.group(1).startswith("https://"):
         raise RuntimeError("BruniO TV SportsPolicy DEFAULT not found")
     (out / "default_sports_manifest.txt").write_text(match.group(1) + "\n", encoding="utf-8")
+    bundled_policy = ROOT / "android-shared/src/main/java/com/miflix/native2/data/BundledAddonsRP12.kt"
+    bundled = re.findall(r'(?m)^\s*const val mandanguita="([^"]+)"\s*$', bundled_policy.read_text(encoding="utf-8"))
+    if len(bundled) != 1 or not bundled[0].startswith("https://") or len(bundled[0]) > 2048:
+        raise RuntimeError("BruniO TV Mandanguita default not found")
+    (out / "default_mandanguita_manifest.txt").write_text(bundled[0] + "\n", encoding="utf-8")
     return len(assets)

@@ -106,7 +106,9 @@ def install(destination: Path) -> None:
 
     addon = root / "features/addons/AddonRepository.kt"
     once(addon, "import com.nuvio.app.core.network.SupabaseProvider",
-        "import com.nuvio.app.features.brunio.BrunioCloud\nimport com.nuvio.app.core.network.SupabaseProvider")
+        "import com.nuvio.app.features.brunio.BrunioCloud\n"
+        "import com.nuvio.app.features.brunio.isBrunioMandanguitaManifest\n"
+        "import com.nuvio.app.core.network.SupabaseProvider")
     once(addon,
         '''    suspend fun pullFromServer(profileId: Int) {
         currentProfileId = resolveEffectiveProfileId(profileId)''',
@@ -116,11 +118,23 @@ def install(destination: Path) -> None:
             val urls = BrunioCloud.manifestUrls().map(::ensureManifestSuffix).distinct()
             val existing = _uiState.value.addons.associateBy(ManagedAddon::manifestUrl)
             _uiState.value = AddonsUiState(addons = urls.map { url ->
-                existing[url].toPendingAddon(manifestUrl = url, enabled = true)
+                val isBundled = isBrunioMandanguitaManifest(url)
+                existing[url].toPendingAddon(
+                    manifestUrl = url,
+                    userSetName = if (isBundled) "Mandanguita TV" else null,
+                    enabled = !isBundled || !BrunioCloud.mandanguitaDisabled(currentProfileId),
+                )
             })
             initialized = true
             persist()
-            urls.forEach(::refreshAddon)
+            _uiState.value.addons.filter { it.enabled }.forEach { refreshAddon(it.manifestUrl) }
+            // Avoid capturing a source list before the default Spanish manifest is ready.
+            kotlinx.coroutines.withTimeoutOrNull(6_000L) {
+                uiState.first { state ->
+                    state.addons.none { isBrunioMandanguitaManifest(it.manifestUrl) &&
+                        it.enabled && it.isRefreshing && it.manifest == null }
+                }
+            }
             return
         }
         currentProfileId = resolveEffectiveProfileId(profileId)''')
@@ -130,6 +144,26 @@ def install(destination: Path) -> None:
         '''    private fun pushToServer() {
         if (BrunioCloud.enabled) return // Never call Nuvio sync_push_addons on BruniO
         if (isUsingPrimaryAddonsFromSecondaryProfile()) return''')
+    # The local bundled default can be switched off, including via Remove.
+    # Do not write this local preference or automatically installed URL to the account.
+    once(addon,
+        '    fun removeAddon(manifestUrl: String) {\n        if (isUsingPrimaryAddonsFromSecondaryProfile()) return',
+        """    fun removeAddon(manifestUrl: String) {
+        if (isUsingPrimaryAddonsFromSecondaryProfile()) return
+        if (BrunioCloud.enabled && isBrunioMandanguitaManifest(manifestUrl)) {
+            setAddonEnabled(manifestUrl, false)
+            return
+        }""")
+    once(addon,
+        '    fun setAddonEnabled(manifestUrl: String, enabled: Boolean) {\n        if (isUsingPrimaryAddonsFromSecondaryProfile()) return',
+        """    fun setAddonEnabled(manifestUrl: String, enabled: Boolean) {
+        if (isUsingPrimaryAddonsFromSecondaryProfile()) return
+        if (BrunioCloud.enabled && isBrunioMandanguitaManifest(manifestUrl)) {
+            BrunioCloud.setMandanguitaDisabled(currentProfileId, !enabled)
+        }""")
+    once(addon,
+        '        persist()\n        pushToServer()\n        if (shouldRefresh) {',
+        '        persist()\n        if (!BrunioCloud.enabled || !isBrunioMandanguitaManifest(manifestUrl)) pushToServer()\n        if (shouldRefresh) {')
     # Some upstream logging includes full configured add-on URLs containing
     # private API tokens; never emit them from BruniO builds.
     once(addon, 'log.i { "addAddon() — rawUrl=$rawUrl" }',

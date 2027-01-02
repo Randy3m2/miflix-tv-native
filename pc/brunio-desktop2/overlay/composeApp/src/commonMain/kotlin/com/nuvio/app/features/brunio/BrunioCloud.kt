@@ -54,22 +54,33 @@ internal object BrunioCloud {
     fun profileId(profileIndex: Int): String? =
         runCatching { profileProjection?.brunioId(profileIndex) }.getOrNull()
 
-    fun manifestUrls(): List<String> {
+    fun configuredManifestUrls(): List<String> {
         val setup = accountSnapshot?.get("privateSetup") as? JsonObject ?: JsonObject(emptyMap())
-        val urls = ((setup["addonManifests"] as? JsonArray)
+        return (((setup["addonManifests"] as? JsonArray)
             ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
             ?: emptyList()) +
-            listOfNotNull((setup["torrentioManifest"] as? JsonPrimitive)?.contentOrNull) +
-            listOf(
-                (setup["sportsManifest"] as? JsonPrimitive)?.contentOrNull
-                    ?.takeIf { it.startsWith("https://") }
-                    ?: brunioDefaultSportsManifest()
-            )
-        // Reuse the Nuvio Stremio parser; never disclose private manifest URLs in logs.
-        return urls.map(String::trim)
-            .filter { it.startsWith("https://") && it.length <= 2048 }
-            .distinct()
-            .take(40)
+            listOfNotNull((setup["torrentioManifest"] as? JsonPrimitive)?.contentOrNull))
+            .map(String::trim)
+    }
+
+    fun manifestUrls(): List<String> {
+        val setup = accountSnapshot?.get("privateSetup") as? JsonObject ?: JsonObject(emptyMap())
+        val sports = (setup["sportsManifest"] as? JsonPrimitive)?.contentOrNull
+            ?.takeIf { it.startsWith("https://") } ?: brunioDefaultSportsManifest()
+        return brunioManifestList(configuredManifestUrls(), sports, brunioDefaultMandanguitaManifest())
+    }
+
+    private fun bundledScope(index: Int): String? {
+        val user = accountUserId ?: return null
+        val profile = profileId(index) ?: return null
+        return "$user:$profile"
+    }
+
+    fun mandanguitaDisabled(index: Int): Boolean =
+        bundledScope(index)?.let(::loadBrunioMandanguitaDisabled) ?: false
+
+    fun setMandanguitaDisabled(index: Int, disabled: Boolean) {
+        bundledScope(index)?.let { saveBrunioMandanguitaDisabled(it, disabled) }
     }
 
     /**

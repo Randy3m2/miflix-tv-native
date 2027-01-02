@@ -15,7 +15,9 @@ def apply(root: Path) -> None:
         if (isUsingPrimaryAddonsFromSecondaryProfile()) return''',
          '''        if (BrunioCloud.enabled) {
             val profile = currentProfileId
+            val configured = BrunioCloud.configuredManifestUrls().map(::ensureManifestSuffix).toSet()
             val urls = _uiState.value.addons.map(ManagedAddon::manifestUrl)
+                .filter { !isBrunioMandanguitaManifest(it) || it in configured }
             pushJobsByProfile[profile]?.cancel()
             val job = scope.launch {
                 delay(ADDON_PUSH_DEBOUNCE_MS)
